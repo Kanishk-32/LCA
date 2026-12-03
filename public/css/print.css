@@ -1,0 +1,24 @@
+@media print {
+  .topbar,
+  .sidebar-left,
+  .sidebar-right,
+  .checks-dock,
+  .canvas-toolbar,
+  .canvas-hint,
+  .no-print {
+    display: none !important;
+  }
+
+  .app-shell,
+  .workspace {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .results-overlay {
+    position: static !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+}

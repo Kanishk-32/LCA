@@ -1,0 +1,185 @@
+{
+  "project": {
+    "name": "Granular Urea Production (Table 1 Inventory)",
+    "functional_unit": { "node": "granular_urea_product", "amount": 1800000, "unit": "ton" },
+    "method": "gwp100_ar6",
+    "scope": "cradle_to_gate",
+    "description": "Foreground vs. background system boundaries loaded with Table 1 annual inventory values (functional unit: 1.8E+6 ton/year granular urea)."
+  },
+  "nodes": [
+    { "id": "bg_boundary", "type": "boundary", "name": "Background system", "x": 20, "y": 20, "width": 1340, "height": 760, "data_quality": "site_specific" },
+    { "id": "fg_boundary", "type": "boundary", "name": "Foreground system", "x": 310, "y": 140, "width": 740, "height": 580, "data_quality": "site_specific" },
+
+    { "id": "emission_air", "type": "environment", "name": "Emission to Air", "x": 580, "y": 40, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "emission_soil", "type": "environment", "name": "Emission to Soil", "x": 830, "y": 40, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "emission_water", "type": "waste", "name": "Emission to Water", "x": 1110, "y": 170, "stage": "gate", "data_quality": "site_specific" },
+
+    { "id": "cooling_water_supply", "type": "source", "name": "Ocean Cooling Water (Nature)", "x": 55, "y": 160, "stage": "cradle", "data_quality": "site_specific" },
+    { "id": "utility_electricity", "type": "source", "name": "Utility Plant (HV Electricity)", "x": 55, "y": 265, "stage": "cradle", "data_quality": "site_specific" },
+    { "id": "utility_steam", "type": "source", "name": "Utility Plant (HP Steam)", "x": 55, "y": 370, "stage": "cradle", "data_quality": "site_specific" },
+    { "id": "utility_air", "type": "source", "name": "Compressed Air (800 kPa)", "x": 55, "y": 475, "stage": "cradle", "data_quality": "site_specific" },
+    { "id": "chemicals_supply", "type": "source", "name": "Chemicals, N2, Catalyst & Bags", "x": 55, "y": 580, "stage": "cradle", "data_quality": "site_specific" },
+    { "id": "ng_production", "type": "source", "name": "Natural Gas (NG) Production", "x": 55, "y": 685, "stage": "cradle", "data_quality": "site_specific" },
+    { "id": "ng_refinery", "type": "process", "name": "NG Refinery Plant", "x": 340, "y": 605, "stage": "cradle", "data_quality": "site_specific" },
+
+    { "id": "ammonia_plant", "type": "process", "name": "Synthesis Ammonia Production Plant", "x": 580, "y": 520, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "urea_synthesis", "type": "process", "name": "Urea Synthesis & Purification", "x": 340, "y": 240, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "urea_granulation", "type": "process", "name": "Urea Granulation", "x": 580, "y": 240, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "handling_storage", "type": "transport", "name": "Handling, Bagging & Storage", "x": 830, "y": 240, "stage": "gate", "data_quality": "site_specific" },
+
+    { "id": "granular_urea_product", "type": "product", "name": "Granular Urea", "x": 1110, "y": 420, "stage": "gate", "data_quality": "site_specific" }
+  ],
+  "edges": [
+    { "from": "ng_production", "to": "ng_refinery", "flow": "sweetened_natural_gas", "kind": "material", "amount": 1230326577.11, "unit": "Nm3", "source": "Table 1 (1.8E+6 t/yr inventory)" },
+    { "from": "ng_refinery", "to": "ammonia_plant", "flow": "sweetened_natural_gas", "kind": "material", "amount": 1192736443.84, "unit": "Nm3", "source": "Table 1" },
+    { "from": "ng_refinery", "to": "urea_synthesis", "flow": "sweetened_natural_gas", "kind": "material", "amount": 37590133.27, "unit": "Nm3", "source": "Table 1" },
+
+    { "from": "cooling_water_supply", "to": "ammonia_plant", "flow": "ocean_cooling_water", "kind": "material", "amount": 3333226957.69, "unit": "ton", "source": "Table 1" },
+    { "from": "cooling_water_supply", "to": "urea_synthesis", "flow": "ocean_cooling_water", "kind": "material", "amount": 1811251647.43, "unit": "ton", "source": "Table 1" },
+
+    { "from": "utility_electricity", "to": "ammonia_plant", "flow": "electricity_grid", "kind": "energy", "amount": 297130.26, "unit": "MWh", "source": "Table 1" },
+    { "from": "utility_electricity", "to": "urea_synthesis", "flow": "electricity_grid", "kind": "energy", "amount": 42815.53, "unit": "MWh", "source": "Table 1" },
+    { "from": "utility_electricity", "to": "urea_granulation", "flow": "electricity_grid", "kind": "energy", "amount": 59717.52, "unit": "MWh", "source": "Table 1" },
+    { "from": "utility_electricity", "to": "handling_storage", "flow": "electricity_grid", "kind": "energy", "amount": 32222.01, "unit": "MWh", "source": "Table 1" },
+
+    { "from": "utility_steam", "to": "urea_synthesis", "flow": "steam_hp", "kind": "material", "amount": 2055461.97, "unit": "ton", "source": "Table 1" },
+
+    { "from": "utility_air", "to": "ammonia_plant", "flow": "compressed_air", "kind": "material", "amount": 9514196.43, "unit": "Nm3", "source": "Table 1" },
+    { "from": "utility_air", "to": "urea_synthesis", "flow": "compressed_air", "kind": "material", "amount": 1970935.36, "unit": "Nm3", "source": "Table 1" },
+    { "from": "utility_air", "to": "urea_granulation", "flow": "compressed_air", "kind": "material", "amount": 1436003.49, "unit": "Nm3", "source": "Table 1" },
+
+    { "from": "chemicals_supply", "to": "ammonia_plant", "flow": "catalyst", "kind": "material", "amount": 131.78, "unit": "kg", "source": "Table 1" },
+    { "from": "chemicals_supply", "to": "urea_synthesis", "flow": "catalyst", "kind": "material", "amount": 104.41, "unit": "kg", "source": "Table 1" },
+    { "from": "chemicals_supply", "to": "ammonia_plant", "flow": "diethyl_hydroxylamine", "kind": "material", "amount": 35.16, "unit": "ton", "source": "Table 1" },
+    { "from": "chemicals_supply", "to": "ammonia_plant", "flow": "methoxypropylamine_3", "kind": "material", "amount": 36.75, "unit": "ton", "source": "Table 1" },
+    { "from": "chemicals_supply", "to": "ammonia_plant", "flow": "nitrogen_gaseous", "kind": "material", "amount": 2773.68, "unit": "ton", "source": "Table 1" },
+    { "from": "chemicals_supply", "to": "urea_synthesis", "flow": "nitrogen_gaseous", "kind": "material", "amount": 372.21, "unit": "ton", "source": "Table 1" },
+    { "from": "chemicals_supply", "to": "urea_granulation", "flow": "nitrogen_gaseous", "kind": "material", "amount": 93.05, "unit": "ton", "source": "Table 1" },
+    { "from": "chemicals_supply", "to": "ammonia_plant", "flow": "mdea", "kind": "material", "amount": 6.09, "unit": "ton", "source": "Table 1" },
+    { "from": "chemicals_supply", "to": "urea_granulation", "flow": "urea_formaldehyde", "kind": "material", "amount": 15799.47, "unit": "ton", "source": "Table 1" },
+    { "from": "chemicals_supply", "to": "handling_storage", "flow": "plastic_bag", "kind": "material", "amount": 668.82, "unit": "ton", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "urea_synthesis", "flow": "ammonia", "kind": "material", "amount": 1022449.56, "unit": "ton", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "urea_granulation", "flow": "urea_melt", "kind": "material", "amount": 1956627.69, "unit": "ton", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "handling_storage", "flow": "urea", "kind": "material", "amount": 1800000.0, "unit": "ton", "source": "Table 1" },
+    { "from": "handling_storage", "to": "granular_urea_product", "flow": "urea", "kind": "material", "amount": 1800000.0, "unit": "ton", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_air", "flow": "co2_fossil", "kind": "emission", "amount": 506748.72, "unit": "ton", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_air", "flow": "co2_fossil", "kind": "emission", "amount": 13722.32, "unit": "ton", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_air", "flow": "co2_fossil", "kind": "emission", "amount": 299.63, "unit": "ton", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_air", "flow": "co2_fossil", "kind": "emission", "amount": 291.80, "unit": "ton", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_air", "flow": "co_emission", "kind": "emission", "amount": 26.16, "unit": "ton", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_air", "flow": "co_emission", "kind": "emission", "amount": 4.12, "unit": "ton", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_air", "flow": "co_emission", "kind": "emission", "amount": 4.14, "unit": "ton", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_air", "flow": "co_emission", "kind": "emission", "amount": 3.98, "unit": "ton", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_air", "flow": "ch4_fossil", "kind": "emission", "amount": 208.38, "unit": "ton", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_air", "flow": "ch4_fossil", "kind": "emission", "amount": 0.04, "unit": "ton", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_air", "flow": "ch4_fossil", "kind": "emission", "amount": 0.06, "unit": "ton", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_air", "flow": "ch4_fossil", "kind": "emission", "amount": 0.04, "unit": "ton", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_air", "flow": "nh3_vent", "kind": "emission", "amount": 214.58, "unit": "ton", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_air", "flow": "nh3_vent", "kind": "emission", "amount": 296.84, "unit": "ton", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_air", "flow": "nox", "kind": "emission", "amount": 31.41, "unit": "ton", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_air", "flow": "nox", "kind": "emission", "amount": 2.95, "unit": "ton", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_air", "flow": "nox", "kind": "emission", "amount": 2.97, "unit": "ton", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_air", "flow": "nox", "kind": "emission", "amount": 3.05, "unit": "ton", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_air", "flow": "pm", "kind": "emission", "amount": 64.14, "unit": "ton", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_air", "flow": "pm", "kind": "emission", "amount": 0.30, "unit": "ton", "source": "Table 1" },
+    { "from": "ammonia_plant", "to": "emission_air", "flow": "sox", "kind": "emission", "amount": 2.48, "unit": "ton", "source": "Table 1" },
+    { "from": "ammonia_plant", "to": "emission_air", "flow": "toc", "kind": "emission", "amount": 63.82, "unit": "ton", "source": "Table 1" },
+    { "from": "ammonia_plant", "to": "emission_air", "flow": "voc", "kind": "emission", "amount": 374.11, "unit": "ton", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_air", "flow": "voc", "kind": "emission", "amount": 0.83, "unit": "ton", "source": "Table 1" },
+
+    { "from": "urea_granulation", "to": "emission_soil", "flow": "urea_formaldehyde_soil", "kind": "emission", "amount": 50.33, "unit": "ton", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_soil", "flow": "urea_dust", "kind": "emission", "amount": 6.71, "unit": "ton", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "phosphate_water", "kind": "emission", "amount": 516.92, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "phosphate_water", "kind": "emission", "amount": 3.03, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "phosphate_water", "kind": "emission", "amount": 3.03, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "phosphate_water", "kind": "emission", "amount": 3.03, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "ammonium_ion_water", "kind": "emission", "amount": 252683.87, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "ammonium_ion_water", "kind": "emission", "amount": 1481.52, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "ammonium_ion_water", "kind": "emission", "amount": 1481.52, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "ammonium_ion_water", "kind": "emission", "amount": 1481.52, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "nitrate_water", "kind": "emission", "amount": 20212.82, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "nitrate_water", "kind": "emission", "amount": 118.51, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "nitrate_water", "kind": "emission", "amount": 118.51, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "nitrate_water", "kind": "emission", "amount": 118.51, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "lithium_water", "kind": "emission", "amount": 934.83, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "lithium_water", "kind": "emission", "amount": 5.48, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "lithium_water", "kind": "emission", "amount": 5.48, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "lithium_water", "kind": "emission", "amount": 5.48, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "boron_water", "kind": "emission", "amount": 12.68, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "boron_water", "kind": "emission", "amount": 0.07, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "boron_water", "kind": "emission", "amount": 0.07, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "boron_water", "kind": "emission", "amount": 0.07, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "phosphorus_water", "kind": "emission", "amount": 4298.77, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "phosphorus_water", "kind": "emission", "amount": 25.20, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "phosphorus_water", "kind": "emission", "amount": 25.20, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "phosphorus_water", "kind": "emission", "amount": 25.20, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "scandium_water", "kind": "emission", "amount": 4.09, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "scandium_water", "kind": "emission", "amount": 0.02, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "scandium_water", "kind": "emission", "amount": 0.02, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "scandium_water", "kind": "emission", "amount": 0.02, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "titanium_water", "kind": "emission", "amount": 4.56, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "titanium_water", "kind": "emission", "amount": 0.03, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "titanium_water", "kind": "emission", "amount": 0.03, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "titanium_water", "kind": "emission", "amount": 0.03, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "arsenic_water", "kind": "emission", "amount": 5.04, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "arsenic_water", "kind": "emission", "amount": 0.03, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "arsenic_water", "kind": "emission", "amount": 0.03, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "arsenic_water", "kind": "emission", "amount": 0.03, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "rubidium_water", "kind": "emission", "amount": 940.11, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "rubidium_water", "kind": "emission", "amount": 5.51, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "rubidium_water", "kind": "emission", "amount": 5.51, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "rubidium_water", "kind": "emission", "amount": 5.51, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "molybdenum_water", "kind": "emission", "amount": 34.45, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "molybdenum_water", "kind": "emission", "amount": 0.20, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "molybdenum_water", "kind": "emission", "amount": 0.20, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "molybdenum_water", "kind": "emission", "amount": 0.20, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "silver_water", "kind": "emission", "amount": 19.19, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "silver_water", "kind": "emission", "amount": 0.11, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "silver_water", "kind": "emission", "amount": 0.11, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "silver_water", "kind": "emission", "amount": 0.11, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "antimony_water", "kind": "emission", "amount": 13.69, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "antimony_water", "kind": "emission", "amount": 0.08, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "antimony_water", "kind": "emission", "amount": 0.08, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "antimony_water", "kind": "emission", "amount": 0.08, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "cesium_water", "kind": "emission", "amount": 41.61, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "cesium_water", "kind": "emission", "amount": 0.24, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "cesium_water", "kind": "emission", "amount": 0.24, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "cesium_water", "kind": "emission", "amount": 0.24, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "barium_water", "kind": "emission", "amount": 11.02, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "barium_water", "kind": "emission", "amount": 0.06, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "barium_water", "kind": "emission", "amount": 0.06, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "barium_water", "kind": "emission", "amount": 0.06, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "tungsten_water", "kind": "emission", "amount": 20.61, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "tungsten_water", "kind": "emission", "amount": 0.12, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "tungsten_water", "kind": "emission", "amount": 0.12, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "tungsten_water", "kind": "emission", "amount": 0.12, "unit": "kg", "source": "Table 1" },
+
+    { "from": "ammonia_plant", "to": "emission_water", "flow": "thallium_water", "kind": "emission", "amount": 14.34, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_synthesis", "to": "emission_water", "flow": "thallium_water", "kind": "emission", "amount": 0.08, "unit": "kg", "source": "Table 1" },
+    { "from": "urea_granulation", "to": "emission_water", "flow": "thallium_water", "kind": "emission", "amount": 0.08, "unit": "kg", "source": "Table 1" },
+    { "from": "handling_storage", "to": "emission_water", "flow": "thallium_water", "kind": "emission", "amount": 0.08, "unit": "kg", "source": "Table 1" }
+  ]
+}

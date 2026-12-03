@@ -1,0 +1,7 @@
+method_id,method_name,category,impact_unit,flow_id,factor,factor_unit,source
+eutrophication_cml,CML Eutrophication (EP),eutrophication,kg PO4e,phosphate_water,1.0,kg,CML-IA baseline
+eutrophication_cml,CML Eutrophication (EP),eutrophication,kg PO4e,phosphorus_water,3.06,kg,CML-IA baseline
+eutrophication_cml,CML Eutrophication (EP),eutrophication,kg PO4e,nitrate_water,0.1,kg,CML-IA baseline
+eutrophication_cml,CML Eutrophication (EP),eutrophication,kg PO4e,ammonium_ion_water,0.33,kg,CML-IA baseline
+eutrophication_cml,CML Eutrophication (EP),eutrophication,kg PO4e,nh3_vent,0.35,kg,CML-IA baseline
+eutrophication_cml,CML Eutrophication (EP),eutrophication,kg PO4e,nox,0.13,kg,CML-IA baseline

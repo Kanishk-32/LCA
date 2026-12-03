@@ -1,0 +1,307 @@
+from __future__ import annotations
+
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+from ecolens.graph.balance import ProcessBalance, check_mass_balance
+from ecolens.graph.parser import ParsedGraph, parse_diagram
+from ecolens.models import ProjectDiagram
+from ecolens.units import UnitError, are_compatible, parse_unit
+
+IssueSeverity = Literal["error", "warning", "info"]
+
+
+class ValidationIssue(BaseModel):
+    """Plain-language validation message surfaced in the checks panel and API."""
+
+    severity: IssueSeverity
+    code: str
+    message: str
+    node_id: Optional[str] = None
+    edge_index: Optional[int] = None
+
+
+class ValidationReport(BaseModel):
+    """Full validation and mass-balance report for a ProjectDiagram."""
+
+    valid: bool
+    issues: list[ValidationIssue] = Field(default_factory=list)
+    balances: list[ProcessBalance] = Field(default_factory=list)
+
+    @property
+    def errors(self) -> list[ValidationIssue]:
+        return [issue for issue in self.issues if issue.severity == "error"]
+
+    @property
+    def warnings(self) -> list[ValidationIssue]:
+        return [issue for issue in self.issues if issue.severity == "warning"]
+
+
+def _check_nodes_and_edges(parsed: ParsedGraph, issues: list[ValidationIssue]) -> None:
+    for dup_id in parsed.duplicate_node_ids:
+        issues.append(
+            ValidationIssue(
+                severity="error",
+                code="duplicate_node_id",
+                message=f"Duplicate node ID '{dup_id}'. Each node must have a unique ID.",
+                node_id=dup_id,
+            )
+        )
+
+    flow_units: dict[str, tuple[str, int]] = {}
+    for idx, edge in enumerate(parsed.diagram.edges):
+        if edge.source_node not in parsed.nodes_by_id:
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="unknown_source_node",
+                    message=f"Flow '{edge.flow}' starts from unknown node '{edge.source_node}'.",
+                    edge_index=idx,
+                )
+            )
+        if edge.target_node not in parsed.nodes_by_id:
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="unknown_target_node",
+                    message=f"Flow '{edge.flow}' points to unknown node '{edge.target_node}'.",
+                    edge_index=idx,
+                )
+            )
+        if edge.source_node == edge.target_node:
+            issues.append(
+                ValidationIssue(
+                    severity="warning",
+                    code="self_loop",
+                    message=f"Flow '{edge.flow}' starts and ends at the same node '{edge.source_node}'.",
+                    node_id=edge.source_node,
+                    edge_index=idx,
+                )
+            )
+
+        try:
+            parse_unit(edge.unit)
+            if edge.flow in flow_units:
+                first_unit, _ = flow_units[edge.flow]
+                if not are_compatible(first_unit, edge.unit):
+                    issues.append(
+                        ValidationIssue(
+                            severity="error",
+                            code="incompatible_flow_units",
+                            message=(
+                                f"Flow '{edge.flow}' mixes incompatible units "
+                                f"('{first_unit}' and '{edge.unit}')."
+                            ),
+                            edge_index=idx,
+                        )
+                    )
+            else:
+                flow_units[edge.flow] = (edge.unit, idx)
+        except UnitError as exc:
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="invalid_unit",
+                    message=str(exc),
+                    edge_index=idx,
+                )
+            )
+
+        if edge.amount == 0.0:
+            issues.append(
+                ValidationIssue(
+                    severity="warning",
+                    code="zero_amount",
+                    message=f"Flow '{edge.flow}' has amount 0 {edge.unit}.",
+                    edge_index=idx,
+                )
+            )
+
+        if edge.kind == "emission":
+            target = parsed.nodes_by_id.get(edge.target_node)
+            if target is not None and target.type not in {"environment", "waste"}:
+                issues.append(
+                    ValidationIssue(
+                        severity="warning",
+                        code="emission_not_to_environment",
+                        message=(
+                            f"Emission '{edge.flow}' goes to '{target.name}' instead of "
+                            "an Environment or Waste node."
+                        ),
+                        edge_index=idx,
+                    )
+                )
+
+        if not edge.source:
+            issues.append(
+                ValidationIssue(
+                    severity="info",
+                    code="missing_data_source",
+                    message=f"Flow '{edge.flow}' has no data source recorded.",
+                    edge_index=idx,
+                )
+            )
+
+
+def _check_connectivity(parsed: ParsedGraph, issues: list[ValidationIssue]) -> None:
+    for node in parsed.diagram.nodes:
+        incoming = parsed.inputs_of(node.id)
+        outgoing = parsed.outputs_of(node.id)
+
+        if node.type == "source" and not outgoing:
+            issues.append(
+                ValidationIssue(
+                    severity="warning",
+                    code="unlinked_source",
+                    message=f"Source '{node.name}' is not connected to any step.",
+                    node_id=node.id,
+                )
+            )
+        elif node.type in {"process", "transport"}:
+            if not incoming:
+                issues.append(
+                    ValidationIssue(
+                        severity="warning",
+                        code="missing_inputs",
+                        message=f"Step '{node.name}' has no incoming inputs.",
+                        node_id=node.id,
+                    )
+                )
+            if not parsed.technosphere_outputs_of(node.id):
+                issues.append(
+                    ValidationIssue(
+                        severity="warning",
+                        code="missing_outputs",
+                        message=f"Step '{node.name}' has no outgoing product or energy flow.",
+                        node_id=node.id,
+                    )
+                )
+        elif node.type == "product" and not incoming:
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="unlinked_product",
+                    message=f"Final product '{node.name}' has nothing supplying it.",
+                    node_id=node.id,
+                )
+            )
+
+
+def _check_functional_unit(parsed: ParsedGraph, issues: list[ValidationIssue]) -> None:
+    fu = parsed.diagram.project.functional_unit
+    try:
+        parse_unit(fu.unit)
+    except UnitError as exc:
+        issues.append(
+            ValidationIssue(
+                severity="error",
+                code="invalid_functional_unit",
+                message=str(exc),
+                node_id=fu.node,
+            )
+        )
+        return
+
+    target = parsed.nodes_by_id.get(fu.node)
+    if target is None:
+        issues.append(
+            ValidationIssue(
+                severity="error",
+                code="missing_functional_unit_node",
+                message=f"Functional unit references unknown node '{fu.node}'.",
+                node_id=fu.node,
+            )
+        )
+        return
+
+    incoming = parsed.inputs_of(fu.node)
+    if target.type == "product" and incoming:
+        ref_edge = incoming[0]
+        try:
+            if not are_compatible(ref_edge.unit, fu.unit):
+                issues.append(
+                    ValidationIssue(
+                        severity="error",
+                        code="functional_unit_mismatch",
+                        message=(
+                            f"Functional unit '{fu.unit}' is incompatible with "
+                            f"incoming product flow '{ref_edge.unit}'."
+                        ),
+                        node_id=fu.node,
+                    )
+                )
+        except UnitError:
+            pass
+
+
+def _find_cycles(parsed: ParsedGraph) -> list[list[str]]:
+    tech_ids = {node.id for node in parsed.technosphere_nodes}
+    adjacency: dict[str, list[str]] = {nid: [] for nid in tech_ids}
+    for edge in parsed.technosphere_edges:
+        if edge.source_node in tech_ids and edge.target_node in tech_ids:
+            adjacency[edge.source_node].append(edge.target_node)
+
+    state: dict[str, int] = {}  # 0/absent=unvisited, 1=visiting, 2=done
+    stack: list[str] = []
+    cycles: list[list[str]] = []
+
+    def dfs(node_id: str) -> None:
+        state[node_id] = 1
+        stack.append(node_id)
+        for nxt in adjacency.get(node_id, []):
+            nxt_state = state.get(nxt, 0)
+            if nxt_state == 1:
+                idx = stack.index(nxt)
+                cycles.append(stack[idx:] + [nxt])
+            elif nxt_state == 0:
+                dfs(nxt)
+        stack.pop()
+        state[node_id] = 2
+
+    for nid in tech_ids:
+        if state.get(nid, 0) == 0:
+            dfs(nid)
+
+    return cycles
+
+
+def validate_diagram(
+    diagram: ProjectDiagram,
+    mass_balance_tolerance_pct: float = 5.0,
+) -> ValidationReport:
+    """Validate diagram structure, units, connectivity, cycles, and mass balances."""
+    parsed = parse_diagram(diagram)
+    issues: list[ValidationIssue] = []
+
+    _check_nodes_and_edges(parsed, issues)
+    _check_connectivity(parsed, issues)
+    _check_functional_unit(parsed, issues)
+
+    for cycle in _find_cycles(parsed):
+        path_names = " -> ".join(
+            parsed.nodes_by_id[nid].name if nid in parsed.nodes_by_id else nid
+            for nid in cycle
+        )
+        issues.append(
+            ValidationIssue(
+                severity="info",
+                code="cycle_detected",
+                message=f"Loop detected in flow diagram: {path_names}.",
+            )
+        )
+
+    balances = check_mass_balance(parsed, tolerance_pct=mass_balance_tolerance_pct)
+    for bal in balances:
+        if not bal.within_tolerance:
+            issues.append(
+                ValidationIssue(
+                    severity="warning",
+                    code="mass_balance_mismatch",
+                    message=bal.message,
+                    node_id=bal.node_id,
+                )
+            )
+
+    valid = not any(issue.severity == "error" for issue in issues)
+    return ValidationReport(valid=valid, issues=issues, balances=balances)

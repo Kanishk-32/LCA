@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoLens — Visual Flow-Based LCA</title>
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+</head>
+<body class="landing-shell">
+  <header class="landing-nav">
+    <a class="brand" href="/index.html">
+      <span class="brand-mark">E</span>
+      <span>EcoLens</span>
+    </a>
+    <div class="topbar-right">
+      <button class="btn" id="btn-import-landing" type="button">Import JSON</button>
+      <a class="btn btn-primary" href="/app.html">Open Editor</a>
+      <input id="landing-file-input" type="file" accept=".json,application/json" class="hidden" />
+    </div>
+  </header>
+
+  <main class="landing-hero">
+    <section class="hero-grid">
+      <div>
+        <span class="badge">Level 1 • Visual Flow LCA</span>
+        <h1 class="hero-title">Draw your process.<br />See where the impact lives.</h1>
+        <p class="hero-subtitle">
+          Build a cradle-to-gate footprint using drag-and-drop process boxes and material,
+          energy, and emission flows. EcoLens validates units and mass balance live, then
+          computes standards-based matrix LCA results.
+        </p>
+        <div class="hero-actions">
+          <button class="btn btn-primary btn-lg" id="btn-try-demo" type="button">Try Live Demo</button>
+          <button class="btn btn-lg" id="btn-new-blank" type="button">Start Blank Diagram</button>
+          <button class="btn btn-lg" id="btn-resume-saved" type="button">Resume Saved Work</button>
+        </div>
+      </div>
+
+      <div class="hero-preview">
+        <div class="panel-title" style="margin-bottom: 12px;">How diagram elements map to LCA</div>
+        <div style="display: grid; gap: 10px; font-size: 0.86rem;">
+          <div class="card" style="padding: 10px 12px; border-left: 4px solid var(--material);">
+            <strong>1. Drag Sources &amp; Steps</strong><br />
+            <span style="color: var(--text-secondary);">Drop energy, raw materials, transport, and conversion steps onto the canvas.</span>
+          </div>
+          <div class="card" style="padding: 10px 12px; border-left: 4px solid var(--energy);">
+            <strong>2. Draw Flows &amp; Enter Amounts</strong><br />
+            <span style="color: var(--text-secondary);">Connect ports between boxes, pick units, and record data sources.</span>
+          </div>
+          <div class="card" style="padding: 10px 12px; border-left: 4px solid var(--emission);">
+            <strong>3. Check &amp; Calculate</strong><br />
+            <span style="color: var(--text-secondary);">Spot unit errors or mass-balance gaps early, then inspect hotspots and scenarios.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+        <h2 style="margin: 0; font-size: 1.2rem;">Starter Templates</h2>
+        <span style="font-size: 0.84rem; color: var(--text-muted);" id="template-status">Loading templates...</span>
+      </div>
+      <div class="template-grid" id="template-grid"></div>
+    </section>
+  </main>
+
+  <script type="module" src="/js/landing.js"></script>
+</body>
+</html>

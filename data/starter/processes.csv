@@ -1,0 +1,14 @@
+id,name,node_type,default_unit,category,default_stage,description,source
+electricity_grid,Electricity grid,source,kWh,Energy,cradle,External grid electricity supply,starter_library
+natural_gas_supply,Natural gas supply,source,m3,Energy,cradle,External natural gas supply,starter_library
+raw_material_supply,Raw material supply,source,kg,Materials,cradle,Generic upstream raw material supply,starter_library
+water_supply,Water supply,source,L,Materials,cradle,Municipal or industrial water supply,starter_library
+road_transport,Truck transport,transport,tkm,Transport,gate,Heavy-duty road freight step,starter_library
+manufacturing_step,Manufacturing step,process,kg,Process,gate,Generic material conversion process,starter_library
+baking_oven,Baking oven,process,kg,Process,gate,Thermal baking process step,starter_library
+ammonia_plant,Ammonia plant,process,t,Process,gate,Steam reforming and ammonia synthesis,starter_library
+urea_plant,Urea plant,process,t,Process,gate,Urea synthesis and granulation,starter_library
+use_phase,Product use phase,process,kg,Downstream,use,Customer use or application stage (for Gate-to-Grave / Cradle-to-Grave),starter_library
+grave_disposal,End-of-life / Grave disposal,process,kg,Downstream,grave,Landfill, incineration, or recycling at end of life,starter_library
+final_product,Final product,product,kg,Product,gate,Delivered product defining the functional unit,starter_library
+environment,Environment,environment,kg,Sink,gate,Receiving air/water/soil environment for emissions,starter_library

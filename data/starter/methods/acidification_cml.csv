@@ -1,0 +1,4 @@
+method_id,method_name,category,impact_unit,flow_id,factor,factor_unit,source
+acidification_cml,CML Acidification (AP),acidification,kg SO2e,sox,1.2,kg,CML-IA baseline
+acidification_cml,CML Acidification (AP),acidification,kg SO2e,nox,0.5,kg,CML-IA baseline
+acidification_cml,CML Acidification (AP),acidification,kg SO2e,nh3_vent,1.6,kg,CML-IA baseline

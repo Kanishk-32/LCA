@@ -1,0 +1,29 @@
+{
+  "project": {
+    "name": "Artisan Bakery (Starter Template)",
+    "functional_unit": { "node": "bread_product", "amount": 100, "unit": "kg" },
+    "method": "gwp100_ar6",
+    "description": "Cradle-to-gate example of mixing and baking 100 kg of bread using generic placeholder data."
+  },
+  "nodes": [
+    { "id": "flour_supply", "type": "source", "name": "Flour mill supply", "x": 80, "y": 80, "data_quality": "generic" },
+    { "id": "water_supply", "type": "source", "name": "Water supply", "x": 80, "y": 200, "data_quality": "generic" },
+    { "id": "grid", "type": "source", "name": "Electricity grid", "x": 80, "y": 320, "data_quality": "generic" },
+    { "id": "mixing", "type": "process", "name": "Dough mixing", "x": 320, "y": 140, "data_quality": "generic" },
+    { "id": "baking", "type": "process", "name": "Gas/electric oven", "x": 560, "y": 140, "data_quality": "generic" },
+    { "id": "bread_product", "type": "product", "name": "Baked bread", "x": 800, "y": 140, "data_quality": "generic" },
+    { "id": "env", "type": "environment", "name": "Environment", "x": 560, "y": 340, "data_quality": "generic" }
+  ],
+  "edges": [
+    { "from": "flour_supply", "to": "mixing", "flow": "wheat_flour", "kind": "material", "amount": 65.0, "unit": "kg", "source": "generic starter template" },
+    { "from": "flour_supply", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 48.0, "unit": "kg", "source": "generic starter template" },
+    { "from": "water_supply", "to": "mixing", "flow": "water", "kind": "material", "amount": 40.0, "unit": "kg", "source": "generic starter template" },
+    { "from": "grid", "to": "mixing", "flow": "electricity_grid", "kind": "energy", "amount": 12.0, "unit": "kWh", "source": "generic starter template" },
+    { "from": "grid", "to": "baking", "flow": "electricity_grid", "kind": "energy", "amount": 68.0, "unit": "kWh", "source": "generic starter template" },
+    { "from": "grid", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 32.0, "unit": "kg", "source": "generic starter template" },
+    { "from": "mixing", "to": "baking", "flow": "bread", "kind": "material", "amount": 105.0, "unit": "kg", "source": "generic starter template" },
+    { "from": "baking", "to": "bread_product", "flow": "bread", "kind": "material", "amount": 100.0, "unit": "kg", "source": "generic starter template" },
+    { "from": "baking", "to": "env", "flow": "water", "kind": "emission", "amount": 5.0, "unit": "kg", "source": "generic starter template" },
+    { "from": "baking", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 14.0, "unit": "kg", "source": "generic starter template" }
+  ]
+}
