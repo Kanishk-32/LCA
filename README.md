@@ -447,4 +447,4 @@ Rough total for Level 1, part time: about 4 to 5 months. This is an estimate, no
 ## 16. Author
 
 Kanishk Gupta , B.Tech CSE (AI/ML). 
-# PCA
+# LCA
