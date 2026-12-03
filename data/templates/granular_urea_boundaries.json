@@ -7,27 +7,27 @@
     "description": "Foreground vs. background system boundaries loaded with Table 1 annual inventory values (functional unit: 1.8E+6 ton/year granular urea)."
   },
   "nodes": [
-    { "id": "bg_boundary", "type": "boundary", "name": "Background system", "x": 20, "y": 20, "width": 1340, "height": 760, "data_quality": "site_specific" },
-    { "id": "fg_boundary", "type": "boundary", "name": "Foreground system", "x": 310, "y": 140, "width": 740, "height": 580, "data_quality": "site_specific" },
+    { "id": "bg_boundary", "type": "boundary", "name": "Background system", "x": 20, "y": 20, "width": 1540, "height": 800, "data_quality": "generic" },
+    { "id": "fg_boundary", "type": "boundary", "name": "Foreground system", "x": 360, "y": 170, "width": 880, "height": 580, "data_quality": "site_specific" },
 
-    { "id": "emission_air", "type": "environment", "name": "Emission to Air", "x": 580, "y": 40, "stage": "gate", "data_quality": "site_specific" },
-    { "id": "emission_soil", "type": "environment", "name": "Emission to Soil", "x": 830, "y": 40, "stage": "gate", "data_quality": "site_specific" },
-    { "id": "emission_water", "type": "waste", "name": "Emission to Water", "x": 1110, "y": 170, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "emission_air", "type": "environment", "name": "Emission to Air", "x": 680, "y": 40, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "emission_soil", "type": "environment", "name": "Emission to Soil", "x": 980, "y": 40, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "emission_water", "type": "waste", "name": "Emission to Water", "x": 1320, "y": 540, "stage": "gate", "data_quality": "site_specific" },
 
-    { "id": "cooling_water_supply", "type": "source", "name": "Ocean Cooling Water (Nature)", "x": 55, "y": 160, "stage": "cradle", "data_quality": "site_specific" },
-    { "id": "utility_electricity", "type": "source", "name": "Utility Plant (HV Electricity)", "x": 55, "y": 265, "stage": "cradle", "data_quality": "site_specific" },
-    { "id": "utility_steam", "type": "source", "name": "Utility Plant (HP Steam)", "x": 55, "y": 370, "stage": "cradle", "data_quality": "site_specific" },
-    { "id": "utility_air", "type": "source", "name": "Compressed Air (800 kPa)", "x": 55, "y": 475, "stage": "cradle", "data_quality": "site_specific" },
-    { "id": "chemicals_supply", "type": "source", "name": "Chemicals, N2, Catalyst & Bags", "x": 55, "y": 580, "stage": "cradle", "data_quality": "site_specific" },
-    { "id": "ng_production", "type": "source", "name": "Natural Gas (NG) Production", "x": 55, "y": 685, "stage": "cradle", "data_quality": "site_specific" },
-    { "id": "ng_refinery", "type": "process", "name": "NG Refinery Plant", "x": 340, "y": 605, "stage": "cradle", "data_quality": "site_specific" },
+    { "id": "cooling_water_supply", "type": "source", "name": "Ocean Cooling Water (Nature)", "x": 60, "y": 110, "stage": "cradle", "data_quality": "generic" },
+    { "id": "utility_electricity", "type": "source", "name": "Utility Plant (HV Electricity)", "x": 60, "y": 225, "stage": "cradle", "data_quality": "generic" },
+    { "id": "utility_steam", "type": "source", "name": "Utility Plant (HP Steam)", "x": 60, "y": 340, "stage": "cradle", "data_quality": "generic" },
+    { "id": "utility_air", "type": "source", "name": "Compressed Air (800 kPa)", "x": 60, "y": 455, "stage": "cradle", "data_quality": "generic" },
+    { "id": "chemicals_supply", "type": "source", "name": "Chemicals, N2, Catalyst & Bags", "x": 60, "y": 570, "stage": "cradle", "data_quality": "generic" },
+    { "id": "ng_production", "type": "source", "name": "Natural Gas (NG) Production", "x": 60, "y": 685, "stage": "cradle", "data_quality": "generic" },
+    { "id": "ng_refinery", "type": "process", "name": "NG Refinery Plant", "x": 380, "y": 640, "stage": "cradle", "data_quality": "generic" },
 
-    { "id": "ammonia_plant", "type": "process", "name": "Synthesis Ammonia Production Plant", "x": 580, "y": 520, "stage": "gate", "data_quality": "site_specific" },
-    { "id": "urea_synthesis", "type": "process", "name": "Urea Synthesis & Purification", "x": 340, "y": 240, "stage": "gate", "data_quality": "site_specific" },
-    { "id": "urea_granulation", "type": "process", "name": "Urea Granulation", "x": 580, "y": 240, "stage": "gate", "data_quality": "site_specific" },
-    { "id": "handling_storage", "type": "transport", "name": "Handling, Bagging & Storage", "x": 830, "y": 240, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "ammonia_plant", "type": "process", "name": "Synthesis Ammonia Production Plant", "x": 680, "y": 540, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "urea_synthesis", "type": "process", "name": "Urea Synthesis & Purification", "x": 390, "y": 240, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "urea_granulation", "type": "process", "name": "Urea Granulation", "x": 680, "y": 240, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "handling_storage", "type": "transport", "name": "Handling, Bagging & Storage", "x": 980, "y": 240, "stage": "gate", "data_quality": "site_specific" },
 
-    { "id": "granular_urea_product", "type": "product", "name": "Granular Urea", "x": 1110, "y": 420, "stage": "gate", "data_quality": "site_specific" }
+    { "id": "granular_urea_product", "type": "product", "name": "Granular Urea", "x": 1320, "y": 240, "stage": "gate", "data_quality": "site_specific" }
   ],
   "edges": [
     { "from": "ng_production", "to": "ng_refinery", "flow": "sweetened_natural_gas", "kind": "material", "amount": 1230326577.11, "unit": "Nm3", "source": "Table 1 (1.8E+6 t/yr inventory)" },

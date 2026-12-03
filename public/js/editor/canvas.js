@@ -52,12 +52,14 @@ export class FlowCanvas {
 
   fitToDiagram() {
     if (!store.diagram?.nodes?.length || !this.viewport) return;
-    const xs = store.diagram.nodes.map((n) => n.x);
-    const ys = store.diagram.nodes.map((n) => n.y);
-    const minX = Math.min(...xs);
-    const minY = Math.min(...ys);
-    const maxX = Math.max(...xs) + NODE_WIDTH;
-    const maxY = Math.max(...ys) + NODE_HEIGHT;
+    const minX = Math.min(...store.diagram.nodes.map((n) => n.x));
+    const minY = Math.min(...store.diagram.nodes.map((n) => n.y));
+    const maxX = Math.max(
+      ...store.diagram.nodes.map((n) => n.x + (n.type === "boundary" ? (n.width || 420) : NODE_WIDTH))
+    );
+    const maxY = Math.max(
+      ...store.diagram.nodes.map((n) => n.y + (n.type === "boundary" ? (n.height || 260) : NODE_HEIGHT))
+    );
 
     const rect = this.viewport.getBoundingClientRect();
     const pad = 70;
@@ -250,6 +252,7 @@ export class FlowCanvas {
           name: item.name,
           x: Math.max(0, pt.x - NODE_WIDTH / 2),
           y: Math.max(0, pt.y - NODE_HEIGHT / 2),
+          ...(item.node_type === "boundary" ? { width: 420, height: 260 } : {}),
           stage: item.default_stage || null,
           data_quality: "generic",
         });

@@ -5,9 +5,14 @@ from typing import Optional
 import numpy as np
 from pydantic import BaseModel, Field
 
+from ecolens.engine.ghg_scopes import (
+    ScopeBreakdown,
+    build_scope_breakdown,
+    classify_node_ghg_scope,
+)
 from ecolens.engine.matrices import LcaMatrices, build_matrices
 from ecolens.engine.solver import LcaSolution, solve_lca
-from ecolens.graph import is_biosphere_edge, parse_diagram
+from ecolens.graph import is_biosphere_edge, is_waste_treatment_edge, parse_diagram
 from ecolens.models import ImpactMethod, ProjectDiagram
 from ecolens.units import UnitError, convert
 
@@ -18,6 +23,8 @@ class BoxContribution(BaseModel):
     node_id: str
     node_name: str
     node_type: str
+    ghg_scope: str = "scope_1"
+    scope_detail: str = ""
     scaling_factor: float
     impact: float
     share_pct: float
@@ -61,6 +68,13 @@ class CalculationResult(BaseModel):
     solution: LcaSolution
     contributions: ContributionBreakdown
     category_impacts: list[CategoryImpact] = Field(default_factory=list)
+    scope_breakdown: Optional[ScopeBreakdown] = None
+    climate_scopes: Optional[ScopeBreakdown] = None
+    functional_unit_amount: float = 1.0
+    functional_unit_unit: str = ""
+    impact_per_unit: float = 0.0
+    site_specific_share_pct: float = 0.0
+    generic_share_pct: float = 0.0
 
 
 def _share_pct(part: float, total: float) -> float:
@@ -90,13 +104,46 @@ def _score_method(
     return float(total)
 
 
+def _box_impacts_for_method(
+    matrices: LcaMatrices,
+    s_vec: np.ndarray,
+    method: ImpactMethod,
+) -> np.ndarray:
+    """Compute per-box impacts h_j = C_m B diag(s) for any ImpactMethod."""
+    if not matrices.B.size:
+        return np.zeros(len(matrices.process_ids), dtype=float)
+    c_vec = np.zeros(len(matrices.biosphere_flows), dtype=float)
+    for row, flow_id in enumerate(matrices.biosphere_flows):
+        factor = method.get_factor(flow_id)
+        if factor == 0.0:
+            continue
+        source_unit = matrices.biosphere_units[row]
+        target_unit = method.get_factor_unit(flow_id) or source_unit
+        scale = 1.0
+        if source_unit != target_unit:
+            try:
+                scale = convert(1.0, source_unit, target_unit)
+            except UnitError:
+                continue
+        c_vec[row] = factor * scale
+    return (c_vec @ matrices.B) * s_vec
+
+
 def compute_contributions(
     diagram: ProjectDiagram,
     matrices: LcaMatrices,
     solution: LcaSolution,
+    flow_categories: Optional[dict[str, str]] = None,
 ) -> ContributionBreakdown:
     """Compute per-box hotspots h_j = C B diag(s) and properly scaled flow quantities."""
     parsed = parse_diagram(diagram)
+    if flow_categories is None:
+        from ecolens.data_io.library import load_flow_ghg_categories
+
+        flow_cats = load_flow_ghg_categories()
+    else:
+        flow_cats = flow_categories
+
     tech_ids = set(matrices.process_ids)
     s_vec = np.array(
         [solution.scaling_vector[pid] for pid in matrices.process_ids],
@@ -113,11 +160,14 @@ def compute_contributions(
     for i, pid in enumerate(matrices.process_ids):
         node = parsed.nodes_by_id[pid]
         box_impact = float(per_box_impacts[i])
+        ghg_scope, _, scope_detail = classify_node_ghg_scope(node, parsed, flow_cats)
         by_box.append(
             BoxContribution(
                 node_id=pid,
                 node_name=node.name,
                 node_type=node.type,
+                ghg_scope=ghg_scope,
+                scope_detail=scope_detail,
                 scaling_factor=float(s_vec[i]),
                 impact=box_impact,
                 share_pct=_share_pct(box_impact, total),
@@ -129,9 +179,11 @@ def compute_contributions(
     bio_unit_map = dict(zip(matrices.biosphere_flows, matrices.biosphere_units))
     by_flow: list[ScaledFlowResult] = []
     for edge in diagram.edges:
-        is_bio = is_biosphere_edge(edge, parsed.nodes_by_id)
-        # Inputs to another technosphere box scale with the consuming box's scaling factor.
-        if not is_bio and edge.target_node in tech_ids:
+        is_bio = is_biosphere_edge(edge, parsed.nodes_by_id, parsed.sink_node_ids)
+        is_waste = is_waste_treatment_edge(edge, parsed.nodes_by_id, parsed.sink_node_ids)
+        # Inputs to another technosphere box scale with the consuming box's scaling factor;
+        # waste-treatment flows and biosphere emissions scale with the generating source box.
+        if not is_bio and not is_waste and edge.target_node in tech_ids:
             scale = solution.scaling_vector.get(edge.target_node, 0.0)
         else:
             scale = solution.scaling_vector.get(edge.source_node, 0.0)
@@ -139,13 +191,39 @@ def compute_contributions(
         scaled_amount = edge.amount * scale
         edge_impact = 0.0
         if is_bio and edge.flow in bio_unit_map:
-            converted = convert(scaled_amount, edge.unit, bio_unit_map[edge.flow])
-            edge_impact = converted * matrices.method.get_factor(edge.flow)
+            try:
+                converted = convert(scaled_amount, edge.unit, bio_unit_map[edge.flow])
+                edge_impact = converted * matrices.method.get_factor(edge.flow)
+            except UnitError:
+                edge_impact = 0.0
 
         by_flow.append(
             ScaledFlowResult(
                 source_node=edge.source_node,
                 target_node=edge.target_node,
+                flow=edge.flow,
+                kind=edge.kind,
+                scaled_amount=scaled_amount,
+                unit=edge.unit,
+                impact=edge_impact,
+                share_pct=_share_pct(edge_impact, total),
+            )
+        )
+
+    for edge in matrices.auto_background_edges:
+        scale = solution.scaling_vector.get(edge.source_node, 0.0)
+        scaled_amount = edge.amount * scale
+        edge_impact = 0.0
+        if edge.flow in bio_unit_map:
+            try:
+                converted = convert(scaled_amount, edge.unit, bio_unit_map[edge.flow])
+                edge_impact = converted * matrices.method.get_factor(edge.flow)
+            except UnitError:
+                edge_impact = 0.0
+        by_flow.append(
+            ScaledFlowResult(
+                source_node=edge.source_node,
+                target_node="environment (auto LCI)",
                 flow=edge.flow,
                 kind=edge.kind,
                 scaled_amount=scaled_amount,
@@ -169,11 +247,71 @@ def run_lca(
     all_methods: Optional[list[ImpactMethod]] = None,
 ) -> CalculationResult:
     """Build matrices, solve the LCA system, and return full contributions and category scores."""
+    from ecolens.data_io.library import load_flow_ghg_categories
+
+    flow_cats = load_flow_ghg_categories()
     matrices = build_matrices(diagram, method)
     solution = solve_lca(matrices)
-    contributions = compute_contributions(diagram, matrices, solution)
+    contributions = compute_contributions(diagram, matrices, solution, flow_categories=flow_cats)
+
+    parsed = parse_diagram(diagram)
+    node_scope_meta = {
+        node.id: classify_node_ghg_scope(node, parsed, flow_cats)
+        for node in parsed.technosphere_nodes
+    }
+
+    active_node_impacts = [
+        (
+            box.node_id,
+            node_scope_meta[box.node_id][0],
+            node_scope_meta[box.node_id][1],
+            node_scope_meta[box.node_id][2],
+            box.impact,
+        )
+        for box in contributions.by_box
+        if box.node_id in node_scope_meta
+    ]
+    scope_breakdown = build_scope_breakdown(
+        method_id=method.id,
+        impact_unit=method.unit,
+        total_impact=solution.total_impact,
+        node_impacts=active_node_impacts,
+    )
 
     methods_to_score = all_methods if all_methods else [method]
+    climate_method = next(
+        (m for m in methods_to_score if m.category == "climate_change"),
+        method if method.category == "climate_change" else None,
+    )
+    if climate_method is None:
+        climate_scopes = None
+    elif climate_method.id == method.id:
+        climate_scopes = scope_breakdown
+    else:
+        s_vec = np.array(
+            [solution.scaling_vector[pid] for pid in matrices.process_ids],
+            dtype=float,
+        )
+        clim_box_impacts = _box_impacts_for_method(matrices, s_vec, climate_method)
+        clim_total = float(np.sum(clim_box_impacts))
+        clim_entries = [
+            (
+                pid,
+                node_scope_meta[pid][0],
+                node_scope_meta[pid][1],
+                node_scope_meta[pid][2],
+                float(clim_box_impacts[i]),
+            )
+            for i, pid in enumerate(matrices.process_ids)
+            if pid in node_scope_meta
+        ]
+        climate_scopes = build_scope_breakdown(
+            method_id=climate_method.id,
+            impact_unit=climate_method.unit,
+            total_impact=clim_total,
+            node_impacts=clim_entries,
+        )
+
     category_impacts = [
         CategoryImpact(
             method_id=m.id,
@@ -189,8 +327,30 @@ def run_lca(
         for m in methods_to_score
     ]
 
+    fu = diagram.project.functional_unit
+    impact_per_unit = solution.total_impact / fu.amount if fu.amount > 0 else 0.0
+
+    nodes_by_id = {n.id: n for n in diagram.nodes}
+    site_specific_impact = sum(
+        box.impact
+        for box in contributions.by_box
+        if nodes_by_id.get(box.node_id) and nodes_by_id[box.node_id].data_quality == "site_specific"
+    )
+    generic_impact = sum(
+        box.impact
+        for box in contributions.by_box
+        if not nodes_by_id.get(box.node_id) or nodes_by_id[box.node_id].data_quality != "site_specific"
+    )
+
     return CalculationResult(
         solution=solution,
         contributions=contributions,
         category_impacts=category_impacts,
+        scope_breakdown=scope_breakdown,
+        climate_scopes=climate_scopes,
+        functional_unit_amount=fu.amount,
+        functional_unit_unit=fu.unit,
+        impact_per_unit=impact_per_unit,
+        site_specific_share_pct=_share_pct(site_specific_impact, solution.total_impact),
+        generic_share_pct=_share_pct(generic_impact, solution.total_impact),
     )

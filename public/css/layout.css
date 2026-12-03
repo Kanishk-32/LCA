@@ -97,17 +97,17 @@
 
 .workspace {
   display: grid;
-  grid-template-columns: 248px 1fr 296px;
+  grid-template-columns: 222px 1fr 276px;
   min-height: 0;
   overflow: hidden;
 }
 
 .workspace.hide-left {
-  grid-template-columns: 0px 1fr 296px;
+  grid-template-columns: 0px 1fr 276px;
 }
 
 .workspace.hide-right {
-  grid-template-columns: 248px 1fr 0px;
+  grid-template-columns: 222px 1fr 0px;
 }
 
 .workspace.hide-left.hide-right {

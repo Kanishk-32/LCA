@@ -1,0 +1,2 @@
+method_id,method_name,category,impact_unit,flow_id,factor,factor_unit,source
+odp_recipe,ReCiPe 2016 Ozone Depletion (ODP),ozone_depletion,kg CFC11e,n2o,0.011,kg,ReCiPe 2016 Midpoint (H)

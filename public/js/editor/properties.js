@@ -142,15 +142,26 @@ function renderNodeProperties(panel, titleEl, clearBtn, nodeId) {
         </select>
       </div>
     </div>
-    <div class="field">
-      <label for="prop-node-stage">Lifecycle stage (for boundary scopes)</label>
-      <select id="prop-node-stage" class="select">
-        <option value="" ${!node.stage ? "selected" : ""}>Auto (from node type)</option>
-        <option value="cradle" ${node.stage === "cradle" ? "selected" : ""}>Cradle (upstream / extraction)</option>
-        <option value="gate" ${node.stage === "gate" ? "selected" : ""}>Gate (manufacturing / plant)</option>
-        <option value="use" ${node.stage === "use" ? "selected" : ""}>Use phase</option>
-        <option value="grave" ${node.stage === "grave" ? "selected" : ""}>Grave (end-of-life / disposal)</option>
-      </select>
+    <div class="field-row">
+      <div class="field">
+        <label for="prop-node-stage">Lifecycle stage</label>
+        <select id="prop-node-stage" class="select">
+          <option value="" ${!node.stage ? "selected" : ""}>Auto (from type)</option>
+          <option value="cradle" ${node.stage === "cradle" ? "selected" : ""}>Cradle (upstream)</option>
+          <option value="gate" ${node.stage === "gate" ? "selected" : ""}>Gate (plant)</option>
+          <option value="use" ${node.stage === "use" ? "selected" : ""}>Use phase</option>
+          <option value="grave" ${node.stage === "grave" ? "selected" : ""}>Grave (EoL)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="prop-node-ghg-scope">GHG Scope</label>
+        <select id="prop-node-ghg-scope" class="select">
+          <option value="" ${!node.ghg_scope ? "selected" : ""}>Auto (from flow)</option>
+          <option value="scope_1" ${node.ghg_scope === "scope_1" ? "selected" : ""}>Scope 1 (Direct)</option>
+          <option value="scope_2" ${node.ghg_scope === "scope_2" ? "selected" : ""}>Scope 2 (Energy)</option>
+          <option value="scope_3" ${node.ghg_scope === "scope_3" ? "selected" : ""}>Scope 3 (Chain)</option>
+        </select>
+      </div>
     </div>
     <div class="field">
       <label for="prop-node-source">Source / reference</label>
@@ -161,9 +172,26 @@ function renderNodeProperties(panel, titleEl, clearBtn, nodeId) {
       <textarea id="prop-node-notes" class="textarea" rows="2">${escapeHtml(node.notes || "")}</textarea>
     </div>
 
+    ${
+      node.type === "boundary"
+        ? `
+      <div class="field-row">
+        <div class="field">
+          <label for="prop-node-width">Width (px)</label>
+          <input id="prop-node-width" class="input mono" type="number" min="120" step="20" value="${node.width || 420}" />
+        </div>
+        <div class="field">
+          <label for="prop-node-height">Height (px)</label>
+          <input id="prop-node-height" class="input mono" type="number" min="100" step="20" value="${node.height || 260}" />
+        </div>
+      </div>
+    `
+        : ""
+    }
+
     <div style="display: flex; gap: 8px; margin: 12px 0;">
-      <button id="prop-node-connect" class="btn btn-sm" type="button" style="flex: 1;">⇄ Add Outgoing Flow</button>
-      <button id="prop-node-delete" class="btn btn-sm btn-danger" type="button">Delete</button>
+      ${node.type !== "boundary" ? `<button id="prop-node-connect" class="btn btn-sm" type="button" style="flex: 1;">⇄ Add Outgoing Flow</button>` : ""}
+      <button id="prop-node-delete" class="btn btn-sm btn-danger" type="button" style="${node.type === "boundary" ? "flex: 1;" : ""}">Delete</button>
     </div>
 
     <div class="palette-group">
@@ -227,6 +255,12 @@ function renderNodeProperties(panel, titleEl, clearBtn, nodeId) {
       if (n) n.stage = e.target.value || null;
     });
   });
+  panel.querySelector("#prop-node-ghg-scope")?.addEventListener("change", (e) => {
+    store.mutate((d) => {
+      const n = d.nodes.find((x) => x.id === node.id);
+      if (n) n.ghg_scope = e.target.value || null;
+    });
+  });
   panel.querySelector("#prop-node-source").addEventListener("change", (e) => {
     store.mutate((d) => {
       const n = d.nodes.find((x) => x.id === node.id);
@@ -239,7 +273,25 @@ function renderNodeProperties(panel, titleEl, clearBtn, nodeId) {
       if (n) n.notes = e.target.value || null;
     });
   });
-  panel.querySelector("#prop-node-connect").addEventListener("click", () => {
+  panel.querySelector("#prop-node-width")?.addEventListener("change", (e) => {
+    const val = Number(e.target.value);
+    if (Number.isFinite(val) && val >= 120) {
+      store.mutate((d) => {
+        const n = d.nodes.find((x) => x.id === node.id);
+        if (n) n.width = val;
+      });
+    }
+  });
+  panel.querySelector("#prop-node-height")?.addEventListener("change", (e) => {
+    const val = Number(e.target.value);
+    if (Number.isFinite(val) && val >= 100) {
+      store.mutate((d) => {
+        const n = d.nodes.find((x) => x.id === node.id);
+        if (n) n.height = val;
+      });
+    }
+  });
+  panel.querySelector("#prop-node-connect")?.addEventListener("click", () => {
     store.setConnectMode(true, node.id);
   });
   panel.querySelector("#prop-node-delete").addEventListener("click", () => {
@@ -407,7 +459,8 @@ function renderEdgeGroupProperties(panel, titleEl, clearBtn, groupKey) {
     return;
   }
 
-  titleEl.textContent = `Emissions (${matches.length})`;
+  const allEmissions = matches.every(({ e }) => e.kind === "emission");
+  titleEl.textContent = `${allEmissions ? "Emissions" : "Flows"} (${matches.length})`;
   clearBtn.classList.remove("hidden");
 
   panel.innerHTML = `

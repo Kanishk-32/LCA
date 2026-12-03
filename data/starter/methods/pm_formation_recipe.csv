@@ -1,0 +1,5 @@
+method_id,method_name,category,impact_unit,flow_id,factor,factor_unit,source
+pm_formation_recipe,ReCiPe 2016 PM Formation (PMFP),particulate_matter,kg PM2.5e,pm,1.0,kg,ReCiPe 2016 Midpoint (H)
+pm_formation_recipe,ReCiPe 2016 PM Formation (PMFP),particulate_matter,kg PM2.5e,nox,0.11,kg,ReCiPe 2016 Midpoint (H)
+pm_formation_recipe,ReCiPe 2016 PM Formation (PMFP),particulate_matter,kg PM2.5e,sox,0.29,kg,ReCiPe 2016 Midpoint (H)
+pm_formation_recipe,ReCiPe 2016 PM Formation (PMFP),particulate_matter,kg PM2.5e,nh3_vent,0.24,kg,ReCiPe 2016 Midpoint (H)

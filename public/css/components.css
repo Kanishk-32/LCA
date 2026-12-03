@@ -218,6 +218,29 @@
   cursor: pointer;
 }
 
+.total-result-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid #99f6e4;
+  background: var(--brand-soft);
+  color: var(--brand-hover);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.total-result-pill:hover {
+  background: #ccfbf1;
+  border-color: var(--brand);
+}
+
 .palette-group {
   margin-bottom: 14px;
 }

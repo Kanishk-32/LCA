@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Optional
+
 from ecolens.models import FunctionalUnit, LifecycleStage, Node, ProjectDiagram
 
 _ALWAYS_INCLUDED_TYPES = frozenset({"environment", "boundary"})
@@ -41,13 +43,18 @@ def apply_boundary_scope(
     ]
 
     # Preserve reference capacity for included downstream steps whose upstream input was cut off.
-    cut_incoming: dict[str, tuple[float, str]] = {}
+    # Prefer product/process/transport inputs over auxiliary energy/utility sources.
+    nodes_by_id = {n.id: n for n in diagram.nodes}
+    cut_incoming: dict[str, tuple[int, float, str]] = {}
     for edge in diagram.edges:
-        if edge.kind == "emission":
+        if edge.kind == "emission" or edge.amount <= 0:
             continue
         if edge.source_node not in kept_ids and edge.target_node in kept_ids:
-            if edge.target_node not in cut_incoming and edge.amount > 0:
-                cut_incoming[edge.target_node] = (edge.amount, edge.unit)
+            src_node = nodes_by_id.get(edge.source_node)
+            priority = 0 if (src_node and src_node.type in {"product", "process", "transport"}) else 1
+            existing = cut_incoming.get(edge.target_node)
+            if existing is None or priority < existing[0]:
+                cut_incoming[edge.target_node] = (priority, edge.amount, edge.unit)
 
     updated_nodes: list[Node] = []
     for node in kept_nodes:
@@ -59,7 +66,7 @@ def apply_boundary_scope(
             and not has_kept_out
             and node.id in cut_incoming
         ):
-            ref_amt, ref_unit = cut_incoming[node.id]
+            _, ref_amt, ref_unit = cut_incoming[node.id]
             updated_nodes.append(
                 node.model_copy(update={"reference_amount": ref_amt, "reference_unit": ref_unit})
             )
@@ -68,18 +75,40 @@ def apply_boundary_scope(
 
     fu = diagram.project.functional_unit
     if fu.node not in kept_ids:
-        downstream = [
-            edge.target_node
-            for edge in diagram.edges
-            if edge.source_node == fu.node and edge.target_node in kept_ids and edge.kind != "emission"
-        ]
-        fallback_nodes = [
-            n for n in updated_nodes if n.type in {"product", "process", "transport"}
-        ]
-        if downstream:
-            fu = FunctionalUnit(node=downstream[0], amount=fu.amount, unit=fu.unit)
-        elif fallback_nodes:
-            fu = FunctionalUnit(node=fallback_nodes[-1].id, amount=fu.amount, unit=fu.unit)
+        # Walk downstream from the original FU node along non-emission edges to find a kept target.
+        visited: set[str] = set()
+        queue: list[tuple[str, float, str]] = [(fu.node, fu.amount, fu.unit)]
+        matched_target: Optional[tuple[str, float, str]] = None
+        while queue:
+            cur_id, cur_amt, cur_unit = queue.pop(0)
+            if cur_id in visited:
+                continue
+            visited.add(cur_id)
+            if cur_id != fu.node and cur_id in kept_ids:
+                kept_match = next((n for n in updated_nodes if n.id == cur_id), None)
+                if kept_match and kept_match.type in {"product", "process", "transport", "waste"}:
+                    matched_target = (cur_id, cur_amt, cur_unit)
+                    break
+            outgoing = [
+                e for e in diagram.edges if e.source_node == cur_id and e.kind != "emission"
+            ]
+            for edge in outgoing:
+                next_amt = edge.amount if edge.amount > 0 else cur_amt
+                next_unit = edge.unit if edge.amount > 0 else cur_unit
+                queue.append((edge.target_node, next_amt, next_unit))
+
+        if matched_target is not None:
+            fu = FunctionalUnit(
+                node=matched_target[0],
+                amount=matched_target[1],
+                unit=matched_target[2],
+            )
+        else:
+            fallback_nodes = [
+                n for n in updated_nodes if n.type in {"product", "process", "transport"}
+            ]
+            if fallback_nodes:
+                fu = FunctionalUnit(node=fallback_nodes[-1].id, amount=fu.amount, unit=fu.unit)
 
     scoped_project = diagram.project.model_copy(update={"functional_unit": fu})
     return ProjectDiagram(project=scoped_project, nodes=updated_nodes, edges=kept_edges)

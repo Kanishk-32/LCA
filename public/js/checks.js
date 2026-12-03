@@ -3,19 +3,35 @@ import { store } from "./state.js";
 import { debounce, escapeHtml } from "./utils.js";
 
 let drawerOpen = false;
+let checkSeq = 0;
 
 export async function runChecksNow() {
   if (!store.diagram) return null;
+  const seq = ++checkSeq;
   try {
     const report = await api.checkDiagram(store.diagram);
+    if (seq !== checkSeq) return report;
     store.setValidation(report);
+
+    if (report.valid && store.diagram.project?.method) {
+      try {
+        const calc = await api.calculate(store.diagram);
+        if (seq === checkSeq) {
+          store.setCalculation(calc);
+        }
+      } catch {
+        // Ignore silent auto-calc errors; explicit Calculate surfaces details.
+      }
+    }
     return report;
   } catch (err) {
-    store.setValidation({
-      valid: false,
-      issues: [{ severity: "error", code: "api_error", message: err.message }],
-      balances: [],
-    });
+    if (seq === checkSeq) {
+      store.setValidation({
+        valid: false,
+        issues: [{ severity: "error", code: "api_error", message: err.message }],
+        balances: [],
+      });
+    }
     return null;
   }
 }

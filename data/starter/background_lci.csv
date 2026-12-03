@@ -1,0 +1,47 @@
+flow_id,flow_unit,emission_flow,emission_unit,factor,source
+electricity_grid,MWh,co2_fossil,kg,740.0,Generic fossil-heavy power grid (Masjedi et al. / IEA)
+electricity_grid,MWh,ch4_fossil,kg,0.528,Generic fossil-heavy power grid (Masjedi et al. / Ecoinvent)
+electricity_grid,MWh,n2o,kg,0.0213,Generic fossil-heavy power grid (Masjedi et al. / Ecoinvent)
+electricity_grid,MWh,nox,kg,2.55,Generic power grid NOx intensity
+electricity_grid,MWh,sox,kg,8.80,Generic power grid SOx intensity
+electricity_grid,MWh,pm,kg,2.20,Generic power grid PM intensity
+steam_hp,ton,co2_fossil,kg,117.7,Generic industrial boiler HP steam (Masjedi et al. / Ecoinvent)
+steam_hp,ton,ch4_fossil,kg,0.0751,Generic industrial boiler HP steam
+steam_hp,ton,nox,kg,0.365,Generic industrial boiler HP steam
+steam_hp,ton,sox,kg,0.705,Generic industrial boiler HP steam
+steam_hp,ton,pm,kg,0.156,Generic industrial boiler HP steam
+sweetened_natural_gas,Nm3,co2_fossil,kg,0.1422,Upstream NG production and sweetening (Masjedi et al. 15% GWP)
+sweetened_natural_gas,Nm3,ch4_fossil,kg,0.000832,Upstream NG fugitive and sweetening CH4
+sweetened_natural_gas,Nm3,nox,kg,0.000341,Upstream NG sweetening NOx
+sweetened_natural_gas,Nm3,sox,kg,0.00130,Upstream NG sweetening SOx
+sweetened_natural_gas,Nm3,voc,kg,0.000691,Upstream NG sweetening VOC
+sweetened_natural_gas,Nm3,pm,kg,0.000146,Upstream NG sweetening PM
+natural_gas,m3,co2_fossil,kg,0.1422,Upstream NG extraction and pipeline supply
+natural_gas,m3,ch4_fossil,kg,0.000832,Upstream NG fugitive methane
+compressed_air,Nm3,co2_fossil,kg,1.316,Compressed air (800 kPa) upstream power/utility
+compressed_air,Nm3,nox,kg,0.00348,Compressed air upstream utility
+compressed_air,Nm3,sox,kg,0.00929,Compressed air upstream utility
+urea_formaldehyde,ton,co2_fossil,kg,2150.0,Generic urea-formaldehyde resin upstream LCI
+urea_formaldehyde,ton,ch4_fossil,kg,2.80,Generic urea-formaldehyde resin upstream LCI
+urea_formaldehyde,ton,nox,kg,8.50,Generic urea-formaldehyde resin upstream LCI
+urea_formaldehyde,ton,sox,kg,18.0,Generic urea-formaldehyde resin upstream LCI
+urea_formaldehyde,ton,pm,kg,6.50,Generic urea-formaldehyde resin upstream LCI
+plastic_bag,ton,co2_fossil,kg,2600.0,Generic woven polypropylene/PE packaging bag LCI
+plastic_bag,ton,nox,kg,6.0,Generic packaging bag upstream LCI
+plastic_bag,ton,sox,kg,12.0,Generic packaging bag upstream LCI
+nitrogen_gaseous,ton,co2_fossil,kg,450.0,Air separation unit (ASU) nitrogen LCI
+nitrogen_gaseous,ton,nox,kg,1.50,Air separation unit (ASU) nitrogen LCI
+nitrogen_gaseous,ton,sox,kg,4.0,Air separation unit (ASU) nitrogen LCI
+mdea,ton,co2_fossil,kg,3200.0,Generic amine solvent upstream LCI
+diethyl_hydroxylamine,ton,co2_fossil,kg,3500.0,Generic specialty chemical upstream LCI
+methoxypropylamine_3,ton,co2_fossil,kg,3500.0,Generic specialty chemical upstream LCI
+catalyst,kg,co2_fossil,kg,18.0,Generic industrial catalyst upstream LCI
+ocean_cooling_water,ton,co2_fossil,kg,0.00133,Seawater cooling intake pumping energy
+ocean_cooling_water,ton,nox,kg,0.0000058,Seawater cooling intake pumping energy
+ocean_cooling_water,ton,sox,kg,0.0000126,Seawater cooling intake pumping energy
+freight_transport,tkm,co2_fossil,kg,0.095,DEFRA heavy-duty road freight generic factor
+freight_transport,tkm,nox,kg,0.00045,Generic heavy-duty road freight NOx
+process_heat,MJ,co2_fossil,kg,0.065,Generic natural-gas thermal heat factor
+water,m3,co2_fossil,kg,0.34,Generic municipal/industrial water supply
+wheat_flour,kg,co2_fossil,kg,0.74,Generic milled wheat flour cradle-to-gate
+cardboard_pulp,kg,co2_fossil,kg,0.40,Generic recycled paper pulp cradle-to-gate

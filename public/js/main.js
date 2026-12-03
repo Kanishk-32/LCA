@@ -24,7 +24,9 @@ function syncTopbar() {
   const connectBtn = document.getElementById("btn-connect-mode");
   const viewBtn = document.getElementById("btn-view-toggle");
   const heatmapBtn = document.getElementById("btn-heatmap-toggle");
+  const emissionsBtn = document.getElementById("btn-toggle-emissions");
   const labelsBtn = document.getElementById("btn-labels-mode");
+  const totalPill = document.getElementById("total-result-pill");
 
   if (titleInput && document.activeElement !== titleInput) {
     titleInput.value = store.diagram.project.name;
@@ -49,15 +51,36 @@ function syncTopbar() {
   if (redoBtn) redoBtn.disabled = store.redoStack.length === 0;
   if (connectBtn) connectBtn.classList.toggle("is-active", store.connectMode);
 
+  if (totalPill) {
+    const res = store.calculation?.result;
+    if (res) {
+      const sol = res.solution;
+      const fuAmt = res.functional_unit_amount ?? store.diagram.project.functional_unit.amount;
+      const fuUnit = res.functional_unit_unit || store.diagram.project.functional_unit.unit;
+      const perUnit = res.impact_per_unit ?? (fuAmt > 0 ? sol.total_impact / fuAmt : 0);
+      totalPill.classList.remove("hidden");
+      totalPill.textContent =
+        fuAmt !== 1
+          ? `Total: ${formatNumber(sol.total_impact)} ${sol.impact_unit} (${formatNumber(perUnit)}/${fuUnit})`
+          : `Total: ${formatNumber(sol.total_impact)} ${sol.impact_unit}`;
+    } else {
+      totalPill.classList.add("hidden");
+    }
+  }
+
   if (viewBtn) {
     const hasResults = Boolean(store.calculation) || store.viewMode === "results";
     viewBtn.classList.toggle("hidden", !hasResults);
-    viewBtn.textContent = store.viewMode === "results" ? "← Edit Flow" : "View Results";
+    viewBtn.textContent = store.viewMode === "results" ? "← Flow" : "Results";
   }
 
   if (heatmapBtn) {
     heatmapBtn.classList.toggle("hidden", !store.calculation);
     heatmapBtn.classList.toggle("is-active", store.heatmapEnabled);
+  }
+  if (emissionsBtn) {
+    emissionsBtn.classList.toggle("is-active", store.showEmissions);
+    emissionsBtn.textContent = store.showEmissions ? "Emissions: On" : "Emissions: Off";
   }
   if (labelsBtn) {
     const labelMap = { clean: "Clean", full: "Full", minimal: "Minimal" };
@@ -108,20 +131,68 @@ function renderResultsView() {
 
   const calc = store.calculation;
   const headerHtml = calc
-    ? `
-      <div>
-        <span class="badge">${escapeHtml(calc.result.solution.method_name)}</span>
-        <h2 style="margin: 8px 0 4px; font-size: 1.8rem;">
-          ${formatNumber(calc.result.solution.total_impact)}
-          <span style="font-size: 1rem; color: var(--text-secondary);">${escapeHtml(calc.result.solution.impact_unit)}</span>
-        </h2>
-        <div style="font-size: 0.84rem; color: var(--text-secondary);">${escapeHtml(calc.data_notice)}</div>
+    ? (() => {
+        const res = calc.result;
+        const sol = res.solution;
+        const fuAmt = res.functional_unit_amount ?? store.diagram.project.functional_unit.amount;
+        const fuUnit = res.functional_unit_unit || store.diagram.project.functional_unit.unit;
+        const perUnit = res.impact_per_unit ?? (fuAmt > 0 ? sol.total_impact / fuAmt : 0);
+        const sitePct = res.site_specific_share_pct ?? 0;
+        const topBox = res.contributions?.by_box?.[0];
+        const unchar = sol.uncharacterized_flows || [];
+        return `
+      <div style="width: 100%; display: grid; gap: 12px;">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+          <div>
+            <span class="badge">${escapeHtml(sol.method_name)}</span>
+            <h2 style="margin: 8px 0 4px; font-size: 1.9rem;">
+              Total Result: ${formatNumber(sol.total_impact)}
+              <span style="font-size: 1rem; color: var(--text-secondary);">${escapeHtml(sol.impact_unit)}</span>
+            </h2>
+            <div style="font-size: 0.84rem; color: var(--text-secondary);">
+              ${escapeHtml(calc.data_notice)}
+            </div>
+            ${
+              unchar.length
+                ? `<div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">Uncharacterized in ${escapeHtml(sol.method_id)}: ${escapeHtml(unchar.slice(0, 6).join(", "))}${unchar.length > 6 ? ` (+${unchar.length - 6} more)` : ""}</div>`
+                : ""
+            }
+          </div>
+          <div style="display: flex; gap: 8px;" class="no-print">
+            <button class="btn" id="btn-view-heatmap" type="button">View Heat-Colored Diagram</button>
+            <button class="btn" id="btn-back-to-canvas" type="button">← Back to Flow Canvas</button>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
+          <div class="card" style="padding: 12px;">
+            <div class="panel-title">Total Footprint</div>
+            <div class="mono" style="font-size: 1.2rem; font-weight: 700; margin-top: 4px;">${formatNumber(sol.total_impact)} ${escapeHtml(sol.impact_unit)}</div>
+          </div>
+          <div class="card" style="padding: 12px;">
+            <div class="panel-title">Intensity per ${escapeHtml(fuUnit)}</div>
+            <div class="mono" style="font-size: 1.2rem; font-weight: 700; margin-top: 4px;">${formatNumber(perUnit)} ${escapeHtml(sol.impact_unit)}</div>
+          </div>
+          <div class="card" style="padding: 12px;">
+            <div class="panel-title">Top Hotspot</div>
+            <div style="font-size: 0.92rem; font-weight: 700; margin-top: 4px;">${topBox ? `${escapeHtml(topBox.node_name)} (${topBox.share_pct.toFixed(1)}%)` : "—"}</div>
+          </div>
+          <div class="card" style="padding: 12px;">
+            <div class="panel-title">Site-Specific Share</div>
+            <div class="mono" style="font-size: 1.2rem; font-weight: 700; margin-top: 4px;">${sitePct.toFixed(1)}%</div>
+          </div>
+        </div>
       </div>
-    `
+    `;
+      })()
     : `
-      <div>
-        <span class="badge">Results &amp; Scenarios</span>
-        <h2 style="margin: 8px 0 4px; font-size: 1.4rem;">${escapeHtml(store.diagram.project.name)}</h2>
+      <div style="width: 100%; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+        <div>
+          <span class="badge">Results &amp; Scenarios</span>
+          <h2 style="margin: 8px 0 4px; font-size: 1.4rem;">${escapeHtml(store.diagram.project.name)}</h2>
+        </div>
+        <div style="display: flex; gap: 8px;" class="no-print">
+          <button class="btn" id="btn-back-to-canvas" type="button">← Back to Flow Canvas</button>
+        </div>
       </div>
     `;
 
@@ -134,13 +205,7 @@ function renderResultsView() {
 
   overlay.innerHTML = `
     <div style="max-width: 980px; margin: 0 auto; display: grid; gap: 16px;">
-      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-        ${headerHtml}
-        <div style="display: flex; gap: 8px;" class="no-print">
-          ${calc ? `<button class="btn" id="btn-view-heatmap" type="button">View Heat-Colored Diagram</button>` : ""}
-          <button class="btn" id="btn-back-to-canvas" type="button">← Back to Flow Canvas</button>
-        </div>
-      </div>
+      <div>${headerHtml}</div>
 
       <div class="results-tabs no-print">
         ${tabs
@@ -206,6 +271,77 @@ function renderResultsView() {
     store.setViewMode("editor");
     canvas.focusNode(nodeId);
   });
+
+  const scopes = calc.result.climate_scopes || calc.result.scope_breakdown;
+  if (scopes) {
+    const s1Pct = Math.max(0, Math.min(100, scopes.scope_1_share_pct || 0));
+    const s2Pct = Math.max(0, Math.min(100, scopes.scope_2_share_pct || 0));
+    const s3Pct = Math.max(0, Math.min(100, scopes.scope_3_share_pct || 0));
+    const scopeCard = document.createElement("div");
+    scopeCard.className = "card";
+    scopeCard.innerHTML = `
+      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+        <div class="panel-title">Scope 1 / Scope 2 / Scope 3 Breakdown (${escapeHtml(scopes.impact_unit)})</div>
+        <div class="mono" style="font-size: 0.8rem; color: var(--text-secondary);">
+          Operational (Scope 1 + 2): <strong>${formatNumber(scopes.scope_1_2_impact)} ${escapeHtml(scopes.impact_unit)}</strong> (${(scopes.scope_1_2_share_pct || 0).toFixed(1)}%)
+        </div>
+      </div>
+
+      <div style="height: 10px; border-radius: 999px; overflow: hidden; display: flex; background: var(--bg-muted); margin-bottom: 12px;">
+        <div style="width: ${s1Pct}%; background: #0d9488;" title="Scope 1: ${s1Pct.toFixed(1)}%"></div>
+        <div style="width: ${s2Pct}%; background: #f59e0b;" title="Scope 2: ${s2Pct.toFixed(1)}%"></div>
+        <div style="width: ${s3Pct}%; background: #2563eb;" title="Scope 3: ${s3Pct.toFixed(1)}%"></div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 12px;">
+        <div style="padding: 10px 12px; border: 1px solid var(--border); border-left: 4px solid #0d9488; border-radius: var(--radius-sm); background: var(--bg-subtle);">
+          <div style="font-size: 0.74rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Scope 1 • Direct On-Site</div>
+          <div class="mono" style="font-size: 1.15rem; font-weight: 700; margin-top: 4px;">
+            ${formatNumber(scopes.scope_1_impact)} <span style="font-size: 0.78rem; color: var(--text-secondary);">${escapeHtml(scopes.impact_unit)}</span>
+          </div>
+          <div style="font-size: 0.76rem; color: var(--text-secondary); margin-top: 2px;">${s1Pct.toFixed(1)}% of footprint</div>
+        </div>
+
+        <div style="padding: 10px 12px; border: 1px solid var(--border); border-left: 4px solid #f59e0b; border-radius: var(--radius-sm); background: var(--bg-subtle);">
+          <div style="font-size: 0.74rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Scope 2 • Purchased Energy</div>
+          <div class="mono" style="font-size: 1.15rem; font-weight: 700; margin-top: 4px;">
+            ${formatNumber(scopes.scope_2_impact)} <span style="font-size: 0.78rem; color: var(--text-secondary);">${escapeHtml(scopes.impact_unit)}</span>
+          </div>
+          <div style="font-size: 0.76rem; color: var(--text-secondary); margin-top: 2px;">${s2Pct.toFixed(1)}% (electricity, steam, heat)</div>
+        </div>
+
+        <div style="padding: 10px 12px; border: 1px solid var(--border); border-left: 4px solid #2563eb; border-radius: var(--radius-sm); background: var(--bg-subtle);">
+          <div style="font-size: 0.74rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Scope 3 • Value Chain</div>
+          <div class="mono" style="font-size: 1.15rem; font-weight: 700; margin-top: 4px;">
+            ${formatNumber(scopes.scope_3_impact)} <span style="font-size: 0.78rem; color: var(--text-secondary);">${escapeHtml(scopes.impact_unit)}</span>
+          </div>
+          <div style="font-size: 0.76rem; color: var(--text-secondary); margin-top: 2px;">
+            ${s3Pct.toFixed(1)}% • Up: ${formatNumber(scopes.scope_3_upstream_impact)} / Down: ${formatNumber(scopes.scope_3_downstream_impact)}
+          </div>
+        </div>
+      </div>
+
+      ${
+        scopes.categories?.length
+          ? `
+        <div style="display: grid; gap: 6px;">
+          ${scopes.categories
+            .map(
+              (cat) => `
+            <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem; padding: 5px 8px; border-radius: 6px; background: var(--bg-subtle);">
+              <span>${escapeHtml(cat.label)}</span>
+              <span class="mono">${formatNumber(cat.impact)} ${escapeHtml(scopes.impact_unit)} • ${cat.share_pct.toFixed(1)}%</span>
+            </div>
+          `
+            )
+            .join("")}
+        </div>
+      `
+          : ""
+      }
+    `;
+    body.prepend(scopeCard);
+  }
 
   const categories = calc.result.category_impacts || [];
   if (categories.length > 1) {
@@ -375,6 +511,17 @@ function bindTopbarAndShortcuts() {
     store.toggleHeatmap();
   });
 
+  document.getElementById("btn-toggle-emissions")?.addEventListener("click", () => {
+    store.toggleEmissions();
+  });
+
+  document.getElementById("total-result-pill")?.addEventListener("click", () => {
+    if (store.calculation) {
+      store.resultsTab = "hotspots";
+      store.setViewMode("results");
+    }
+  });
+
   document.getElementById("btn-labels-mode")?.addEventListener("click", () => {
     store.cycleLabelMode();
   });
@@ -431,6 +578,8 @@ function bindTopbarAndShortcuts() {
       showToast("Project imported.");
     } catch {
       showToast("Invalid project JSON.");
+    } finally {
+      fileInput.value = "";
     }
   });
 
@@ -485,6 +634,7 @@ function addItemToCenter(item) {
     name: item.name,
     x: Math.max(40, pt.x - 90),
     y: Math.max(40, pt.y - 38),
+    ...(item.node_type === "boundary" ? { width: 420, height: 260 } : {}),
     stage: item.default_stage || null,
     data_quality: "generic",
   });

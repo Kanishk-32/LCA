@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import defaultdict
 import csv
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ from ecolens.data_io.project_schema import (
     UnitItem,
     load_project_json,
 )
-from ecolens.models import FlowDefinition, ImpactMethod, ProjectDiagram
+from ecolens.models import BackgroundLciFactor, FlowDefinition, ImpactMethod, ProjectDiagram
 
 
 def get_data_dir(data_dir: Optional[Path] = None) -> Path:
@@ -43,7 +44,51 @@ def load_flows(data_dir: Optional[Path] = None) -> list[FlowDefinition]:
     """Load starter flow definitions from data/starter/flows.csv."""
     root = get_data_dir(data_dir)
     rows = _read_csv_rows(root / "starter" / "flows.csv")
-    return [FlowDefinition.model_validate(row) for row in rows]
+    cleaned_rows = []
+    for row in rows:
+        item = dict(row)
+        if item.get("density_kg_per_m3", "") == "":
+            item["density_kg_per_m3"] = None
+        if item.get("ghg_category", "") == "":
+            item["ghg_category"] = None
+        cleaned_rows.append(item)
+    return [FlowDefinition.model_validate(row) for row in cleaned_rows]
+
+
+def load_flow_ghg_categories(data_dir: Optional[Path] = None) -> dict[str, str]:
+    """Load default GHG Protocol category hints by flow ID from flows.csv."""
+    try:
+        flows = load_flows(data_dir)
+    except FileNotFoundError:
+        return {}
+    return {f.id: f.ghg_category for f in flows if f.ghg_category}
+
+
+def load_flow_densities(data_dir: Optional[Path] = None) -> dict[str, float]:
+    """Load volumetric-to-mass densities (kg/m3) defined in data/starter/flows.csv."""
+    try:
+        flows = load_flows(data_dir)
+    except FileNotFoundError:
+        return {}
+    return {
+        f.id: f.density_kg_per_m3
+        for f in flows
+        if f.density_kg_per_m3 is not None and f.density_kg_per_m3 > 0
+    }
+
+
+def load_background_lci(data_dir: Optional[Path] = None) -> dict[str, list[BackgroundLciFactor]]:
+    """Load per-unit background LCI emission factors grouped by supply flow_id."""
+    root = get_data_dir(data_dir)
+    csv_path = root / "starter" / "background_lci.csv"
+    if not csv_path.exists():
+        return {}
+    rows = _read_csv_rows(csv_path)
+    grouped: dict[str, list[BackgroundLciFactor]] = defaultdict(list)
+    for row in rows:
+        factor = BackgroundLciFactor.model_validate(row)
+        grouped[factor.flow_id].append(factor)
+    return dict(grouped)
 
 
 def load_units(data_dir: Optional[Path] = None) -> list[UnitItem]:

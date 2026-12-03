@@ -49,6 +49,7 @@ class ProjectStore {
     this.viewMode = "editor"; // "editor" | "results"
     this.resultsTab = "hotspots"; // "hotspots" | "sankey" | "compare" | "report"
     this.heatmapEnabled = false;
+    this.showEmissions = true;
     this.labelMode = "clean"; // "clean" | "full" | "minimal"
     this.undoStack = [];
     this.redoStack = [];
@@ -195,6 +196,11 @@ class ProjectStore {
     this.emit("view");
   }
 
+  toggleEmissions() {
+    this.showEmissions = !this.showEmissions;
+    this.emit("view");
+  }
+
   cycleLabelMode() {
     const order = ["clean", "full", "minimal"];
     const next = order[(order.indexOf(this.labelMode) + 1) % order.length];
@@ -202,7 +208,7 @@ class ProjectStore {
     this.emit("view");
   }
 
-  addNode({ type, name, x, y, stage = null, data_quality = "generic" }) {
+  addNode({ type, name, x, y, width = null, height = null, stage = null, data_quality = "generic" }) {
     let createdId = null;
     this.mutate((draft) => {
       const existing = new Set(draft.nodes.map((n) => n.id));
@@ -213,6 +219,8 @@ class ProjectStore {
         name,
         x: Math.round(x),
         y: Math.round(y),
+        ...(width ? { width } : {}),
+        ...(height ? { height } : {}),
         ...(stage ? { stage } : {}),
         data_quality,
       });

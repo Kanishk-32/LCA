@@ -32,10 +32,13 @@
     </div>
 
     <div class="topbar-right">
+      <button id="total-result-pill" class="total-result-pill hidden" type="button" title="View full calculation breakdown">
+        Total: —
+      </button>
       <button id="btn-check" class="btn btn-sm" type="button">Check</button>
       <button id="btn-calculate" class="btn btn-sm btn-primary" type="button">Calculate</button>
       <button id="btn-compare" class="btn btn-sm" type="button">Compare</button>
-      <button id="btn-view-toggle" class="btn btn-sm hidden" type="button">View Results</button>
+      <button id="btn-view-toggle" class="btn btn-sm hidden" type="button">Results</button>
       <button id="btn-toggle-right" class="btn btn-sm btn-ghost" type="button" title="Toggle Properties sidebar">◨</button>
 
       <div class="dropdown">
@@ -95,6 +98,7 @@
         <span class="toolbar-sep"></span>
         <button id="btn-connect-mode" class="btn btn-sm btn-ghost" type="button" title="Connect two nodes">⇄ Connect</button>
         <button id="btn-auto-layout" class="btn btn-sm btn-ghost" type="button" title="Auto-arrange nodes">◫ Layout</button>
+        <button id="btn-toggle-emissions" class="btn btn-sm btn-ghost is-active" type="button" title="Show or hide emission arrows on canvas">Emissions</button>
         <button id="btn-labels-mode" class="btn btn-sm btn-ghost" type="button" title="Cycle edge label detail">Labels: Clean</button>
         <button id="btn-heatmap-toggle" class="btn btn-sm btn-ghost hidden" type="button" title="Shade boxes by impact share">Heat Map</button>
         <span class="toolbar-sep"></span>

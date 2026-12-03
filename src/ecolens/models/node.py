@@ -16,6 +16,7 @@ NodeType = Literal[
 
 DataQuality = Literal["generic", "site_specific"]
 LifecycleStage = Literal["cradle", "gate", "use", "grave"]
+GhgScope = Literal["scope_1", "scope_2", "scope_3"]
 
 
 class Node(BaseModel):
@@ -29,6 +30,7 @@ class Node(BaseModel):
     width: Optional[float] = Field(default=None, gt=0.0)
     height: Optional[float] = Field(default=None, gt=0.0)
     stage: Optional[LifecycleStage] = None
+    ghg_scope: Optional[GhgScope] = None
     source: Optional[str] = None
     notes: Optional[str] = None
     reference_amount: Optional[float] = Field(default=None, gt=0.0)

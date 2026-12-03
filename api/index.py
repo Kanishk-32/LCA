@@ -1,8 +1,13 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from typing import Any
+
+_SRC_DIR = Path(__file__).resolve().parent.parent / "src"
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -103,7 +108,8 @@ def check_diagram(diagram: ProjectDiagram) -> ValidationReport:
         scoped = _resolve_scoped_diagram(diagram)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return validate_diagram(scoped)
+    method = load_methods().get(scoped.project.method) if scoped.project.method else None
+    return validate_diagram(scoped, method=method)
 
 
 @app.post("/api/calculate", response_model=CalculateResponse)
@@ -114,7 +120,20 @@ def calculate_diagram(diagram: ProjectDiagram) -> CalculateResponse:
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    report = validate_diagram(scoped)
+    try:
+        methods = load_methods()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    if scoped.project.method not in methods:
+        available = ", ".join(sorted(methods.keys())) or "none"
+        raise HTTPException(
+            status_code=404,
+            detail=f"Unknown impact method '{scoped.project.method}'. Available methods: {available}.",
+        )
+    method = methods[scoped.project.method]
+
+    report = validate_diagram(scoped, method=method)
     if not report.valid:
         raise HTTPException(
             status_code=422,
@@ -125,16 +144,7 @@ def calculate_diagram(diagram: ProjectDiagram) -> CalculateResponse:
         )
 
     try:
-        methods = load_methods()
-        if scoped.project.method not in methods:
-            available = ", ".join(sorted(methods.keys())) or "none"
-            raise KeyError(
-                f"Unknown impact method '{scoped.project.method}'. Available methods: {available}."
-            )
-        method = methods[scoped.project.method]
         result = run_lca(scoped, method, all_methods=list(methods.values()))
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (MatrixBuildError, SolverError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
