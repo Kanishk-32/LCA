@@ -1,0 +1,7 @@
+id,name,included_stages,description
+cradle_to_gate,Cradle-to-Gate,"cradle,gate",Raw material extraction and upstream supply through the factory gate.
+gate_to_gate,Gate-to-Gate,gate,On-site manufacturing and handling steps only (cuts off upstream and downstream stages).
+gate_to_grave,Gate-to-Grave,"gate,use,grave",Factory gate through distribution, product use, and end-of-life disposal.
+cradle_to_grave,Cradle-to-Grave,"cradle,gate,use,grave",Full life cycle from raw material extraction through end-of-life disposal.
+grave,Grave (End-of-Life),grave,End-of-life waste treatment, disposal, or recycling stage only.
+cradle_to_cradle,Cradle-to-Cradle,"cradle,gate,use,grave",Full life cycle including closed-loop material or energy recovery.

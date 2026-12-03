@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoLens Workspace</title>
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/editor.css" />
+  <link rel="stylesheet" href="/css/print.css" />
+</head>
+<body class="app-shell">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="btn-toggle-left" class="btn btn-sm btn-ghost" type="button" title="Toggle Library sidebar">◧</button>
+      <a class="brand" href="/index.html" title="Back to templates">
+        <span class="brand-mark">E</span>
+        <span>EcoLens</span>
+      </a>
+      <input
+        id="project-name-input"
+        class="project-title-input"
+        type="text"
+        aria-label="Project name"
+        placeholder="Untitled project"
+      />
+      <button id="fu-pill" class="fu-pill" type="button" title="Edit functional unit">
+        FU: —
+      </button>
+      <select id="scope-select" class="select" aria-label="System boundary scope" style="width: auto; height: 30px; padding: 2px 8px; font-size: 0.78rem; font-weight: 600;"></select>
+    </div>
+
+    <div class="topbar-right">
+      <button id="btn-check" class="btn btn-sm" type="button">Check</button>
+      <button id="btn-calculate" class="btn btn-sm btn-primary" type="button">Calculate</button>
+      <button id="btn-compare" class="btn btn-sm" type="button">Compare</button>
+      <button id="btn-view-toggle" class="btn btn-sm hidden" type="button">View Results</button>
+      <button id="btn-toggle-right" class="btn btn-sm btn-ghost" type="button" title="Toggle Properties sidebar">◨</button>
+
+      <div class="dropdown">
+        <button id="btn-more-menu" class="btn btn-sm" type="button" aria-expanded="false">⋮</button>
+        <div id="more-menu" class="dropdown-menu hidden">
+          <button class="dropdown-item" id="btn-wizard" type="button">Guided Checklist</button>
+          <button class="dropdown-item" id="menu-export-json" type="button">Export JSON</button>
+          <button class="dropdown-item" id="menu-import-json" type="button">Import JSON</button>
+          <button class="dropdown-item" id="menu-save-baseline" type="button">Save as Baseline</button>
+          <button class="dropdown-item" id="menu-new-blank" type="button">New Blank Project</button>
+        </div>
+      </div>
+      <input id="workspace-file-input" type="file" accept=".json,application/json" class="hidden" />
+    </div>
+  </header>
+
+  <div class="workspace" id="workspace-grid">
+    <aside class="sidebar-left">
+      <div class="panel-header">
+        <span class="panel-title">Library</span>
+        <span style="font-size: 0.72rem; color: var(--text-muted);">Drag or +</span>
+      </div>
+      <div style="padding: 10px 14px 6px; border-bottom: 1px solid var(--border);">
+        <input id="library-search" class="input" type="search" placeholder="Search blocks or templates..." />
+      </div>
+      <div class="panel-scroll" id="library-panel"></div>
+    </aside>
+
+    <main class="canvas-stage">
+      <div id="canvas-hint" class="canvas-hint hidden"></div>
+      <div id="canvas-viewport" class="canvas-viewport">
+        <div id="canvas-world" class="canvas-world">
+          <svg id="canvas-edges-svg" class="canvas-edges-svg">
+            <defs>
+              <marker id="arrow-material" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0ea5a4"></path>
+              </marker>
+              <marker id="arrow-energy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"></path>
+              </marker>
+              <marker id="arrow-emission" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"></path>
+              </marker>
+              <marker id="arrow-preview" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"></path>
+              </marker>
+            </defs>
+          </svg>
+          <div id="canvas-nodes-layer" class="canvas-nodes-layer"></div>
+          <div id="canvas-edge-labels-layer" class="canvas-edge-labels-layer"></div>
+        </div>
+      </div>
+
+      <div class="canvas-toolbar">
+        <button id="btn-undo" class="btn btn-sm btn-ghost" type="button" title="Undo (Ctrl/Cmd+Z)">↶</button>
+        <button id="btn-redo" class="btn btn-sm btn-ghost" type="button" title="Redo (Ctrl/Cmd+Shift+Z)">↷</button>
+        <span class="toolbar-sep"></span>
+        <button id="btn-connect-mode" class="btn btn-sm btn-ghost" type="button" title="Connect two nodes">⇄ Connect</button>
+        <button id="btn-auto-layout" class="btn btn-sm btn-ghost" type="button" title="Auto-arrange nodes">◫ Layout</button>
+        <button id="btn-labels-mode" class="btn btn-sm btn-ghost" type="button" title="Cycle edge label detail">Labels: Clean</button>
+        <button id="btn-heatmap-toggle" class="btn btn-sm btn-ghost hidden" type="button" title="Shade boxes by impact share">Heat Map</button>
+        <span class="toolbar-sep"></span>
+        <button id="btn-zoom-out" class="btn btn-sm btn-ghost" type="button" title="Zoom out">−</button>
+        <span id="zoom-label" class="mono" style="font-size: 0.74rem; padding: 0 4px;">100%</span>
+        <button id="btn-zoom-in" class="btn btn-sm btn-ghost" type="button" title="Zoom in">+</button>
+        <button id="btn-zoom-fit" class="btn btn-sm btn-ghost" type="button" title="Fit diagram">Fit</button>
+      </div>
+
+      <section id="results-overlay" class="results-overlay hidden"></section>
+    </main>
+
+    <aside class="sidebar-right">
+      <div class="panel-header">
+        <span class="panel-title" id="properties-title">Properties</span>
+        <button id="btn-clear-selection" class="btn btn-sm btn-ghost hidden" type="button">Project</button>
+      </div>
+      <div class="panel-scroll" id="properties-panel"></div>
+    </aside>
+  </div>
+
+  <footer class="checks-dock">
+    <div class="checks-bar">
+      <div id="checks-summary" class="checks-summary">
+        <span class="check-chip info">Ready to validate</span>
+      </div>
+      <button id="btn-toggle-checks" class="btn btn-sm btn-ghost" type="button">Details ▾</button>
+    </div>
+    <div id="checks-drawer" class="checks-drawer hidden"></div>
+  </footer>
+
+  <div id="toast-container"></div>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

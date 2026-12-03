@@ -1,0 +1,6 @@
+method_id,method_name,category,impact_unit,flow_id,factor,factor_unit,source
+pocp_cml,CML Photochemical Ozone (POCP),photochemical_ozone,kg C2H4e,co_emission,0.027,kg,CML-IA baseline
+pocp_cml,CML Photochemical Ozone (POCP),photochemical_ozone,kg C2H4e,ch4_fossil,0.006,kg,CML-IA baseline
+pocp_cml,CML Photochemical Ozone (POCP),photochemical_ozone,kg C2H4e,voc,0.416,kg,CML-IA baseline
+pocp_cml,CML Photochemical Ozone (POCP),photochemical_ozone,kg C2H4e,sox,0.048,kg,CML-IA baseline
+pocp_cml,CML Photochemical Ozone (POCP),photochemical_ozone,kg C2H4e,nox,0.028,kg,CML-IA baseline

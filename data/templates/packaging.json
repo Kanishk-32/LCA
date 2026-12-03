@@ -1,0 +1,26 @@
+{
+  "project": {
+    "name": "Corrugated Packaging (Starter Template)",
+    "functional_unit": { "node": "box_product", "amount": 1, "unit": "t" },
+    "method": "gwp100_ar6",
+    "description": "Cradle-to-gate corrugated box production and delivery using generic placeholder data."
+  },
+  "nodes": [
+    { "id": "pulp_supply", "type": "source", "name": "Recycled pulp supply", "x": 80, "y": 100, "data_quality": "generic" },
+    { "id": "grid", "type": "source", "name": "Electricity grid", "x": 80, "y": 260, "data_quality": "generic" },
+    { "id": "corrugating", "type": "process", "name": "Corrugator & converting", "x": 340, "y": 140, "data_quality": "generic" },
+    { "id": "delivery", "type": "transport", "name": "Truck delivery", "x": 580, "y": 140, "data_quality": "generic" },
+    { "id": "box_product", "type": "product", "name": "Corrugated boxes", "x": 820, "y": 140, "data_quality": "generic" },
+    { "id": "env", "type": "environment", "name": "Environment", "x": 460, "y": 340, "data_quality": "generic" }
+  ],
+  "edges": [
+    { "from": "pulp_supply", "to": "corrugating", "flow": "cardboard_pulp", "kind": "material", "amount": 1040.0, "unit": "kg", "source": "generic starter template" },
+    { "from": "pulp_supply", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 420.0, "unit": "kg", "source": "generic starter template" },
+    { "from": "grid", "to": "corrugating", "flow": "electricity_grid", "kind": "energy", "amount": 350.0, "unit": "kWh", "source": "generic starter template" },
+    { "from": "grid", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 157.5, "unit": "kg", "source": "generic starter template" },
+    { "from": "corrugating", "to": "delivery", "flow": "corrugated_box", "kind": "material", "amount": 1000.0, "unit": "kg", "source": "generic starter template" },
+    { "from": "corrugating", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 95.0, "unit": "kg", "source": "generic starter template" },
+    { "from": "delivery", "to": "box_product", "flow": "corrugated_box", "kind": "material", "amount": 1000.0, "unit": "kg", "source": "generic starter template" },
+    { "from": "delivery", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 65.0, "unit": "kg", "source": "generic starter template" }
+  ]
+}

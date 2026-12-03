@@ -1,0 +1,112 @@
+import { api } from "./api.js";
+import { store } from "./state.js";
+import { debounce, escapeHtml } from "./utils.js";
+
+let drawerOpen = false;
+
+export async function runChecksNow() {
+  if (!store.diagram) return null;
+  try {
+    const report = await api.checkDiagram(store.diagram);
+    store.setValidation(report);
+    return report;
+  } catch (err) {
+    store.setValidation({
+      valid: false,
+      issues: [{ severity: "error", code: "api_error", message: err.message }],
+      balances: [],
+    });
+    return null;
+  }
+}
+
+export const scheduleLiveCheck = debounce(() => {
+  runChecksNow();
+}, 400);
+
+export function renderChecksDock({ onFocusNode, onFocusEdge }) {
+  const summaryEl = document.getElementById("checks-summary");
+  const drawerEl = document.getElementById("checks-drawer");
+  const toggleBtn = document.getElementById("btn-toggle-checks");
+  if (!summaryEl || !drawerEl) return;
+
+  const report = store.validation;
+  if (!report) {
+    summaryEl.innerHTML = `<span class="check-chip info">Ready to validate</span>`;
+    drawerEl.innerHTML = "";
+    return;
+  }
+
+  const errors = report.issues.filter((i) => i.severity === "error");
+  const warnings = report.issues.filter((i) => i.severity === "warning");
+  const infos = report.issues.filter((i) => i.severity === "info");
+
+  const chips = [];
+  if (report.valid) {
+    chips.push(`<span class="check-chip ok">✔ Ready to calculate</span>`);
+  } else {
+    chips.push(`<span class="check-chip error">✖ ${errors.length} error${errors.length === 1 ? "" : "s"}</span>`);
+  }
+  if (warnings.length) {
+    chips.push(`<span class="check-chip warning">⚠ ${warnings.length} warning${warnings.length === 1 ? "" : "s"}</span>`);
+  }
+  if (infos.length) {
+    chips.push(`<span class="check-chip info">${infos.length} note${infos.length === 1 ? "" : "s"}</span>`);
+  }
+
+  const firstActionable = errors[0] || warnings[0];
+  if (firstActionable) {
+    chips.push(`<span style="font-size: 0.8rem; color: var(--text-secondary);">${escapeHtml(firstActionable.message)}</span>`);
+  }
+
+  summaryEl.innerHTML = chips.join("");
+  if (toggleBtn) {
+    toggleBtn.textContent = drawerOpen ? "Details ▴" : "Details ▾";
+  }
+
+  if (!report.issues.length) {
+    drawerEl.innerHTML = `<div style="font-size: 0.82rem; color: var(--ok);">All unit, connectivity, and balance checks passed.</div>`;
+  } else {
+    drawerEl.innerHTML = report.issues
+      .map((issue, idx) => {
+        const icon = issue.severity === "error" ? "✖" : issue.severity === "warning" ? "⚠" : "ℹ";
+        return `
+          <button
+            class="check-chip ${escapeHtml(issue.severity)}"
+            data-issue-idx="${idx}"
+            type="button"
+            style="justify-content: flex-start; border-radius: 6px; padding: 6px 10px; text-align: left;"
+          >
+            <span>${icon}</span>
+            <span>${escapeHtml(issue.message)}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    drawerEl.querySelectorAll("[data-issue-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const issue = report.issues[Number(btn.dataset.issueIdx)];
+        if (!issue) return;
+        if (issue.node_id && onFocusNode) onFocusNode(issue.node_id);
+        else if (issue.edge_index !== null && issue.edge_index !== undefined && onFocusEdge) {
+          onFocusEdge(issue.edge_index);
+        }
+      });
+    });
+  }
+
+  drawerEl.classList.toggle("hidden", !drawerOpen);
+}
+
+export function initChecksToggle() {
+  const toggleBtn = document.getElementById("btn-toggle-checks");
+  const drawerEl = document.getElementById("checks-drawer");
+  if (!toggleBtn || !drawerEl) return;
+
+  toggleBtn.addEventListener("click", () => {
+    drawerOpen = !drawerOpen;
+    drawerEl.classList.toggle("hidden", !drawerOpen);
+    toggleBtn.textContent = drawerOpen ? "Details ▴" : "Details ▾";
+  });
+}

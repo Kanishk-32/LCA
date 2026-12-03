@@ -1,0 +1,172 @@
+from __future__ import annotations
+
+import csv
+import os
+from pathlib import Path
+from typing import Optional
+
+from ecolens.data_io.project_schema import (
+    LibraryProcessItem,
+    ScopeItem,
+    TemplateEntry,
+    UnitItem,
+    load_project_json,
+)
+from ecolens.models import FlowDefinition, ImpactMethod, ProjectDiagram
+
+
+def get_data_dir(data_dir: Optional[Path] = None) -> Path:
+    """Resolve the data directory from argument, ECOLENS_DATA_DIR, or project root."""
+    if data_dir is not None:
+        return data_dir
+    env_dir = os.environ.get("ECOLENS_DATA_DIR")
+    if env_dir:
+        return Path(env_dir)
+    return Path(__file__).resolve().parents[3] / "data"
+
+
+def _read_csv_rows(csv_path: Path) -> list[dict[str, str]]:
+    if not csv_path.exists():
+        raise FileNotFoundError(f"Starter data file not found: {csv_path}")
+    with csv_path.open("r", encoding="utf-8", newline="") as handle:
+        return [dict(row) for row in csv.DictReader(handle)]
+
+
+def load_processes(data_dir: Optional[Path] = None) -> list[LibraryProcessItem]:
+    """Load starter process building blocks from data/starter/processes.csv."""
+    root = get_data_dir(data_dir)
+    rows = _read_csv_rows(root / "starter" / "processes.csv")
+    return [LibraryProcessItem.model_validate(row) for row in rows]
+
+
+def load_flows(data_dir: Optional[Path] = None) -> list[FlowDefinition]:
+    """Load starter flow definitions from data/starter/flows.csv."""
+    root = get_data_dir(data_dir)
+    rows = _read_csv_rows(root / "starter" / "flows.csv")
+    return [FlowDefinition.model_validate(row) for row in rows]
+
+
+def load_units(data_dir: Optional[Path] = None) -> list[UnitItem]:
+    """Load unit definitions from data/starter/units.csv."""
+    root = get_data_dir(data_dir)
+    rows = _read_csv_rows(root / "starter" / "units.csv")
+    return [UnitItem.model_validate(row) for row in rows]
+
+
+def load_scopes(data_dir: Optional[Path] = None) -> list[ScopeItem]:
+    """Load lifecycle boundary scopes from data/starter/scopes.csv."""
+    root = get_data_dir(data_dir)
+    rows = _read_csv_rows(root / "starter" / "scopes.csv")
+    items: list[ScopeItem] = []
+    for row in rows:
+        stages = [s.strip() for s in row["included_stages"].split(",") if s.strip()]
+        items.append(
+            ScopeItem.model_validate(
+                {
+                    "id": row["id"],
+                    "name": row["name"],
+                    "included_stages": stages,
+                    "description": row.get("description") or None,
+                }
+            )
+        )
+    return items
+
+
+def get_scope(scope_id: str, data_dir: Optional[Path] = None) -> ScopeItem:
+    """Return a single ScopeItem by ID or raise KeyError."""
+    scopes = {item.id: item for item in load_scopes(data_dir)}
+    if scope_id not in scopes:
+        available = ", ".join(sorted(scopes.keys())) or "none"
+        raise KeyError(
+            f"Unknown boundary scope '{scope_id}'. Available scopes: {available}."
+        )
+    return scopes[scope_id]
+
+
+def load_methods(data_dir: Optional[Path] = None) -> dict[str, ImpactMethod]:
+    """Load all impact methods from data/starter/methods/*.csv."""
+    root = get_data_dir(data_dir)
+    methods_dir = root / "starter" / "methods"
+    if not methods_dir.exists():
+        raise FileNotFoundError(f"Impact methods directory not found: {methods_dir}")
+
+    methods: dict[str, ImpactMethod] = {}
+    for csv_path in sorted(methods_dir.glob("*.csv")):
+        rows = _read_csv_rows(csv_path)
+        for row in rows:
+            mid = row["method_id"]
+            if mid not in methods:
+                methods[mid] = ImpactMethod(
+                    id=mid,
+                    name=row["method_name"],
+                    category=row["category"],
+                    unit=row["impact_unit"],
+                    source=row.get("source") or None,
+                    factors={},
+                    factor_units={},
+                )
+            flow_id = row["flow_id"]
+            methods[mid].factors[flow_id] = float(row["factor"])
+            if row.get("factor_unit"):
+                methods[mid].factor_units[flow_id] = row["factor_unit"]
+
+    return methods
+
+
+def get_method(method_id: str, data_dir: Optional[Path] = None) -> ImpactMethod:
+    """Load a single ImpactMethod by ID or raise KeyError with available choices."""
+    methods = load_methods(data_dir)
+    if method_id not in methods:
+        available = ", ".join(sorted(methods.keys())) or "none"
+        raise KeyError(
+            f"Unknown impact method '{method_id}'. Available methods: {available}."
+        )
+    return methods[method_id]
+
+
+def load_templates(data_dir: Optional[Path] = None) -> list[TemplateEntry]:
+    """Load all JSON project templates from data/templates/."""
+    root = get_data_dir(data_dir)
+    templates_dir = root / "templates"
+    if not templates_dir.exists():
+        return []
+
+    entries: list[TemplateEntry] = []
+    for json_path in sorted(templates_dir.glob("*.json")):
+        diagram = load_project_json(json_path)
+        entries.append(
+            TemplateEntry(
+                id=json_path.stem,
+                name=diagram.project.name,
+                description=diagram.project.description,
+                diagram=diagram,
+            )
+        )
+    return entries
+
+
+def get_template(template_id: str, data_dir: Optional[Path] = None) -> TemplateEntry:
+    """Load a single project template by filename stem."""
+    root = get_data_dir(data_dir)
+    json_path = root / "templates" / f"{template_id}.json"
+    if not json_path.exists():
+        raise FileNotFoundError(f"Template '{template_id}' not found.")
+    diagram = load_project_json(json_path)
+    return TemplateEntry(
+        id=template_id,
+        name=diagram.project.name,
+        description=diagram.project.description,
+        diagram=diagram,
+    )
+
+
+def data_notice_for_diagram(diagram: ProjectDiagram) -> str:
+    """Return a generic vs. site-specific data notice for calculated results."""
+    has_generic = any(node.data_quality == "generic" for node in diagram.nodes)
+    if has_generic:
+        return (
+            "Generic data notice: one or more steps use generic starter or placeholder data. "
+            "Replace with site-specific values before external reporting."
+        )
+    return "All steps are marked site-specific."

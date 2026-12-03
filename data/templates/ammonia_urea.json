@@ -1,0 +1,27 @@
+{
+  "project": {
+    "name": "Ammonia & Urea Plant (Placeholder Template)",
+    "functional_unit": { "node": "urea_product", "amount": 1, "unit": "t" },
+    "method": "gwp100_ar6",
+    "description": "Illustrative industrial flow diagram with placeholder numbers only. Replace with site-specific data."
+  },
+  "nodes": [
+    { "id": "gas_supply", "type": "source", "name": "Natural gas supply", "x": 80, "y": 100, "data_quality": "generic" },
+    { "id": "grid", "type": "source", "name": "Electricity grid", "x": 80, "y": 260, "data_quality": "generic" },
+    { "id": "ammonia", "type": "process", "name": "Ammonia plant", "x": 320, "y": 140, "data_quality": "generic" },
+    { "id": "urea", "type": "process", "name": "Urea plant", "x": 580, "y": 140, "data_quality": "generic" },
+    { "id": "urea_product", "type": "product", "name": "Urea", "x": 820, "y": 140, "data_quality": "generic" },
+    { "id": "env", "type": "environment", "name": "Environment", "x": 450, "y": 340, "data_quality": "generic" }
+  ],
+  "edges": [
+    { "from": "gas_supply", "to": "ammonia", "flow": "natural_gas", "kind": "material", "amount": 680.0, "unit": "m3", "source": "placeholder generic value" },
+    { "from": "gas_supply", "to": "env", "flow": "ch4_fossil", "kind": "emission", "amount": 3.5, "unit": "kg", "source": "placeholder generic value" },
+    { "from": "grid", "to": "ammonia", "flow": "electricity_grid", "kind": "energy", "amount": 90.0, "unit": "kWh", "source": "placeholder generic value" },
+    { "from": "grid", "to": "urea", "flow": "electricity_grid", "kind": "energy", "amount": 110.0, "unit": "kWh", "source": "placeholder generic value" },
+    { "from": "grid", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 90.0, "unit": "kg", "source": "placeholder generic value" },
+    { "from": "ammonia", "to": "urea", "flow": "ammonia", "kind": "material", "amount": 0.57, "unit": "t", "source": "placeholder generic value" },
+    { "from": "ammonia", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 980.0, "unit": "kg", "source": "placeholder generic value" },
+    { "from": "urea", "to": "urea_product", "flow": "urea", "kind": "material", "amount": 1.0, "unit": "t", "source": "placeholder generic value" },
+    { "from": "urea", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 220.0, "unit": "kg", "source": "placeholder generic value" }
+  ]
+}
