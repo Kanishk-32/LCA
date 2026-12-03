@@ -19,6 +19,8 @@ export function renderHotspots(container, calculation, onFocusNode) {
     boxes
       .map((box) => {
         const widthPct = Math.min(100, (Math.abs(box.impact) / maxBar) * 100);
+        const scopeTag =
+          box.ghg_scope === "scope_2" ? "Scope 2" : box.ghg_scope === "scope_3" ? "Scope 3" : "Scope 1";
         const color =
           box.share_pct >= 40
             ? "linear-gradient(90deg, #f97316, #e11d48)"
@@ -30,10 +32,10 @@ export function renderHotspots(container, calculation, onFocusNode) {
             class="hotspot-row"
             data-hotspot-node="${escapeHtml(box.node_id)}"
             type="button"
-            title="Click to inspect step on canvas"
+            title="${escapeHtml(box.scope_detail || "Click to inspect step on canvas")}"
           >
             <div class="hotspot-row-head">
-              <span><strong>${escapeHtml(box.node_name)}</strong> <span style="color: var(--text-muted); font-size: 0.76rem;">(${escapeHtml(box.node_type)})</span></span>
+              <span><strong>${escapeHtml(box.node_name)}</strong> <span style="color: var(--text-muted); font-size: 0.76rem;">(${escapeHtml(box.node_type)} • ${scopeTag})</span></span>
               <span class="mono">${formatNumber(box.impact)} ${escapeHtml(solution.impact_unit)} • ${box.share_pct.toFixed(1)}%</span>
             </div>
             <div class="hotspot-track">

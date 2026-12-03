@@ -4,6 +4,8 @@ from ecolens.data_io.library import (
     get_method,
     get_scope,
     get_template,
+    load_background_lci,
+    load_flow_densities,
     load_flows,
     load_methods,
     load_processes,
@@ -21,8 +23,10 @@ from ecolens.data_io.project_schema import (
     load_project_json,
     save_project_json,
 )
+from ecolens.models import BackgroundLciFactor
 
 __all__ = [
+    "BackgroundLciFactor",
     "CalculateResponse",
     "CompareRequest",
     "LibraryProcessItem",
@@ -34,6 +38,8 @@ __all__ = [
     "get_method",
     "get_scope",
     "get_template",
+    "load_background_lci",
+    "load_flow_densities",
     "load_flows",
     "load_methods",
     "load_processes",

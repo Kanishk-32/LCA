@@ -11,19 +11,36 @@ export function buildMarkdownReport(diagram, calculation, comparison = null) {
   lines.push(`- **Functional Unit:** ${formatNumber(fu.amount)} ${fu.unit} (${fuNode ? fuNode.name : fu.node})`);
   lines.push(`- **Impact Method:** ${solution.method_name} (\`${solution.method_id}\`)`);
   lines.push(`- **Total Impact:** **${formatNumber(solution.total_impact)} ${solution.impact_unit}**`);
+  if (calculation.result.impact_per_unit !== undefined && fu.amount !== 1) {
+    lines.push(`- **Intensity per Unit:** ${formatNumber(calculation.result.impact_per_unit)} ${solution.impact_unit} / ${fu.unit}`);
+  }
+  if (calculation.result.site_specific_share_pct !== undefined) {
+    lines.push(`- **Site-Specific Impact Share:** ${calculation.result.site_specific_share_pct.toFixed(1)}%`);
+  }
   lines.push(`- **Data Notice:** ${calculation.data_notice}`);
   lines.push("");
 
   lines.push("## 1. Hotspot Contributions by Step");
   lines.push("");
-  lines.push(`| Step | Type | Scaling Factor | Impact (${solution.impact_unit}) | Share (%) |`);
-  lines.push("|---|---|---:|---:|---:|");
+  lines.push(`| Step | Type | Scope | Scaling Factor | Impact (${solution.impact_unit}) | Share (%) |`);
+  lines.push("|---|---|---|---:|---:|---:|");
   for (const box of contributions.by_box) {
     lines.push(
-      `| ${box.node_name} | ${box.node_type} | ${formatNumber(box.scaling_factor, 4)} | ${formatNumber(box.impact)} | ${box.share_pct.toFixed(1)}% |`
+      `| ${box.node_name} | ${box.node_type} | ${box.scope_detail || box.ghg_scope || ""} | ${formatNumber(box.scaling_factor, 4)} | ${formatNumber(box.impact)} | ${box.share_pct.toFixed(1)}% |`
     );
   }
   lines.push("");
+
+  const scopes = calculation.result.climate_scopes || calculation.result.scope_breakdown;
+  if (scopes) {
+    lines.push(`## 2. GHG Scope 1 / 2 / 3 Breakdown (${scopes.impact_unit})`);
+    lines.push("");
+    lines.push(`- **Scope 1 (Direct On-Site):** ${formatNumber(scopes.scope_1_impact)} ${scopes.impact_unit} (${(scopes.scope_1_share_pct || 0).toFixed(1)}%)`);
+    lines.push(`- **Scope 2 (Purchased Energy):** ${formatNumber(scopes.scope_2_impact)} ${scopes.impact_unit} (${(scopes.scope_2_share_pct || 0).toFixed(1)}%)`);
+    lines.push(`- **Scope 1 + 2 Operational Total:** ${formatNumber(scopes.scope_1_2_impact)} ${scopes.impact_unit} (${(scopes.scope_1_2_share_pct || 0).toFixed(1)}%)`);
+    lines.push(`- **Scope 3 (Value Chain):** ${formatNumber(scopes.scope_3_impact)} ${scopes.impact_unit} (${(scopes.scope_3_share_pct || 0).toFixed(1)}%) — Upstream: ${formatNumber(scopes.scope_3_upstream_impact)}, Downstream: ${formatNumber(scopes.scope_3_downstream_impact)}`);
+    lines.push("");
+  }
 
   lines.push("## 2. Inventory Totals");
   lines.push("");

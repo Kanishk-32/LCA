@@ -35,15 +35,27 @@ function computeNodeLayers(nodes, links) {
   }
 
   let guard = 0;
-  while (queue.length && guard < 1000) {
-    guard += 1;
-    const cur = queue.shift();
-    const curLayer = layer.get(cur) || 0;
-    for (const nxt of adj.get(cur) || []) {
-      const nextLayer = Math.min(curLayer + 1, nodes.length);
-      if ((layer.get(nxt) ?? -1) < nextLayer) {
-        layer.set(nxt, nextLayer);
-        queue.push(nxt);
+  const maxSteps = Math.max(200, nodes.length * nodes.length);
+  while (layer.size < nodes.length && guard < maxSteps) {
+    if (!queue.length) {
+      // Seed remaining cyclic component node with lowest in-degree.
+      const unvisited = nodes
+        .filter((n) => !layer.has(n.id))
+        .sort((a, b) => (incoming.get(a.id) || 0) - (incoming.get(b.id) || 0));
+      if (!unvisited.length) break;
+      layer.set(unvisited[0].id, 0);
+      queue.push(unvisited[0].id);
+    }
+    while (queue.length && guard < maxSteps) {
+      guard += 1;
+      const cur = queue.shift();
+      const curLayer = layer.get(cur) || 0;
+      for (const nxt of adj.get(cur) || []) {
+        const nextLayer = curLayer + 1;
+        if (nextLayer < nodes.length && (layer.get(nxt) ?? -1) < nextLayer) {
+          layer.set(nxt, nextLayer);
+          queue.push(nxt);
+        }
       }
     }
   }

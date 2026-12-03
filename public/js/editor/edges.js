@@ -43,33 +43,39 @@ function edgeEndpoints(srcNode, dstNode, offsetIndex = 0, totalParallel = 1) {
   };
 }
 
-function buildRenderItems(edges, nodesById, labelMode) {
+function buildRenderItems(edges, nodesById, labelMode, showEmissions) {
+  const visibleEdges = edges
+    .map((edge, idx) => ({ edge, idx }))
+    .filter(({ edge }) => {
+      if (showEmissions) return true;
+      const dst = nodesById.get(edge.to);
+      return !(edge.kind === "emission" || dst?.type === "environment" || dst?.type === "waste");
+    });
+
   if (labelMode === "full") {
-    return edges.map((edge, idx) => ({ type: "single", edge, idx }));
+    return visibleEdges.map(({ edge, idx }) => ({ type: "single", edge, idx }));
   }
 
-  // Group dense emission edges sharing the exact same (from, to) pair to keep the canvas clean.
-  const emissionGroups = new Map();
-  const singles = [];
+  // Group parallel edges sharing the exact same (from, to) pair to prevent overlapping ribbons/pills.
+  const pairGroups = new Map();
+  for (const entry of visibleEdges) {
+    const key = `${entry.edge.from}->${entry.edge.to}`;
+    if (!pairGroups.has(key)) pairGroups.set(key, []);
+    pairGroups.get(key).push(entry);
+  }
 
-  edges.forEach((edge, idx) => {
-    const dst = nodesById.get(edge.to);
-    const isEmissionLike = edge.kind === "emission" || dst?.type === "environment" || dst?.type === "waste";
-    if (isEmissionLike) {
-      const key = `${edge.from}->${edge.to}`;
-      if (!emissionGroups.has(key)) emissionGroups.set(key, []);
-      emissionGroups.get(key).push({ edge, idx });
-    } else {
-      singles.push({ type: "single", edge, idx });
-    }
-  });
-
-  const items = [...singles];
-  for (const [key, group] of emissionGroups.entries()) {
+  const items = [];
+  for (const [key, group] of pairGroups.entries()) {
     if (group.length <= 1) {
       items.push({ type: "single", edge: group[0].edge, idx: group[0].idx });
     } else {
-      items.push({ type: "group", key, from: group[0].edge.from, to: group[0].edge.to, entries: group });
+      items.push({
+        type: "group",
+        key,
+        from: group[0].edge.from,
+        to: group[0].edge.to,
+        entries: group,
+      });
     }
   }
   return items;
@@ -84,7 +90,12 @@ export function renderEdges() {
   labelsLayer.innerHTML = "";
 
   const nodesById = new Map(store.diagram.nodes.map((n) => [n.id, n]));
-  const items = buildRenderItems(store.diagram.edges, nodesById, store.labelMode);
+  const items = buildRenderItems(
+    store.diagram.edges,
+    nodesById,
+    store.labelMode,
+    store.showEmissions
+  );
 
   const pairGroups = new Map();
   items.forEach((item, renderIdx) => {
@@ -109,10 +120,14 @@ export function renderEdges() {
 
     if (item.type === "group") {
       const isSelected = store.selection.type === "edge_group" && store.selection.id === item.key;
+      const firstKind = item.entries[0]?.edge?.kind || "material";
+      const allEmission = item.entries.every(({ edge }) => edge.kind === "emission");
+      const groupKind = allEmission ? "emission" : firstKind;
+
       const pathEl = document.createElementNS(SVG_NS, "path");
       pathEl.setAttribute("d", path);
-      pathEl.setAttribute("marker-end", "url(#arrow-emission)");
-      pathEl.setAttribute("class", `edge-path kind-emission${isSelected ? " is-selected" : ""}`);
+      pathEl.setAttribute("marker-end", `url(#arrow-${groupKind})`);
+      pathEl.setAttribute("class", `edge-path kind-${groupKind}${isSelected ? " is-selected" : ""}`);
       pathEl.addEventListener("click", (event) => {
         event.stopPropagation();
         store.select("edge_group", item.key);
@@ -120,13 +135,13 @@ export function renderEdges() {
       svg.appendChild(pathEl);
 
       const pill = document.createElement("div");
-      pill.className = `edge-pill kind-emission is-group${isSelected ? " is-selected" : ""}`;
+      pill.className = `edge-pill kind-${groupKind} is-group${isSelected ? " is-selected" : ""}`;
       pill.tabIndex = 0;
       pill.setAttribute("role", "button");
       pill.style.left = `${midX}px`;
       pill.style.top = `${midY}px`;
-      pill.textContent = `${item.entries.length} emissions`;
-      pill.title = "Click to view and edit all emissions on this link";
+      pill.textContent = `${item.entries.length} ${allEmission ? "emissions" : "flows"}`;
+      pill.title = "Click to view and edit all flows on this link";
       pill.addEventListener("click", (event) => {
         event.stopPropagation();
         store.select("edge_group", item.key);

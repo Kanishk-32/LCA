@@ -16,11 +16,9 @@
   ],
   "edges": [
     { "from": "flour_supply", "to": "mixing", "flow": "wheat_flour", "kind": "material", "amount": 65.0, "unit": "kg", "source": "generic starter template" },
-    { "from": "flour_supply", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 48.0, "unit": "kg", "source": "generic starter template" },
     { "from": "water_supply", "to": "mixing", "flow": "water", "kind": "material", "amount": 40.0, "unit": "kg", "source": "generic starter template" },
     { "from": "grid", "to": "mixing", "flow": "electricity_grid", "kind": "energy", "amount": 12.0, "unit": "kWh", "source": "generic starter template" },
     { "from": "grid", "to": "baking", "flow": "electricity_grid", "kind": "energy", "amount": 68.0, "unit": "kWh", "source": "generic starter template" },
-    { "from": "grid", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 32.0, "unit": "kg", "source": "generic starter template" },
     { "from": "mixing", "to": "baking", "flow": "bread", "kind": "material", "amount": 105.0, "unit": "kg", "source": "generic starter template" },
     { "from": "baking", "to": "bread_product", "flow": "bread", "kind": "material", "amount": 100.0, "unit": "kg", "source": "generic starter template" },
     { "from": "baking", "to": "env", "flow": "water", "kind": "emission", "amount": 5.0, "unit": "kg", "source": "generic starter template" },

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import Optional
 
 import numpy as np
 
-from ecolens.graph import ParsedGraph, parse_diagram
-from ecolens.models import Edge, ImpactMethod, Node, ProjectDiagram
-from ecolens.units import UnitError, convert
+from ecolens.graph import ParsedGraph, is_waste_treatment_edge, parse_diagram
+from ecolens.models import BackgroundLciFactor, Edge, ImpactMethod, Node, ProjectDiagram
+from ecolens.units import UnitError, are_compatible, convert, get_dimension_label
 
 
 class MatrixBuildError(ValueError):
@@ -27,22 +29,7 @@ class LcaMatrices:
     C: np.ndarray
     f: np.ndarray
     method: ImpactMethod
-
-
-def _resolve_process_unit(
-    node: Node,
-    outgoing_tech: list[Edge],
-    incoming_non_emission: list[Edge],
-) -> str:
-    if node.reference_unit:
-        return node.reference_unit
-    if outgoing_tech:
-        return outgoing_tech[0].unit
-    if incoming_non_emission:
-        return incoming_non_emission[0].unit
-    raise MatrixBuildError(
-        f"Step '{node.name}' has no outgoing product or energy flow and no reference unit."
-    )
+    auto_background_edges: list[Edge] = field(default_factory=list)
 
 
 def _convert_edge_amount(edge: Edge, target_unit: str, context: str) -> float:
@@ -52,10 +39,102 @@ def _convert_edge_amount(edge: Edge, target_unit: str, context: str) -> float:
         raise MatrixBuildError(f"{context}: {exc}") from exc
 
 
+def _resolve_process_unit(
+    node: Node,
+    supply_outputs: list[Edge],
+    waste_inputs: list[Edge],
+    supply_inputs: list[Edge],
+    nodes_by_id: dict[str, Node],
+) -> str:
+    if node.reference_unit:
+        return node.reference_unit
+    if supply_outputs:
+        return supply_outputs[0].unit
+    if waste_inputs:
+        return waste_inputs[0].unit
+    product_inputs = [
+        e for e in supply_inputs if nodes_by_id.get(e.source_node) and nodes_by_id[e.source_node].type == "product"
+    ]
+    if product_inputs:
+        return product_inputs[0].unit
+    if supply_inputs:
+        material_inputs = [e for e in supply_inputs if e.kind == "material"]
+        return (material_inputs or supply_inputs)[0].unit
+    raise MatrixBuildError(
+        f"Step '{node.name}' has no outgoing product or energy flow and no reference unit."
+    )
+
+
+def _populate_supply_row(
+    A: np.ndarray,
+    src_idx: int,
+    node: Node,
+    src_unit: str,
+    out_edges: list[Edge],
+    node_index: dict[str, int],
+) -> None:
+    """Populate row src_idx of technosphere matrix A from outgoing supply edges."""
+    if not out_edges:
+        return
+
+    all_compatible = True
+    for edge in out_edges:
+        try:
+            if not are_compatible(edge.unit, src_unit):
+                all_compatible = False
+                break
+        except UnitError as exc:
+            raise MatrixBuildError(f"Flow '{edge.flow}' from '{node.name}': {exc}") from exc
+
+    if all_compatible:
+        if node.reference_amount is None:
+            for edge in out_edges:
+                amount = _convert_edge_amount(edge, src_unit, f"Flow '{edge.flow}' from '{node.name}'")
+                A[src_idx, src_idx] += amount
+        for edge in out_edges:
+            if edge.target_node in node_index:
+                amount = _convert_edge_amount(edge, src_unit, f"Flow '{edge.flow}' from '{node.name}'")
+                dst_idx = node_index[edge.target_node]
+                A[src_idx, dst_idx] -= amount
+        return
+
+    # Multi-output node with incompatible physical dimensions (e.g. MWh + ton, or Nm3 + kg).
+    # Group by physical dimension and normalize each group so baseline scaling stays 1.0 without unit errors.
+    groups: dict[str, list[tuple[Edge, float]]] = defaultdict(list)
+    for edge in out_edges:
+        try:
+            dim = get_dimension_label(edge.unit)
+        except UnitError as exc:
+            raise MatrixBuildError(f"Flow '{edge.flow}' from '{node.name}': {exc}") from exc
+        groups[dim].append((edge, 0.0))
+        first_unit = groups[dim][0][0].unit
+        amt = _convert_edge_amount(edge, first_unit, f"Flow '{edge.flow}' from '{node.name}'")
+        groups[dim][-1] = (edge, amt)
+
+    diag_scale = A[src_idx, src_idx] if node.reference_amount is not None else 1.0
+    if node.reference_amount is None:
+        A[src_idx, src_idx] = diag_scale
+
+    active_groups = {
+        dim: items for dim, items in groups.items() if sum(amt for _, amt in items) > 0.0
+    }
+    if not active_groups:
+        return
+
+    group_weight = 1.0 / len(active_groups)
+    for items in active_groups.values():
+        group_total = sum(amt for _, amt in items)
+        for edge, amt in items:
+            if edge.target_node in node_index:
+                dst_idx = node_index[edge.target_node]
+                A[src_idx, dst_idx] -= diag_scale * group_weight * (amt / group_total)
+
+
 def _build_demand_vector(
     parsed: ParsedGraph,
     node_index: dict[str, int],
     process_units: list[str],
+    waste_edge_ids: set[int],
 ) -> np.ndarray:
     n = len(parsed.technosphere_nodes)
     f = np.zeros(n, dtype=float)
@@ -110,7 +189,16 @@ def _build_demand_vector(
         except UnitError as exc:
             raise MatrixBuildError(f"Functional unit error: {exc}") from exc
 
-    _add_downstream_demand(parsed, node_index, process_units, f, fu.node, fu.amount, fu.unit)
+    _add_downstream_demand(
+        parsed,
+        node_index,
+        process_units,
+        f,
+        fu.node,
+        fu.amount,
+        fu.unit,
+        waste_edge_ids,
+    )
     return f
 
 
@@ -122,6 +210,7 @@ def _add_downstream_demand(
     start_node_id: str,
     amount: float,
     unit: str,
+    waste_edge_ids: set[int],
 ) -> None:
     """Propagate functional-unit demand to terminal downstream use/grave steps."""
     visited: set[str] = set()
@@ -133,8 +222,12 @@ def _add_downstream_demand(
             continue
         visited.add(cur_id)
 
+        # Follow non-waste downstream technosphere flows (e.g. product -> use_phase).
+        # Waste-treatment edges out of use_phase are already linked via A[grave, use_phase].
         outgoing_tech = [
-            e for e in parsed.technosphere_outputs_of(cur_id) if e.target_node in node_index
+            e
+            for e in parsed.technosphere_outputs_of(cur_id)
+            if e.target_node in node_index and id(e) not in waste_edge_ids
         ]
         if not outgoing_tech:
             if cur_id != start_node_id and cur_id in node_index:
@@ -155,7 +248,55 @@ def _add_downstream_demand(
             queue.append((edge.target_node, share, cur_unit))
 
 
-def build_matrices(diagram: ProjectDiagram, method: ImpactMethod) -> LcaMatrices:
+def _generate_background_emissions(
+    parsed: ParsedGraph,
+    supply_out_by_node: dict[str, list[Edge]],
+    background_lci: dict[str, list[BackgroundLciFactor]],
+) -> list[Edge]:
+    """Calculate cradle biosphere exchanges for source nodes without explicit emission edges."""
+    if not background_lci:
+        return []
+
+    generated: list[Edge] = []
+    for node in parsed.technosphere_nodes:
+        if node.type != "source":
+            continue
+        if parsed.emissions_of(node.id):
+            continue
+
+        for edge in supply_out_by_node.get(node.id, []):
+            factors = background_lci.get(edge.flow)
+            if not factors:
+                continue
+            for bf in factors:
+                try:
+                    qty = convert(edge.amount, edge.unit, bf.flow_unit)
+                except UnitError:
+                    continue
+                emission_amt = qty * bf.factor
+                if emission_amt == 0.0:
+                    continue
+                generated.append(
+                    Edge.model_validate(
+                        {
+                            "from": node.id,
+                            "to": "environment",
+                            "flow": bf.emission_flow,
+                            "kind": "emission",
+                            "amount": emission_amt,
+                            "unit": bf.emission_unit,
+                            "source": bf.source or "calculated background LCI",
+                        }
+                    )
+                )
+    return generated
+
+
+def build_matrices(
+    diagram: ProjectDiagram,
+    method: ImpactMethod,
+    background_lci: Optional[dict[str, list[BackgroundLciFactor]]] = None,
+) -> LcaMatrices:
     """Convert a validated ProjectDiagram and ImpactMethod into A, B, C, and f."""
     parsed = parse_diagram(diagram)
     if parsed.duplicate_node_ids:
@@ -168,6 +309,26 @@ def build_matrices(diagram: ProjectDiagram, method: ImpactMethod) -> LcaMatrices
             "Diagram must include at least one source, process, or transport step."
         )
 
+    waste_edges: list[Edge] = []
+    supply_edges: list[Edge] = []
+    waste_edge_ids: set[int] = set()
+    for edge in parsed.technosphere_edges:
+        if is_waste_treatment_edge(edge, parsed.nodes_by_id, parsed.sink_node_ids):
+            waste_edges.append(edge)
+            waste_edge_ids.add(id(edge))
+        else:
+            supply_edges.append(edge)
+
+    supply_out_by_node: dict[str, list[Edge]] = defaultdict(list)
+    supply_in_by_node: dict[str, list[Edge]] = defaultdict(list)
+    waste_in_by_node: dict[str, list[Edge]] = defaultdict(list)
+
+    for edge in supply_edges:
+        supply_out_by_node[edge.source_node].append(edge)
+        supply_in_by_node[edge.target_node].append(edge)
+    for edge in waste_edges:
+        waste_in_by_node[edge.target_node].append(edge)
+
     n = len(tech_nodes)
     node_index = {node.id: idx for idx, node in enumerate(tech_nodes)}
     process_ids = [node.id for node in tech_nodes]
@@ -175,8 +336,10 @@ def build_matrices(diagram: ProjectDiagram, method: ImpactMethod) -> LcaMatrices
     process_units = [
         _resolve_process_unit(
             node,
-            parsed.technosphere_outputs_of(node.id),
-            [e for e in parsed.inputs_of(node.id) if e.kind != "emission"],
+            supply_out_by_node[node.id],
+            waste_in_by_node[node.id],
+            supply_in_by_node[node.id],
+            parsed.nodes_by_id,
         )
         for node in tech_nodes
     ]
@@ -190,16 +353,48 @@ def build_matrices(diagram: ProjectDiagram, method: ImpactMethod) -> LcaMatrices
                 A[idx, idx] = convert(node.reference_amount, ref_unit, process_units[idx])
             except UnitError as exc:
                 raise MatrixBuildError(f"Reference output on '{node.name}': {exc}") from exc
-        elif not parsed.technosphere_outputs_of(node.id):
-            incoming = [e for e in parsed.inputs_of(node.id) if e.kind != "emission"]
-            for edge in incoming:
+
+        out_edges = supply_out_by_node[node.id]
+        if out_edges:
+            _populate_supply_row(A, idx, node, process_units[idx], out_edges, node_index)
+            continue
+
+        # Waste treatment step: scales with incoming waste streams demanded by generators.
+        w_in = waste_in_by_node[node.id]
+        if w_in:
+            for edge in w_in:
+                amount = _convert_edge_amount(
+                    edge,
+                    process_units[idx],
+                    f"Waste flow '{edge.flow}' into '{node.name}'",
+                )
+                if node.reference_amount is None:
+                    A[idx, idx] += amount
+                if edge.source_node in node_index:
+                    src_idx = node_index[edge.source_node]
+                    A[idx, src_idx] -= amount
+            continue
+
+        # Terminal downstream node (e.g. use_phase) with no outgoing supply edges.
+        if node.reference_amount is None:
+            s_in = supply_in_by_node[node.id]
+            product_in = [
+                e
+                for e in s_in
+                if parsed.nodes_by_id.get(e.source_node)
+                and parsed.nodes_by_id[e.source_node].type == "product"
+            ]
+            ref_edges = product_in if product_in else [
+                e for e in s_in if are_compatible(e.unit, process_units[idx])
+            ]
+            for edge in ref_edges:
                 A[idx, idx] += _convert_edge_amount(
                     edge,
                     process_units[idx],
                     f"Incoming flow '{edge.flow}' into '{node.name}'",
                 )
 
-    for edge in parsed.technosphere_edges:
+    for edge in supply_edges:
         if edge.source_node not in node_index:
             src_node = parsed.nodes_by_id.get(edge.source_node)
             if src_node is not None and src_node.type == "product":
@@ -207,37 +402,35 @@ def build_matrices(diagram: ProjectDiagram, method: ImpactMethod) -> LcaMatrices
             raise MatrixBuildError(
                 f"Flow '{edge.flow}' starts from non-process node '{edge.source_node}'."
             )
-        src_idx = node_index[edge.source_node]
-        src_unit = process_units[src_idx]
-        amount = _convert_edge_amount(
-            edge,
-            src_unit,
-            f"Flow '{edge.flow}' from '{edge.source_node}'",
-        )
 
-        if tech_nodes[src_idx].reference_amount is None:
-            A[src_idx, src_idx] += amount
+    f = _build_demand_vector(parsed, node_index, process_units, waste_edge_ids)
 
-        if edge.target_node in node_index:
-            dst_idx = node_index[edge.target_node]
-            A[src_idx, dst_idx] -= amount
+    if background_lci is None:
+        from ecolens.data_io.library import load_background_lci
 
-    f = _build_demand_vector(parsed, node_index, process_units)
+        bg_lci = load_background_lci()
+    else:
+        bg_lci = background_lci
+    auto_bg_edges = _generate_background_emissions(parsed, supply_out_by_node, bg_lci)
+    all_biosphere_edges = list(parsed.biosphere_edges) + auto_bg_edges
 
     biosphere_flows: list[str] = []
     biosphere_units: list[str] = []
     bio_index: dict[str, int] = {}
 
-    for edge in parsed.biosphere_edges:
+    for edge in all_biosphere_edges:
         if edge.flow not in bio_index:
             bio_index[edge.flow] = len(biosphere_flows)
             biosphere_flows.append(edge.flow)
             declared_unit = method.get_factor_unit(edge.flow)
-            biosphere_units.append(declared_unit or edge.unit)
+            if declared_unit and are_compatible(edge.unit, declared_unit):
+                biosphere_units.append(declared_unit)
+            else:
+                biosphere_units.append(edge.unit)
 
     m = len(biosphere_flows)
     B = np.zeros((m, n), dtype=float)
-    for edge in parsed.biosphere_edges:
+    for edge in all_biosphere_edges:
         if edge.source_node not in node_index:
             continue
         row = bio_index[edge.flow]
@@ -261,4 +454,5 @@ def build_matrices(diagram: ProjectDiagram, method: ImpactMethod) -> LcaMatrices
         C=C,
         f=f,
         method=method,
+        auto_background_edges=auto_bg_edges,
     )

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import math
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
 from ecolens.graph.balance import ProcessBalance, check_mass_balance
-from ecolens.graph.parser import ParsedGraph, parse_diagram
-from ecolens.models import ProjectDiagram
+from ecolens.graph.parser import ParsedGraph, is_biosphere_edge, parse_diagram
+from ecolens.models import ImpactMethod, ProjectDiagram
 from ecolens.units import UnitError, are_compatible, parse_unit
 
 IssueSeverity = Literal["error", "warning", "info"]
@@ -38,7 +39,11 @@ class ValidationReport(BaseModel):
         return [issue for issue in self.issues if issue.severity == "warning"]
 
 
-def _check_nodes_and_edges(parsed: ParsedGraph, issues: list[ValidationIssue]) -> None:
+def _check_nodes_and_edges(
+    parsed: ParsedGraph,
+    issues: list[ValidationIssue],
+    method: Optional[ImpactMethod] = None,
+) -> None:
     for dup_id in parsed.duplicate_node_ids:
         issues.append(
             ValidationIssue(
@@ -48,6 +53,20 @@ def _check_nodes_and_edges(parsed: ParsedGraph, issues: list[ValidationIssue]) -
                 node_id=dup_id,
             )
         )
+
+    for node in parsed.diagram.nodes:
+        if node.reference_unit:
+            try:
+                parse_unit(node.reference_unit)
+            except UnitError as exc:
+                issues.append(
+                    ValidationIssue(
+                        severity="error",
+                        code="invalid_reference_unit",
+                        message=f"Step '{node.name}': {exc}",
+                        node_id=node.id,
+                    )
+                )
 
     flow_units: dict[str, tuple[str, int]] = {}
     for idx, edge in enumerate(parsed.diagram.edges):
@@ -79,6 +98,15 @@ def _check_nodes_and_edges(parsed: ParsedGraph, issues: list[ValidationIssue]) -
                     edge_index=idx,
                 )
             )
+        if not math.isfinite(edge.amount) or edge.amount < 0:
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="invalid_amount",
+                    message=f"Flow '{edge.flow}' must have a non-negative finite amount.",
+                    edge_index=idx,
+                )
+            )
 
         try:
             parse_unit(edge.unit)
@@ -98,6 +126,21 @@ def _check_nodes_and_edges(parsed: ParsedGraph, issues: list[ValidationIssue]) -
                     )
             else:
                 flow_units[edge.flow] = (edge.unit, idx)
+
+            if method is not None and is_biosphere_edge(edge, parsed.nodes_by_id, parsed.sink_node_ids):
+                factor_unit = method.get_factor_unit(edge.flow)
+                if factor_unit and not are_compatible(edge.unit, factor_unit):
+                    issues.append(
+                        ValidationIssue(
+                            severity="error",
+                            code="incompatible_method_unit",
+                            message=(
+                                f"Emission '{edge.flow}' uses '{edge.unit}', which is incompatible "
+                                f"with method factor unit '{factor_unit}'."
+                            ),
+                            edge_index=idx,
+                        )
+                    )
         except UnitError as exc:
             issues.append(
                 ValidationIssue(
@@ -189,6 +232,22 @@ def _check_connectivity(parsed: ParsedGraph, issues: list[ValidationIssue]) -> N
 
 
 def _check_functional_unit(parsed: ParsedGraph, issues: list[ValidationIssue]) -> None:
+    if not parsed.technosphere_nodes:
+        scope_id = parsed.diagram.project.scope
+        msg = (
+            f"No steps belong to the '{scope_id}' boundary scope. Assign node stages or switch Scope."
+            if scope_id
+            else "Diagram must include at least one source, process, or transport step."
+        )
+        issues.append(
+            ValidationIssue(
+                severity="error",
+                code="no_steps_in_scope",
+                message=msg,
+            )
+        )
+        return
+
     fu = parsed.diagram.project.functional_unit
     try:
         parse_unit(fu.unit)
@@ -269,12 +328,13 @@ def _find_cycles(parsed: ParsedGraph) -> list[list[str]]:
 def validate_diagram(
     diagram: ProjectDiagram,
     mass_balance_tolerance_pct: float = 5.0,
+    method: Optional[ImpactMethod] = None,
 ) -> ValidationReport:
     """Validate diagram structure, units, connectivity, cycles, and mass balances."""
     parsed = parse_diagram(diagram)
     issues: list[ValidationIssue] = []
 
-    _check_nodes_and_edges(parsed, issues)
+    _check_nodes_and_edges(parsed, issues, method=method)
     _check_connectivity(parsed, issues)
     _check_functional_unit(parsed, issues)
 

@@ -12,3 +12,5 @@ use_phase,Product use phase,process,kg,Downstream,use,Customer use or applicatio
 grave_disposal,End-of-life / Grave disposal,process,kg,Downstream,grave,Landfill, incineration, or recycling at end of life,starter_library
 final_product,Final product,product,kg,Product,gate,Delivered product defining the functional unit,starter_library
 environment,Environment,environment,kg,Sink,gate,Receiving air/water/soil environment for emissions,starter_library
+waste_sink,Waste / Water sink,waste,kg,Sink,grave,Receiving sink or downstream waste stream,starter_library
+system_boundary,System boundary,boundary,kg,Boundary,gate,Dashed boundary frame grouping foreground or background steps,starter_library

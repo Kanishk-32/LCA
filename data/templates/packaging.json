@@ -15,9 +15,7 @@
   ],
   "edges": [
     { "from": "pulp_supply", "to": "corrugating", "flow": "cardboard_pulp", "kind": "material", "amount": 1040.0, "unit": "kg", "source": "generic starter template" },
-    { "from": "pulp_supply", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 420.0, "unit": "kg", "source": "generic starter template" },
     { "from": "grid", "to": "corrugating", "flow": "electricity_grid", "kind": "energy", "amount": 350.0, "unit": "kWh", "source": "generic starter template" },
-    { "from": "grid", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 157.5, "unit": "kg", "source": "generic starter template" },
     { "from": "corrugating", "to": "delivery", "flow": "corrugated_box", "kind": "material", "amount": 1000.0, "unit": "kg", "source": "generic starter template" },
     { "from": "corrugating", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 95.0, "unit": "kg", "source": "generic starter template" },
     { "from": "delivery", "to": "box_product", "flow": "corrugated_box", "kind": "material", "amount": 1000.0, "unit": "kg", "source": "generic starter template" },

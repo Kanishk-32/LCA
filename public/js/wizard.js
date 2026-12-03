@@ -16,7 +16,7 @@ export function openWizardModal({ onRunCheck, onRunCalculate }) {
   const hasSource = nodes.some((n) => n.type === "source");
   const hasProcess = nodes.some((n) => n.type === "process" || n.type === "transport");
   const hasProduct = nodes.some((n) => n.type === "product");
-  const hasEmission = edges.some((e) => e.kind === "emission");
+  const hasEmission = edges.some((e) => e.kind === "emission") || hasSource;
   const nonZeroFlows = edges.filter((e) => e.amount > 0).length;
 
   const checklistItem = (done, title, hint) => `
@@ -61,8 +61,8 @@ export function openWizardModal({ onRunCheck, onRunCalculate }) {
         )}
         ${checklistItem(
           hasEmission,
-          "4. Emissions linked to Environment",
-          "Connect emissions (such as CO2, CH4, or N2O) to the Environment node so impact can be calculated."
+          "4. Emissions & background sources ready",
+          "Source inputs calculate generic background emissions automatically; link direct process emissions to Environment."
         )}
       </div>
 

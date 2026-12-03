@@ -21,6 +21,8 @@ class LcaSolution(BaseModel):
     inventory: dict[str, float] = Field(default_factory=dict)
     inventory_units: dict[str, str] = Field(default_factory=dict)
     residual_error: float = 0.0
+    condition_number: float = 1.0
+    uncharacterized_flows: list[str] = Field(default_factory=list)
 
 
 def solve_lca(matrices: LcaMatrices) -> LcaSolution:
@@ -41,6 +43,12 @@ def solve_lca(matrices: LcaMatrices) -> LcaSolution:
     col_scales = diag.astype(float)
     a_norm = matrices.A / col_scales[np.newaxis, :]
 
+    cond = float(np.linalg.cond(a_norm)) if a_norm.size else 1.0
+    if not np.isfinite(cond) or cond > 1e12:
+        raise SolverError(
+            "Cannot solve the diagram: the process network is singular or forms an unresolvable loop."
+        )
+
     try:
         s_norm = np.linalg.solve(a_norm, matrices.f)
     except np.linalg.LinAlgError as exc:
@@ -49,10 +57,26 @@ def solve_lca(matrices: LcaMatrices) -> LcaSolution:
         ) from exc
 
     s = s_norm / col_scales
+    neg_steps = [
+        matrices.process_names[i]
+        for i, val in enumerate(s)
+        if val < -1e-9
+    ]
+    if neg_steps:
+        joined = ", ".join(neg_steps)
+        raise SolverError(
+            f"Flow network yields negative scaling for: {joined}. Check arrow directions or recycle balances."
+        )
     residual = float(np.max(np.abs(matrices.A @ s - matrices.f))) if matrices.f.size else 0.0
 
     g = matrices.B @ s if matrices.B.size else np.zeros(0, dtype=float)
     total_impact = float(matrices.C @ g) if g.size else 0.0
+
+    uncharacterized = [
+        flow_id
+        for i, flow_id in enumerate(matrices.biosphere_flows)
+        if np.isclose(matrices.C[i], 0.0) and not np.isclose(g[i], 0.0)
+    ]
 
     scaling_vector = {
         pid: float(s[i]) for i, pid in enumerate(matrices.process_ids)
@@ -74,4 +98,6 @@ def solve_lca(matrices: LcaMatrices) -> LcaSolution:
         inventory=inventory,
         inventory_units=inventory_units,
         residual_error=residual,
+        condition_number=cond,
+        uncharacterized_flows=uncharacterized,
     )

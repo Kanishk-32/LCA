@@ -107,6 +107,35 @@ async function runAndPaintComparison(container) {
         </div>
       </div>
 
+      ${
+        cmp.scope_deltas?.length
+          ? `
+        <div class="card" style="margin-bottom: 14px;">
+          <div class="panel-title" style="margin-bottom: 10px;">Scope 1 / 2 / 3 Differences</div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px;">
+            ${cmp.scope_deltas
+              .map((sd) => {
+                const sSign = sd.delta_impact > 0 ? "+" : "";
+                const sColor = sd.delta_impact < 0 ? "var(--ok)" : sd.delta_impact > 0 ? "var(--err)" : "var(--text-muted)";
+                return `
+                  <div style="padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-subtle);">
+                    <div style="font-size: 0.74rem; color: var(--text-muted); font-weight: 700;">${escapeHtml(sd.label)}</div>
+                    <div class="mono" style="font-size: 1.05rem; font-weight: 700; color: ${sColor}; margin-top: 4px;">
+                      ${sSign}${formatNumber(sd.delta_impact)} ${escapeHtml(cmp.impact_unit)}
+                    </div>
+                    <div style="font-size: 0.74rem; color: var(--text-secondary); margin-top: 2px;">
+                      ${formatNumber(sd.baseline_impact)} → ${formatNumber(sd.alternative_impact)}
+                    </div>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `
+          : ""
+      }
+
       <div class="card">
         <div class="panel-title" style="margin-bottom: 10px;">Per-Step Differences</div>
         <div style="overflow-x: auto;">

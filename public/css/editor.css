@@ -149,17 +149,17 @@
 
 .flow-node-sub {
   margin-top: 4px;
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: space-between;
   font-size: 0.7rem;
   color: var(--text-muted);
-  opacity: 0.78;
 }
 
 .flow-node:hover .flow-node-sub,
-.flow-node.is-selected .flow-node-sub {
-  opacity: 1;
+.flow-node.is-selected .flow-node-sub,
+.flow-node.is-out-of-scope .flow-node-sub {
+  display: flex;
 }
 
 .port {
@@ -289,10 +289,22 @@
   opacity: 0.85;
 }
 
-.edge-pill.is-group {
+.edge-pill.is-group.kind-emission {
   background: #fff1f2;
   border-color: #fecdd3;
   color: #9f1239;
+}
+
+.edge-pill.is-group.kind-material {
+  background: #f0fdfa;
+  border-color: #99f6e4;
+  color: #115e59;
+}
+
+.edge-pill.is-group.kind-energy {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
 }
 
 .canvas-hint {
