@@ -444,11 +444,7 @@ Rough total for Level 1, part time: about 4 to 5 months. This is an estimate, no
 - GHG Protocol product life cycle guidance
 - Documentation for Brightway and openLCA (for cross-checking and data exchange)
 
-## 16. License
+## 16. Author
 
-MIT (change as needed; verify upstream data licenses separately).
-
-## 17. Author
-
-Your name, B.Tech CSE (AI/ML). Contact and links here.
+Kanishk Gupta , B.Tech CSE (AI/ML). 
 # PCA
