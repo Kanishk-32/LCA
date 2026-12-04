@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from ecolens.models.edge import Edge
 from ecolens.models.node import Node
+from ecolens.models.parameters import ParameterDef
 
 
 class FunctionalUnit(BaseModel):
@@ -24,6 +25,8 @@ class ProjectMetadata(BaseModel):
     method: str = Field(..., min_length=1)
     scope: Optional[str] = None
     description: Optional[str] = None
+    grid_region: Optional[str] = None
+    mass_balance_tolerance_pct: float = Field(default=5.0, ge=0.0, le=100.0)
 
 
 class ProjectDiagram(BaseModel):
@@ -32,3 +35,4 @@ class ProjectDiagram(BaseModel):
     project: ProjectMetadata
     nodes: list[Node] = Field(default_factory=list)
     edges: list[Edge] = Field(default_factory=list)
+    parameters: list[ParameterDef] = Field(default_factory=list)

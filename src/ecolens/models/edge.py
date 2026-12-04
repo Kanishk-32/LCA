@@ -5,6 +5,7 @@ from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from ecolens.models.flow import FlowKind
+from ecolens.models.parameters import EdgeUncertainty
 
 
 class Edge(BaseModel):
@@ -21,3 +22,7 @@ class Edge(BaseModel):
     unit: str = Field(..., min_length=1)
     source: Optional[str] = None
     notes: Optional[str] = None
+    formula: Optional[str] = None
+    allocation_factor: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    economic_value: Optional[float] = Field(default=None, ge=0.0)
+    uncertainty: Optional[EdgeUncertainty] = None

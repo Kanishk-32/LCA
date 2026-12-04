@@ -15,6 +15,10 @@ venv/
 .env.*
 .vercel/
 
+# Large local LCA archives (>100 MB) and generated SQLite indexes
+data/databases/
+data/packs/*.sqlite
+
 # OS & editors
 .DS_Store
 .vscode/

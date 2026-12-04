@@ -1,0 +1,148 @@
+from __future__ import annotations
+
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+
+class DatabaseInfo(BaseModel):
+    """Metadata and runtime availability status of a local or packed LCA database."""
+
+    id: str
+    name: str
+    format: str  # "ecospold1" | "olca_jsonld" | "lcia_xlsx" | "zolca_derby" | "pack"
+    source_file: str
+    available: bool = True
+    indexed: bool = False
+    process_count: int = 0
+    method_count: int = 0
+    category_count: int = 0
+    note: Optional[str] = None
+
+
+class DbExchange(BaseModel):
+    """Single technosphere or elementary exchange inside a unit process."""
+
+    flow_name: str
+    category: str = ""
+    sub_category: str = ""
+    unit: str
+    amount: float
+    is_input: bool
+    is_elementary: bool
+    location: Optional[str] = None
+
+
+class DbProcessSummary(BaseModel):
+    """Searchable unit-process summary record."""
+
+    db_id: str
+    process_id: str
+    name: str
+    geography: str = ""
+    category: str = ""
+    sub_category: str = ""
+    unit: str
+    amount: float = 1.0
+
+
+class DbProcessDetail(DbProcessSummary):
+    """Full unit-process detail including exchanges, metadata, and optional benchmarks."""
+
+    technology: str = ""
+    included_processes: str = ""
+    general_comment: str = ""
+    time_period: str = ""
+    exchanges: list[DbExchange] = Field(default_factory=list)
+    benchmarks: dict[str, float] = Field(default_factory=dict)
+
+
+class DbLciaCategoryInfo(BaseModel):
+    """LCIA impact category metadata inside an ecoinvent / openLCA LCIA method."""
+
+    id: str
+    name: str
+    unit: str
+    factor_count: int = 0
+
+
+class DbLciaMethodInfo(BaseModel):
+    """LCIA method metadata (e.g. EF v3.1, ReCiPe 2016 Midpoint H)."""
+
+    id: str
+    db_id: str
+    name: str
+    categories: list[DbLciaCategoryInfo] = Field(default_factory=list)
+
+
+class ProductSystemRequest(BaseModel):
+    """Request to calculate a full recursive product system for a database process."""
+
+    db_id: str
+    process_id: str
+    amount: float = Field(default=1.0, gt=0.0)
+    unit: Optional[str] = None
+    lcia_method_id: str
+    max_depth: int = Field(default=20, ge=1, le=30)
+
+
+class ProductSystemCategoryScore(BaseModel):
+    """Solved impact result for one LCIA category."""
+
+    category_id: str
+    category_name: str
+    unit: str
+    total_impact: float
+    benchmark_impact: Optional[float] = None
+
+
+class ProductSystemContributor(BaseModel):
+    """Top contributing unit process in the recursive product system."""
+
+    process_id: str
+    name: str
+    geography: str
+    scaling_factor: float
+    unit: str
+    impact: float
+    share_pct: float
+
+
+class ProductSystemFlowResult(BaseModel):
+    """Aggregated elementary flow total and impact in the primary/first category."""
+
+    flow_name: str
+    compartment: str
+    amount: float
+    unit: str
+    impact: float
+
+
+class ProductSystemResult(BaseModel):
+    """Complete openLCA-style product system calculation result."""
+
+    db_id: str
+    process_id: str
+    process_name: str
+    geography: str
+    functional_unit_amount: float
+    functional_unit: str
+    lcia_method_id: str
+    lcia_method_name: str
+    linked_process_count: int
+    residual_error: float
+    category_scores: list[ProductSystemCategoryScore] = Field(default_factory=list)
+    primary_category: Optional[str] = None
+    top_processes: list[ProductSystemContributor] = Field(default_factory=list)
+    top_elementary_flows: list[ProductSystemFlowResult] = Field(default_factory=list)
+    benchmarks: dict[str, float] = Field(default_factory=dict)
+
+
+class ProcessToDiagramRequest(BaseModel):
+    """Request to convert a database process (and optional upstream links) into a ProjectDiagram."""
+
+    db_id: str
+    process_id: str
+    amount: float = Field(default=1.0, gt=0.0)
+    upstream_depth: int = Field(default=1, ge=0, le=3)
+    method: str = "gwp100_ar6"

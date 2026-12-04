@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from collections import defaultdict
 import csv
-import os
 from pathlib import Path
 from typing import Optional
 
+from ecolens.data_io.paths import get_data_dir
 from ecolens.data_io.project_schema import (
     LibraryProcessItem,
     ScopeItem,
@@ -14,16 +14,6 @@ from ecolens.data_io.project_schema import (
     load_project_json,
 )
 from ecolens.models import BackgroundLciFactor, FlowDefinition, ImpactMethod, ProjectDiagram
-
-
-def get_data_dir(data_dir: Optional[Path] = None) -> Path:
-    """Resolve the data directory from argument, ECOLENS_DATA_DIR, or project root."""
-    if data_dir is not None:
-        return data_dir
-    env_dir = os.environ.get("ECOLENS_DATA_DIR")
-    if env_dir:
-        return Path(env_dir)
-    return Path(__file__).resolve().parents[3] / "data"
 
 
 def _read_csv_rows(csv_path: Path) -> list[dict[str, str]]:
@@ -51,8 +41,19 @@ def load_flows(data_dir: Optional[Path] = None) -> list[FlowDefinition]:
             item["density_kg_per_m3"] = None
         if item.get("ghg_category", "") == "":
             item["ghg_category"] = None
+        if item.get("balance_role", "") == "":
+            item["balance_role"] = None
         cleaned_rows.append(item)
     return [FlowDefinition.model_validate(row) for row in cleaned_rows]
+
+
+def load_flow_balance_roles(data_dir: Optional[Path] = None) -> dict[str, str]:
+    """Load mass-balance role annotations (e.g. cooling_utility, combustion_emission) from flows.csv."""
+    try:
+        flows = load_flows(data_dir)
+    except FileNotFoundError:
+        return {}
+    return {f.id: f.balance_role for f in flows if f.balance_role}
 
 
 def load_flow_ghg_categories(data_dir: Optional[Path] = None) -> dict[str, str]:

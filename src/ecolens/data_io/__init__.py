@@ -1,3 +1,14 @@
+from ecolens.data_io.grid import (
+    GridFactor,
+    UnknownRegionError,
+    apply_grid_to_electricity,
+    electricity_co2_per_mwh,
+    get_available_grid_regions,
+    get_grid_region,
+    get_grid_region_factor,
+    load_grid_factors,
+)
+from ecolens.data_io.importers import ImportActivityResult, ImportedFlowRow, parse_tabular_activity_bytes
 from ecolens.data_io.library import (
     data_notice_for_diagram,
     get_data_dir,
@@ -29,6 +40,8 @@ __all__ = [
     "BackgroundLciFactor",
     "CalculateResponse",
     "CompareRequest",
+    "ImportActivityResult",
+    "ImportedFlowRow",
     "LibraryProcessItem",
     "ScopeItem",
     "TemplateEntry",
@@ -38,6 +51,8 @@ __all__ = [
     "get_method",
     "get_scope",
     "get_template",
+    "get_grid_region",
+    "get_grid_region_factor",
     "load_background_lci",
     "load_flow_densities",
     "load_flows",
@@ -46,6 +61,13 @@ __all__ = [
     "load_project_json",
     "load_scopes",
     "load_templates",
+    "apply_grid_to_electricity",
+    "electricity_co2_per_mwh",
+    "GridFactor",
+    "get_available_grid_regions",
+    "load_grid_factors",
+    "UnknownRegionError",
     "load_units",
+    "parse_tabular_activity_bytes",
     "save_project_json",
 ]

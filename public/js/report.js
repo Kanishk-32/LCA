@@ -10,6 +10,9 @@ export function buildMarkdownReport(diagram, calculation, comparison = null) {
   lines.push("");
   lines.push(`- **Functional Unit:** ${formatNumber(fu.amount)} ${fu.unit} (${fuNode ? fuNode.name : fu.node})`);
   lines.push(`- **Impact Method:** ${solution.method_name} (\`${solution.method_id}\`)`);
+  if (calculation.grid_region) {
+    lines.push(`- **Grid Region:** \`${calculation.grid_region}\``);
+  }
   lines.push(`- **Total Impact:** **${formatNumber(solution.total_impact)} ${solution.impact_unit}**`);
   if (calculation.result.impact_per_unit !== undefined && fu.amount !== 1) {
     lines.push(`- **Intensity per Unit:** ${formatNumber(calculation.result.impact_per_unit)} ${solution.impact_unit} / ${fu.unit}`);

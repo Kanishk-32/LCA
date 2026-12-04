@@ -57,10 +57,11 @@ def compare_scenarios(
     baseline: ProjectDiagram,
     alternative: ProjectDiagram,
     method: ImpactMethod,
+    region: Optional[str] = None,
 ) -> ScenarioComparison:
     """Calculate both scenarios and return total and per-box impact differences."""
-    base_res = run_lca(baseline, method)
-    alt_res = run_lca(alternative, method)
+    base_res = run_lca(baseline, method, region=baseline.project.grid_region or region)
+    alt_res = run_lca(alternative, method, region=alternative.project.grid_region or region)
 
     base_total = base_res.solution.total_impact
     alt_total = alt_res.solution.total_impact

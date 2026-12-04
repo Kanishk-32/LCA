@@ -59,4 +59,50 @@ export const api = {
       body: JSON.stringify({ baseline, alternative }),
     });
   },
+  getDatabases() {
+    return requestJson("/api/databases");
+  },
+  searchDatabaseProcesses({ q = "", db_id = "", geography = "", category = "", limit = 40, offset = 0 } = {}) {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (db_id) params.set("db_id", db_id);
+    if (geography) params.set("geography", geography);
+    if (category) params.set("category", category);
+    params.set("limit", String(limit));
+    params.set("offset", String(offset));
+    return requestJson(`/api/databases/processes?${params.toString()}`);
+  },
+  getDatabaseProcess(dbId, processId) {
+    return requestJson(`/api/databases/processes/${encodeURIComponent(dbId)}/${encodeURIComponent(processId)}`);
+  },
+  calculateDatabaseProcess(payload) {
+    return requestJson("/api/databases/calculate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  databaseProcessToDiagram(payload) {
+    return requestJson("/api/databases/to-diagram", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  runSensitivity(diagram, paramNames = null, steps = 7) {
+    return requestJson("/api/sensitivity", {
+      method: "POST",
+      body: JSON.stringify({ diagram, param_names: paramNames, steps }),
+    });
+  },
+  runMonteCarlo(diagram, iterations = 250, defaultSdPct = 10) {
+    return requestJson("/api/montecarlo", {
+      method: "POST",
+      body: JSON.stringify({ diagram, iterations, default_sd_pct: defaultSdPct }),
+    });
+  },
+  importActivityTable(payload) {
+    return requestJson("/api/import", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
 };

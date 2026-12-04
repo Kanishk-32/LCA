@@ -1,0 +1,501 @@
+import { api } from "./api.js";
+import { store } from "./state.js";
+import { escapeHtml, formatNumber, showToast } from "./utils.js";
+
+function renderDbInventoryPills(databases) {
+  if (!databases?.length) {
+    return `<span class="db-source-pill is-pending">No database archives detected in data/databases or data/packs.</span>`;
+  }
+  return databases
+    .map((db) => {
+      const counts = [];
+      if (db.process_count) counts.push(`${db.process_count.toLocaleString()} processes`);
+      if (db.method_count) counts.push(`${db.method_count} methods`);
+      if (db.category_count) counts.push(`${db.category_count} categories`);
+      const badgeText = counts.length ? counts.join(" · ") : db.format;
+      const cls = db.indexed ? "db-source-pill" : "db-source-pill is-pending";
+      const statusDot = db.indexed ? "●" : "○";
+      const statusColor = db.indexed ? "var(--ok)" : "var(--warn)";
+      const title = db.note ? ` title="${escapeHtml(db.note)}"` : "";
+      return `
+        <span class="${cls}"${title}>
+          <span style="color:${statusColor};font-weight:700;">${statusDot}</span>
+          <strong>${escapeHtml(db.name)}</strong>
+          <span style="color:var(--text-secondary);">${escapeHtml(badgeText)}</span>
+        </span>
+      `;
+    })
+    .join("");
+}
+
+export async function openDatabasesModal({ onImportDiagram }) {
+  document.getElementById("databases-modal-backdrop")?.remove();
+
+  const backdrop = document.createElement("div");
+  backdrop.id = "databases-modal-backdrop";
+  backdrop.className = "modal-backdrop";
+
+  backdrop.innerHTML = `
+    <div class="modal-card db-modal-card" role="dialog" aria-modal="true" aria-label="LCA Databases Explorer">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div>
+          <span class="badge">openLCA Database &amp; Matrix Engine</span>
+          <h3 style="margin:6px 0 2px;">Unit Process &amp; LCIA Explorer</h3>
+        </div>
+        <button class="btn btn-sm btn-ghost" id="db-modal-close" type="button">✕</button>
+      </div>
+
+      <div id="db-sources-strip" class="db-sources-strip">
+        <span class="db-source-pill">Loading database index...</span>
+      </div>
+
+      <div class="db-toolbar">
+        <input id="db-search-q" class="input" type="search" placeholder="Search unit processes (e.g., urea, ammonia, electricity, polyethylene)..." />
+        <select id="db-filter-geo" class="select" aria-label="Filter by geography">
+          <option value="">All geographies</option>
+        </select>
+        <select id="db-filter-cat" class="select" aria-label="Filter by category">
+          <option value="">All categories</option>
+        </select>
+        <button id="db-search-btn" class="btn btn-sm btn-primary" type="button">Search</button>
+      </div>
+
+      <div class="db-split">
+        <section class="db-list-pane">
+          <div style="padding:8px 10px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+            <span class="panel-title">Unit Processes</span>
+            <span id="db-list-count" style="font-size:0.74rem;color:var(--text-secondary);">—</span>
+          </div>
+          <div id="db-process-list" class="db-list-scroll">
+            <div style="padding:14px;color:var(--text-secondary);font-size:0.84rem;">Loading processes...</div>
+          </div>
+        </section>
+
+        <section class="db-detail-pane">
+          <div id="db-process-detail" class="db-detail-scroll">
+            <div style="padding:18px;color:var(--text-secondary);font-size:0.86rem;">
+              Select a unit process on the left to inspect its exchanges, pre-computed benchmarks, solve its full upstream product system (<code>s = A⁻¹f</code>), or import it onto the flow canvas.
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(backdrop);
+
+  const close = () => backdrop.remove();
+  backdrop.querySelector("#db-modal-close")?.addEventListener("click", close);
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) close();
+  });
+
+  const stripEl = backdrop.querySelector("#db-sources-strip");
+  const qInput = backdrop.querySelector("#db-search-q");
+  const geoSelect = backdrop.querySelector("#db-filter-geo");
+  const catSelect = backdrop.querySelector("#db-filter-cat");
+  const searchBtn = backdrop.querySelector("#db-search-btn");
+  const listEl = backdrop.querySelector("#db-process-list");
+  const countEl = backdrop.querySelector("#db-list-count");
+  const detailEl = backdrop.querySelector("#db-process-detail");
+
+  const state = {
+    methods: [],
+    selectedKey: null,
+    selectedDetail: null,
+    lastSolve: null,
+    activeTab: "io",
+  };
+
+  async function runSearch() {
+    listEl.innerHTML = `<div style="padding:14px;color:var(--text-secondary);font-size:0.84rem;">Searching...</div>`;
+    try {
+      const items = await api.searchDatabaseProcesses({
+        q: qInput.value.trim(),
+        geography: geoSelect.value,
+        category: catSelect.value,
+        limit: 60,
+        offset: 0,
+      });
+      countEl.textContent = `${items.length} shown`;
+      if (!items.length) {
+        listEl.innerHTML = `<div style="padding:14px;color:var(--text-secondary);font-size:0.84rem;">No matching unit processes found. Try broadening your search or clearing filters.</div>`;
+        return;
+      }
+      listEl.innerHTML = items
+        .map((p) => {
+          const key = `${p.db_id}::${p.process_id}`;
+          const activeCls = state.selectedKey === key ? " is-selected" : "";
+          const geoBadge = p.geography ? `<span class="badge">${escapeHtml(p.geography)}</span>` : "";
+          return `
+            <button type="button" class="db-proc-row${activeCls}" data-db-id="${escapeHtml(p.db_id)}" data-proc-id="${escapeHtml(p.process_id)}">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px;">
+                <span style="font-size:0.84rem;font-weight:650;line-height:1.3;">${escapeHtml(p.name)}</span>
+                ${geoBadge}
+              </div>
+              <div style="font-size:0.74rem;color:var(--text-secondary);display:flex;justify-content:space-between;gap:8px;">
+                <span>${escapeHtml(p.category || "Uncategorized")}</span>
+                <span class="mono">${formatNumber(p.amount)} ${escapeHtml(p.unit)}</span>
+              </div>
+            </button>
+          `;
+        })
+        .join("");
+
+      listEl.querySelectorAll(".db-proc-row").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          loadDetail(btn.dataset.dbId, btn.dataset.procId);
+        });
+      });
+
+      if (!state.selectedKey && items.length) {
+        loadDetail(items[0].db_id, items[0].process_id);
+      }
+    } catch (err) {
+      listEl.innerHTML = `<div style="padding:14px;color:var(--err);font-size:0.84rem;">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  async function loadDetail(dbId, processId) {
+    state.selectedKey = `${dbId}::${processId}`;
+    state.lastSolve = null;
+    state.activeTab = "io";
+    listEl.querySelectorAll(".db-proc-row").forEach((el) => {
+      el.classList.toggle("is-selected", el.dataset.dbId === dbId && el.dataset.procId === processId);
+    });
+    detailEl.innerHTML = `<div style="padding:16px;color:var(--text-secondary);font-size:0.84rem;">Loading process exchanges...</div>`;
+    try {
+      state.selectedDetail = await api.getDatabaseProcess(dbId, processId);
+      renderDetail();
+    } catch (err) {
+      detailEl.innerHTML = `<div style="padding:16px;color:var(--err);font-size:0.84rem;">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function renderExchangeTable(rows, emptyMsg) {
+    if (!rows.length) {
+      return `<p style="font-size:0.8rem;color:var(--text-secondary);margin:6px 0 12px;">${escapeHtml(emptyMsg)}</p>`;
+    }
+    return `
+      <table class="db-table" style="margin-bottom:14px;">
+        <thead>
+          <tr>
+            <th>Flow</th>
+            <th>Category</th>
+            <th style="text-align:right;">Amount</th>
+            <th>Unit</th>
+            <th>Loc</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows
+            .map(
+              (r) => `
+              <tr>
+                <td>${escapeHtml(r.flow_name)}</td>
+                <td style="color:var(--text-secondary);">${escapeHtml([r.category, r.sub_category].filter(Boolean).join(" / ") || "—")}</td>
+                <td class="mono" style="text-align:right;">${formatNumber(r.amount)}</td>
+                <td class="mono">${escapeHtml(r.unit)}</td>
+                <td>${escapeHtml(r.location || "—")}</td>
+              </tr>
+            `
+            )
+            .join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function renderResultsBody(solve) {
+    if (!solve) {
+      return `<p style="font-size:0.84rem;color:var(--text-secondary);">Click <strong>Solve Product System</strong> above to run recursive matrix linking (<code>s = A⁻¹f</code>, <code>g = Bs</code>, <code>h = Cg</code>) across the database.</p>`;
+    }
+    const primaryScore =
+      solve.category_scores?.find((c) => c.category_name === solve.primary_category) || solve.category_scores?.[0];
+
+    return `
+      <div class="db-summary-cards">
+        <div class="db-stat-card">
+          <div style="font-size:0.72rem;color:var(--text-secondary);">${escapeHtml(solve.primary_category || "Primary Impact")}</div>
+          <div class="mono" style="font-size:1.05rem;font-weight:700;margin-top:2px;">
+            ${primaryScore ? `${formatNumber(primaryScore.total_impact)} ${escapeHtml(primaryScore.unit)}` : "—"}
+          </div>
+          ${
+            primaryScore?.benchmark_impact != null
+              ? `<div style="font-size:0.72rem;color:var(--text-secondary);margin-top:2px;">BAFU Benchmark: ${formatNumber(primaryScore.benchmark_impact)} ${escapeHtml(primaryScore.unit)}</div>`
+              : ""
+          }
+        </div>
+        <div class="db-stat-card">
+          <div style="font-size:0.72rem;color:var(--text-secondary);">Linked Supply Chain Processes</div>
+          <div class="mono" style="font-size:1.05rem;font-weight:700;margin-top:2px;">${solve.linked_process_count.toLocaleString()}</div>
+          <div style="font-size:0.72rem;color:var(--text-secondary);margin-top:2px;">Matrix residual: ${solve.residual_error.toExponential(2)}</div>
+        </div>
+        <div class="db-stat-card">
+          <div style="font-size:0.72rem;color:var(--text-secondary);">Method &amp; Functional Unit</div>
+          <div style="font-size:0.84rem;font-weight:650;margin-top:2px;">${escapeHtml(solve.lcia_method_name)}</div>
+          <div class="mono" style="font-size:0.74rem;color:var(--text-secondary);margin-top:2px;">${formatNumber(solve.functional_unit_amount)} ${escapeHtml(solve.functional_unit)}</div>
+        </div>
+      </div>
+
+      <h4 style="margin:12px 0 6px;font-size:0.84rem;">Impact Categories (${solve.category_scores.length})</h4>
+      <table class="db-table" style="margin-bottom:14px;">
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th style="text-align:right;">Calculated</th>
+            <th>Unit</th>
+            <th style="text-align:right;">BAFU Benchmark</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${solve.category_scores
+            .map(
+              (c) => `
+              <tr>
+                <td style="font-weight:${c.category_name === solve.primary_category ? "700" : "500"};">${escapeHtml(c.category_name)}</td>
+                <td class="mono" style="text-align:right;">${formatNumber(c.total_impact)}</td>
+                <td class="mono">${escapeHtml(c.unit)}</td>
+                <td class="mono" style="text-align:right;color:var(--text-secondary);">${c.benchmark_impact != null ? formatNumber(c.benchmark_impact) : "—"}</td>
+              </tr>
+            `
+            )
+            .join("")}
+        </tbody>
+      </table>
+
+      <h4 style="margin:12px 0 6px;font-size:0.84rem;">Top Upstream Process Contributors</h4>
+      <table class="db-table" style="margin-bottom:14px;">
+        <thead>
+          <tr>
+            <th>Process</th>
+            <th>Geo</th>
+            <th style="text-align:right;">Scaling</th>
+            <th style="text-align:right;">Impact</th>
+            <th style="text-align:right;">Share</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${(solve.top_processes || [])
+            .map(
+              (tp) => `
+              <tr>
+                <td>${escapeHtml(tp.name)}</td>
+                <td>${escapeHtml(tp.geography || "—")}</td>
+                <td class="mono" style="text-align:right;">${formatNumber(tp.scaling_factor)} ${escapeHtml(tp.unit)}</td>
+                <td class="mono" style="text-align:right;">${formatNumber(tp.impact)}</td>
+                <td class="mono" style="text-align:right;">${tp.share_pct.toFixed(1)}%</td>
+              </tr>
+            `
+            )
+            .join("")}
+        </tbody>
+      </table>
+
+      <h4 style="margin:12px 0 6px;font-size:0.84rem;">Top Contributing Elementary Flows</h4>
+      <table class="db-table">
+        <thead>
+          <tr>
+            <th>Elementary Flow</th>
+            <th>Compartment</th>
+            <th style="text-align:right;">Inventory Amount</th>
+            <th style="text-align:right;">Impact</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${(solve.top_elementary_flows || [])
+            .map(
+              (ef) => `
+              <tr>
+                <td>${escapeHtml(ef.flow_name)}</td>
+                <td style="color:var(--text-secondary);">${escapeHtml(ef.compartment || "—")}</td>
+                <td class="mono" style="text-align:right;">${formatNumber(ef.amount)} ${escapeHtml(ef.unit)}</td>
+                <td class="mono" style="text-align:right;">${formatNumber(ef.impact)}</td>
+              </tr>
+            `
+            )
+            .join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function renderDetail() {
+    const p = state.selectedDetail;
+    if (!p) return;
+
+    const techInputs = (p.exchanges || []).filter((e) => e.is_input && !e.is_elementary);
+    const techOutputs = (p.exchanges || []).filter((e) => !e.is_input && !e.is_elementary);
+    const elemFlows = (p.exchanges || []).filter((e) => e.is_elementary);
+    const defaultMethodObj =
+      state.methods.find((m) => m.name.toLowerCase() === "ef v3.1") ||
+      state.methods.find((m) => m.name.toLowerCase().includes("ipcc 2021")) ||
+      state.methods[0];
+    const selectedMethodId = state.lastSolve?.lcia_method_id || defaultMethodObj?.id || "";
+
+    const methodOptions = state.methods
+      .map(
+        (m) =>
+          `<option value="${escapeHtml(m.id)}" ${m.id === selectedMethodId ? "selected" : ""}>${escapeHtml(m.name)} (${m.categories?.length || 0} cats)</option>`
+      )
+      .join("");
+
+    let tabBody = "";
+    if (state.activeTab === "io") {
+      tabBody = `
+        <h4 style="margin:4px 0 6px;font-size:0.84rem;">Outputs / Reference Product (${techOutputs.length})</h4>
+        ${renderExchangeTable(techOutputs, "No technosphere output exchanges recorded.")}
+        <h4 style="margin:8px 0 6px;font-size:0.84rem;">Technosphere Inputs (${techInputs.length})</h4>
+        ${renderExchangeTable(techInputs, "No technosphere inputs recorded.")}
+        <h4 style="margin:8px 0 6px;font-size:0.84rem;">Direct Elementary Flows (${elemFlows.length})</h4>
+        ${renderExchangeTable(elemFlows, "No direct elementary flows recorded.")}
+      `;
+    } else if (state.activeTab === "lcia") {
+      tabBody = renderResultsBody(state.lastSolve);
+    } else {
+      const bmEntries = Object.entries(p.benchmarks || {});
+      tabBody = `
+        <div style="display:grid;gap:8px;font-size:0.82rem;margin-bottom:14px;">
+          <div><strong>Geography:</strong> ${escapeHtml(p.geography || "—")} · <strong>Time period:</strong> ${escapeHtml(p.time_period || "—")}</div>
+          ${p.technology ? `<div><strong>Technology:</strong> ${escapeHtml(p.technology)}</div>` : ""}
+          ${p.included_processes ? `<div><strong>Included processes:</strong> ${escapeHtml(p.included_processes)}</div>` : ""}
+          ${p.general_comment ? `<div><strong>Comment:</strong> ${escapeHtml(p.general_comment)}</div>` : ""}
+        </div>
+        <h4 style="margin:8px 0 6px;font-size:0.84rem;">Pre-Computed Database Benchmarks (${bmEntries.length})</h4>
+        ${
+          bmEntries.length
+            ? `<table class="db-table"><thead><tr><th>Metric</th><th style="text-align:right;">Value</th></tr></thead><tbody>${bmEntries
+                .map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td class="mono" style="text-align:right;">${formatNumber(v)}</td></tr>`)
+                .join("")}</tbody></table>`
+            : `<p style="font-size:0.8rem;color:var(--text-secondary);">No external benchmark row matched this process/geography.</p>`
+        }
+      `;
+    }
+
+    detailEl.innerHTML = `
+      <div style="padding:12px 14px;border-bottom:1px solid var(--border);background:var(--bg-subtle);margin:-10px -10px 0 -10px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:0.75rem;color:var(--text-secondary);">${escapeHtml([p.category, p.sub_category].filter(Boolean).join(" / ") || "Unit Process")}</div>
+            <h3 style="margin:2px 0 4px;font-size:1rem;">${escapeHtml(p.name)}</h3>
+            <div style="display:flex;gap:8px;align-items:center;font-size:0.78rem;color:var(--text-secondary);">
+              <span class="badge">${escapeHtml(p.geography || "GLO")}</span>
+              <span class="mono">Ref: ${formatNumber(p.amount)} ${escapeHtml(p.unit)}</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <input id="db-calc-amount" class="input mono" type="number" step="any" min="0.0001" value="1" style="width:78px;height:30px;padding:4px 8px;" title="Functional unit amount" />
+            <span class="mono" style="font-size:0.78rem;">${escapeHtml(p.unit)}</span>
+            <select id="db-calc-method" class="select" style="max-width:210px;height:30px;padding:2px 8px;font-size:0.78rem;" aria-label="LCIA Method">
+              ${methodOptions || `<option value="">No LCIA methods indexed</option>`}
+            </select>
+            <button id="db-btn-solve" class="btn btn-sm btn-primary" type="button">Solve Product System</button>
+            <select id="db-import-depth" class="select" style="width:auto;height:30px;padding:2px 6px;font-size:0.76rem;" title="Upstream tiers to expand on canvas">
+              <option value="1">Canvas: 1 tier</option>
+              <option value="2">Canvas: 2 tiers</option>
+            </select>
+            <button id="db-btn-import" class="btn btn-sm" type="button" title="Convert this process & upstream inputs into editable canvas nodes">+ Import to Canvas</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="db-tabs" style="margin:0 -10px 10px -10px;">
+        <button type="button" class="btn btn-sm ${state.activeTab === "io" ? "btn-primary" : "btn-ghost"}" data-db-tab="io">Inputs &amp; Outputs</button>
+        <button type="button" class="btn btn-sm ${state.activeTab === "lcia" ? "btn-primary" : "btn-ghost"}" data-db-tab="lcia">LCIA Results${state.lastSolve ? " ●" : ""}</button>
+        <button type="button" class="btn btn-sm ${state.activeTab === "meta" ? "btn-primary" : "btn-ghost"}" data-db-tab="meta">Benchmarks &amp; Notes</button>
+      </div>
+
+      <div>${tabBody}</div>
+    `;
+
+    detailEl.querySelectorAll("[data-db-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeTab = btn.dataset.dbTab;
+        renderDetail();
+      });
+    });
+
+    detailEl.querySelector("#db-btn-solve")?.addEventListener("click", async () => {
+      const solveBtn = detailEl.querySelector("#db-btn-solve");
+      const amount = Number(detailEl.querySelector("#db-calc-amount")?.value) || 1;
+      const methodId = detailEl.querySelector("#db-calc-method")?.value;
+      if (!methodId) {
+        showToast("No LCIA method available to calculate.");
+        return;
+      }
+      solveBtn.disabled = true;
+      solveBtn.textContent = "Solving matrix...";
+      try {
+        state.lastSolve = await api.calculateDatabaseProcess({
+          db_id: p.db_id,
+          process_id: p.process_id,
+          amount,
+          lcia_method_id: methodId,
+        });
+        state.activeTab = "lcia";
+        renderDetail();
+        showToast(`Solved ${state.lastSolve.linked_process_count} linked processes.`);
+      } catch (err) {
+        showToast(err.message);
+        solveBtn.disabled = false;
+        solveBtn.textContent = "Solve Product System";
+      }
+    });
+
+    detailEl.querySelector("#db-btn-import")?.addEventListener("click", async () => {
+      const importBtn = detailEl.querySelector("#db-btn-import");
+      const amount = Number(detailEl.querySelector("#db-calc-amount")?.value) || 1;
+      const depth = Number(detailEl.querySelector("#db-import-depth")?.value) || 1;
+      const fallbackMethod = store.diagram?.project?.method || "IPCC_2021_GWP100";
+      importBtn.disabled = true;
+      importBtn.textContent = "Importing...";
+      try {
+        const diagram = await api.databaseProcessToDiagram({
+          db_id: p.db_id,
+          process_id: p.process_id,
+          amount,
+          upstream_depth: depth,
+          method: fallbackMethod,
+        });
+        onImportDiagram(diagram);
+        close();
+      } catch (err) {
+        showToast(err.message);
+        importBtn.disabled = false;
+        importBtn.textContent = "+ Import to Canvas";
+      }
+    });
+  }
+
+  searchBtn?.addEventListener("click", runSearch);
+  geoSelect?.addEventListener("change", runSearch);
+  catSelect?.addEventListener("change", runSearch);
+  qInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      runSearch();
+    }
+  });
+
+  try {
+    const meta = await api.getDatabases();
+    stripEl.innerHTML = renderDbInventoryPills(meta.databases || []);
+    state.methods = meta.methods || [];
+    (meta.geographies || []).forEach((g) => {
+      const opt = document.createElement("option");
+      opt.value = g;
+      opt.textContent = g;
+      geoSelect.appendChild(opt);
+    });
+    (meta.categories || []).forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c;
+      opt.textContent = c;
+      catSelect.appendChild(opt);
+    });
+    await runSearch();
+  } catch (err) {
+    stripEl.innerHTML = `<span class="db-source-pill is-pending">Failed to load databases: ${escapeHtml(err.message)}</span>`;
+    listEl.innerHTML = "";
+  }
+}

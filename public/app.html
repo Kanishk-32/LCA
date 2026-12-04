@@ -35,6 +35,7 @@
       <button id="total-result-pill" class="total-result-pill hidden" type="button" title="View full calculation breakdown">
         Total: —
       </button>
+      <button id="btn-databases" class="btn btn-sm" type="button" title="Browse EcoSpold / openLCA databases and solve product systems">Databases</button>
       <button id="btn-check" class="btn btn-sm" type="button">Check</button>
       <button id="btn-calculate" class="btn btn-sm btn-primary" type="button">Calculate</button>
       <button id="btn-compare" class="btn btn-sm" type="button">Compare</button>
@@ -47,11 +48,13 @@
           <button class="dropdown-item" id="btn-wizard" type="button">Guided Checklist</button>
           <button class="dropdown-item" id="menu-export-json" type="button">Export JSON</button>
           <button class="dropdown-item" id="menu-import-json" type="button">Import JSON</button>
+          <button class="dropdown-item" id="menu-import-tabular" type="button">Import CSV / Excel</button>
           <button class="dropdown-item" id="menu-save-baseline" type="button">Save as Baseline</button>
           <button class="dropdown-item" id="menu-new-blank" type="button">New Blank Project</button>
         </div>
       </div>
       <input id="workspace-file-input" type="file" accept=".json,application/json" class="hidden" />
+      <input id="tabular-file-input" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" />
     </div>
   </header>
 

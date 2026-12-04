@@ -39,7 +39,15 @@ class ProjectStore {
   constructor() {
     this.diagram = null;
     this.baseline = this.loadBaselineFromStorage();
-    this.library = { processes: [], flows: [], units: [], methods: [], scopes: [], templates: [] };
+    this.library = {
+      processes: [],
+      flows: [],
+      units: [],
+      methods: [],
+      scopes: [],
+      gridRegions: [],
+      templates: [],
+    };
     this.selection = { type: null, id: null };
     this.validation = null;
     this.calculation = null;
