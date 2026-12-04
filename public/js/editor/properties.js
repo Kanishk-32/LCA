@@ -8,6 +8,7 @@ function renderProjectProperties(panel, titleEl, clearBtn) {
   const { project, nodes } = store.diagram;
   const methods = store.library.methods || [];
   const scopes = store.library.scopes || [];
+  const gridRegions = store.library.gridRegions || [];
   const units = store.library.units || [];
   const productTargets = nodes.filter((n) => n.type === "product" || n.type === "process");
 
@@ -68,9 +69,39 @@ function renderProjectProperties(panel, titleEl, clearBtn) {
       </select>
     </div>
     <div class="field">
+      <label for="prop-grid-region">Electricity grid region</label>
+      <select id="prop-grid-region" class="select">
+        <option value="" ${!project.grid_region ? "selected" : ""}>Default (server / global)</option>
+        ${gridRegions
+          .map(
+            (g) =>
+              `<option value="${escapeHtml(g.region)}" ${g.region === project.grid_region ? "selected" : ""}>${escapeHtml(g.region.replace(/_/g, " "))} (${formatNumber(g.co2_per_mwh)} kg/MWh)</option>`
+          )
+          .join("")}
+      </select>
+    </div>
+    <div class="field">
       <label for="prop-proj-desc">Notes / scope</label>
       <textarea id="prop-proj-desc" class="textarea" rows="3">${escapeHtml(project.description || "")}</textarea>
     </div>
+    <details style="margin: 10px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--bg-subtle);">
+      <summary style="cursor: pointer; font-size: 0.8rem; font-weight: 650;">Model Parameters (${(store.diagram.parameters || []).length})</summary>
+      <div style="display: grid; gap: 6px; margin-top: 8px;">
+        ${(store.diagram.parameters || [])
+          .map(
+            (p, pIdx) => `
+          <div style="display: grid; grid-template-columns: 1.2fr 0.9fr 0.7fr auto; gap: 4px; align-items: center;">
+            <input class="input mono" data-param-field="name" data-param-idx="${pIdx}" value="${escapeHtml(p.name)}" placeholder="name" style="padding: 4px 6px; font-size: 0.76rem;" />
+            <input class="input mono" data-param-field="value" data-param-idx="${pIdx}" type="number" step="any" value="${p.value}" style="padding: 4px 6px; font-size: 0.76rem;" />
+            <input class="input" data-param-field="unit" data-param-idx="${pIdx}" value="${escapeHtml(p.unit || "")}" placeholder="unit" style="padding: 4px 6px; font-size: 0.76rem;" />
+            <button type="button" class="btn btn-sm btn-ghost" data-param-del="${pIdx}" title="Remove parameter">✕</button>
+          </div>
+        `
+          )
+          .join("")}
+        <button id="prop-add-param" class="btn btn-sm" type="button">+ Add Parameter</button>
+      </div>
+    </details>
     <p style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.45;">
       Tip: Click any box or flow pill on the canvas to edit its properties, or double-click a flow pill to type an amount directly.
     </p>
@@ -97,8 +128,50 @@ function renderProjectProperties(panel, titleEl, clearBtn) {
   panel.querySelector("#prop-scope").addEventListener("change", (e) => {
     store.mutate((d) => { d.project.scope = e.target.value || null; });
   });
+  panel.querySelector("#prop-grid-region")?.addEventListener("change", (e) => {
+    store.mutate((d) => { d.project.grid_region = e.target.value || null; });
+  });
   panel.querySelector("#prop-proj-desc").addEventListener("change", (e) => {
     store.mutate((d) => { d.project.description = e.target.value; });
+  });
+  panel.querySelector("#prop-add-param")?.addEventListener("click", () => {
+    store.mutate((d) => {
+      d.parameters = d.parameters || [];
+      let n = d.parameters.length + 1;
+      while (d.parameters.some((p) => p.name === `param_${n}`)) n += 1;
+      d.parameters.push({ name: `param_${n}`, value: 1.0, min_value: 0.5, max_value: 1.5 });
+    });
+  });
+  panel.querySelectorAll("[data-param-field]").forEach((el) => {
+    el.addEventListener("change", (e) => {
+      const idx = Number(el.dataset.paramIdx);
+      const field = el.dataset.paramField;
+      store.mutate((d) => {
+        const p = d.parameters?.[idx];
+        if (!p) return;
+        if (field === "name") {
+          const clean = e.target.value.trim().replace(/[^A-Za-z0-9_]/g, "_");
+          if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(clean)) p.name = clean;
+        } else if (field === "value") {
+          const v = Number(e.target.value);
+          if (Number.isFinite(v)) {
+            p.value = v;
+            if (p.min_value == null) p.min_value = v * 0.8;
+            if (p.max_value == null) p.max_value = v * 1.2;
+          }
+        } else if (field === "unit") {
+          p.unit = e.target.value.trim() || null;
+        }
+      });
+    });
+  });
+  panel.querySelectorAll("[data-param-del]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.paramDel);
+      store.mutate((d) => {
+        if (d.parameters) d.parameters.splice(idx, 1);
+      });
+    });
   });
 }
 
@@ -162,6 +235,15 @@ function renderNodeProperties(panel, titleEl, clearBtn, nodeId) {
           <option value="scope_3" ${node.ghg_scope === "scope_3" ? "selected" : ""}>Scope 3 (Chain)</option>
         </select>
       </div>
+    </div>
+    <div class="field">
+      <label for="prop-node-alloc">Multi-output allocation</label>
+      <select id="prop-node-alloc" class="select">
+        <option value="none" ${(node.allocation_method || "none") === "none" ? "selected" : ""}>None (physical unallocated)</option>
+        <option value="mass" ${node.allocation_method === "mass" ? "selected" : ""}>Mass partitioning (kg)</option>
+        <option value="energy" ${node.allocation_method === "energy" ? "selected" : ""}>Energy partitioning (MJ)</option>
+        <option value="economic" ${node.allocation_method === "economic" ? "selected" : ""}>Economic value partitioning</option>
+      </select>
     </div>
     <div class="field">
       <label for="prop-node-source">Source / reference</label>
@@ -259,6 +341,12 @@ function renderNodeProperties(panel, titleEl, clearBtn, nodeId) {
     store.mutate((d) => {
       const n = d.nodes.find((x) => x.id === node.id);
       if (n) n.ghg_scope = e.target.value || null;
+    });
+  });
+  panel.querySelector("#prop-node-alloc")?.addEventListener("change", (e) => {
+    store.mutate((d) => {
+      const n = d.nodes.find((x) => x.id === node.id);
+      if (n) n.allocation_method = e.target.value || "none";
     });
   });
   panel.querySelector("#prop-node-source").addEventListener("change", (e) => {
@@ -381,6 +469,42 @@ function renderEdgeProperties(panel, titleEl, clearBtn, edgeIndex) {
       <textarea id="prop-edge-notes" class="textarea" rows="2">${escapeHtml(edge.notes || "")}</textarea>
     </div>
 
+    <details style="margin: 8px 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--bg-subtle);">
+      <summary style="cursor: pointer; font-size: 0.78rem; font-weight: 650;">Formula, Allocation &amp; Uncertainty</summary>
+      <div style="display: grid; gap: 8px; margin-top: 8px;">
+        <div class="field" style="margin:0;">
+          <label for="prop-edge-formula">Amount formula (uses Project Parameters)</label>
+          <input id="prop-edge-formula" class="input mono" type="text" placeholder="e.g. 1.25 * param_1" value="${escapeHtml(edge.formula || "")}" />
+        </div>
+        <div class="field-row">
+          <div class="field" style="margin:0;">
+            <label for="prop-edge-alloc">Alloc factor (0–1)</label>
+            <input id="prop-edge-alloc" class="input mono" type="number" step="0.01" min="0" max="1" value="${edge.allocation_factor ?? ""}" />
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="prop-edge-price">Price / unit (econ)</label>
+            <input id="prop-edge-price" class="input mono" type="number" step="any" min="0" value="${edge.economic_value ?? ""}" />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field" style="margin:0;">
+            <label for="prop-edge-dist">Uncertainty</label>
+            <select id="prop-edge-dist" class="select">
+              <option value="" ${!edge.uncertainty ? "selected" : ""}>Default (10% SD)</option>
+              <option value="lognormal" ${edge.uncertainty?.distribution === "lognormal" ? "selected" : ""}>Lognormal</option>
+              <option value="normal" ${edge.uncertainty?.distribution === "normal" ? "selected" : ""}>Normal</option>
+              <option value="uniform" ${edge.uncertainty?.distribution === "uniform" ? "selected" : ""}>Uniform</option>
+              <option value="triangular" ${edge.uncertainty?.distribution === "triangular" ? "selected" : ""}>Triangular</option>
+            </select>
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="prop-edge-sd">SD %</label>
+            <input id="prop-edge-sd" class="input mono" type="number" step="1" min="0" max="200" value="${edge.uncertainty?.sd_pct ?? 10}" />
+          </div>
+        </div>
+      </div>
+    </details>
+
     <button id="prop-edge-delete" class="btn btn-sm btn-danger" type="button" style="width: 100%; margin-top: 6px;">
       Delete Flow
     </button>
@@ -442,6 +566,38 @@ function renderEdgeProperties(panel, titleEl, clearBtn, edgeIndex) {
       if (d.edges[edgeIndex]) d.edges[edgeIndex].notes = e.target.value || null;
     });
   });
+
+  panel.querySelector("#prop-edge-formula")?.addEventListener("change", (e) => {
+    store.mutate((d) => {
+      if (d.edges[edgeIndex]) d.edges[edgeIndex].formula = e.target.value.trim() || null;
+    });
+  });
+  panel.querySelector("#prop-edge-alloc")?.addEventListener("change", (e) => {
+    const raw = e.target.value.trim();
+    const v = raw === "" ? null : Number(raw);
+    store.mutate((d) => {
+      if (d.edges[edgeIndex]) d.edges[edgeIndex].allocation_factor = (v !== null && Number.isFinite(v) && v >= 0 && v <= 1) ? v : null;
+    });
+  });
+  panel.querySelector("#prop-edge-price")?.addEventListener("change", (e) => {
+    const raw = e.target.value.trim();
+    const v = raw === "" ? null : Number(raw);
+    store.mutate((d) => {
+      if (d.edges[edgeIndex]) d.edges[edgeIndex].economic_value = (v !== null && Number.isFinite(v) && v >= 0) ? v : null;
+    });
+  });
+  const syncUnc = () => {
+    const dist = panel.querySelector("#prop-edge-dist")?.value || "";
+    const sd = Number(panel.querySelector("#prop-edge-sd")?.value);
+    store.mutate((d) => {
+      const target = d.edges[edgeIndex];
+      if (!target) return;
+      if (!dist) target.uncertainty = null;
+      else target.uncertainty = { distribution: dist, sd_pct: Number.isFinite(sd) ? sd : 10 };
+    });
+  };
+  panel.querySelector("#prop-edge-dist")?.addEventListener("change", syncUnc);
+  panel.querySelector("#prop-edge-sd")?.addEventListener("change", syncUnc);
 
   panel.querySelector("#prop-edge-delete").addEventListener("click", () => {
     store.deleteEdge(edgeIndex);

@@ -1,0 +1,684 @@
+from __future__ import annotations
+
+from collections import defaultdict, deque
+import numpy as np
+from typing import Optional
+
+from ecolens.databases.schema import (
+    DbExchange,
+    DbProcessDetail,
+    ProcessToDiagramRequest,
+    ProductSystemCategoryScore,
+    ProductSystemContributor,
+    ProductSystemFlowResult,
+    ProductSystemRequest,
+    ProductSystemResult,
+)
+from ecolens.databases.store import DatabaseStore
+from ecolens.models import ProjectDiagram
+from ecolens.units import UnitError, convert
+
+
+def _compartment_of(category: str) -> str:
+    low = category.lower()
+    if "air" in low:
+        return "air"
+    if "water" in low:
+        return "water"
+    if "soil" in low:
+        return "soil"
+    if "resource" in low or "raw" in low:
+        return "resource"
+    return "other"
+
+
+def _subcompartment_of(category: str, sub_category: str = "") -> str:
+    text = f"{category} {sub_category}".lower()
+    if "high" in text and "pop" in text:
+        return "high_pop"
+    if "low" in text and "pop" in text:
+        return "low_pop"
+    if "stratosphere" in text or "upper troposphere" in text:
+        return "stratosphere"
+    if "surface water" in text or "river" in text or "lake" in text:
+        return "surface_water"
+    if "ground" in text:
+        return "groundwater"
+    if "ocean" in text or "sea" in text:
+        return "ocean"
+    if "agricultural" in text:
+        return "agricultural"
+    if "industrial" in text:
+        return "industrial"
+    if "forestry" in text:
+        return "forestry"
+    if "unspecified" in text:
+        return "unspecified"
+    return "other"
+
+
+def _build_factor_lookup(
+    raw_factors: list[tuple[str, str, str, float]],
+) -> dict[tuple[str, str], list[tuple[str, str, float]]]:
+    """Index LCIA factors by (flow_name_lower, compartment) -> [(subcomp, unit, factor)]."""
+    lookup: dict[tuple[str, str], list[tuple[str, str, float]]] = defaultdict(list)
+    for flow_name_lower, flow_cat_lower, unit, factor in raw_factors:
+        comp = _compartment_of(flow_cat_lower)
+        sub = _subcompartment_of(flow_cat_lower)
+        lookup[(flow_name_lower, comp)].append((sub, unit, factor))
+    return lookup
+
+
+_ECOSPOLD_FLOW_SUFFIXES = ("/m3", "/nm3", "/kg", "/mj", "/kwh", "/l")
+
+_DB_UNIT_ALIASES = {
+    "nm3": "m3",
+    "normal m3": "m3",
+    "sm3": "m3",
+    "l": "L",
+    "litre": "L",
+    "liter": "L",
+    "p": "item",
+    "unit": "item",
+    "units": "item",
+    "piece": "item",
+    "pieces": "item",
+    "metric ton": "t",
+    "metric ton*km": "tkm",
+    "kbq": "kBq",
+    "bq": "Bq",
+}
+
+
+def _strip_ecospold_suffix(name_lower: str) -> str:
+    for suf in _ECOSPOLD_FLOW_SUFFIXES:
+        if name_lower.endswith(suf):
+            return name_lower[: -len(suf)].strip()
+    return name_lower
+
+
+def _norm_db_unit(raw: str) -> str:
+    s = (raw or "").strip()
+    return _DB_UNIT_ALIASES.get(s.lower(), s)
+
+
+def _match_factor(
+    lookup: dict[tuple[str, str], list[tuple[str, str, float]]],
+    flow_name: str,
+    category: str,
+    sub_category: str,
+    amount: float,
+    unit: str,
+) -> float:
+    comp = _compartment_of(category)
+    sub = _subcompartment_of(category, sub_category)
+    low = flow_name.lower()
+    candidates = lookup.get((low, comp))
+    if not candidates:
+        stripped = _strip_ecospold_suffix(low)
+        if stripped != low:
+            candidates = lookup.get((stripped, comp))
+    if not candidates:
+        return 0.0
+
+    chosen = next((c for c in candidates if c[0] == sub), None)
+    if chosen is None:
+        chosen = next((c for c in candidates if c[0] == "unspecified"), None)
+    if chosen is None:
+        chosen = candidates[0]
+
+    _, target_unit, factor = chosen
+    src_u = _norm_db_unit(unit)
+    dst_u = _norm_db_unit(target_unit)
+    if src_u == dst_u:
+        return amount * factor
+    try:
+        converted = convert(amount, src_u, dst_u)
+        return converted * factor
+    except UnitError:
+        # Handle pure-water mass <-> volume conversion (1000 kg/m3)
+        if low == "water":
+            try:
+                if dst_u == "m3":
+                    return convert(amount, src_u, "kg") * 0.001 * factor
+                if dst_u == "kg":
+                    return convert(amount, src_u, "m3") * 1000.0 * factor
+            except UnitError:
+                pass
+        return 0.0
+
+
+def _benchmark_for_category(
+    category_name: str, benchmarks: dict[str, float], scale: float
+) -> Optional[float]:
+    if not benchmarks:
+        return None
+    low = category_name.lower()
+    if low in {"climate change", "climate change - global warming potential (gwp100)"}:
+        for k in ("Climate change [kg CO2 eq]", "GWP 100 [kg CO2-eq]"):
+            if k in benchmarks:
+                return benchmarks[k] * scale
+    if low == "climate change: fossil":
+        for k, val in benchmarks.items():
+            if "climate change (fossil)" in k.lower():
+                return val * scale
+    if low == "acidification":
+        for k, val in benchmarks.items():
+            if "acidification" in k.lower():
+                return val * scale
+    if low == "eutrophication: freshwater":
+        for k, val in benchmarks.items():
+            if "eutrophication freshwater" in k.lower():
+                return val * scale
+    if low == "eutrophication: marine":
+        for k, val in benchmarks.items():
+            if "eutrophication marine" in k.lower():
+                return val * scale
+    if low == "eutrophication: terrestrial":
+        for k, val in benchmarks.items():
+            if "eutrophication terrestrial" in k.lower():
+                return val * scale
+    if low == "energy resources: non-renewable":
+        for k, val in benchmarks.items():
+            if "resource use fossils" in k.lower():
+                return val * scale
+    if low == "water use":
+        for k, val in benchmarks.items():
+            if "water use" in k.lower():
+                return val * scale
+    if low == "ozone depletion":
+        for k, val in benchmarks.items():
+            if "ozone depletion" in k.lower():
+                return val * scale
+    if low == "particulate matter formation":
+        for k, val in benchmarks.items():
+            if "particulate matter" in k.lower():
+                return val * scale
+    if low == "photochemical oxidant formation: human health":
+        for k, val in benchmarks.items():
+            if "photochemical ozone formation" in k.lower():
+                return val * scale
+    return None
+
+
+def _pick_provider_from_cache(
+    by_name_unit: dict[tuple[str, str], list],
+    flow_name: str,
+    unit: str,
+    preferred_geo: str,
+    location_hint: Optional[str],
+):
+    cands = by_name_unit.get((flow_name.lower(), unit)) or by_name_unit.get((flow_name.lower(), ""))
+    if not cands:
+        return None
+    geo_priority = [g for g in [location_hint, preferred_geo, "CH", "RER", "GLO", "DE"] if g]
+    best = cands[0]
+    best_rank = len(geo_priority) + 1
+    for c in cands:
+        rank = geo_priority.index(c.geography) if c.geography in geo_priority else len(geo_priority)
+        if rank < best_rank:
+            best = c
+            best_rank = rank
+    return best
+
+
+def _pick_primary_category(categories):
+    for exact in ("climate change", "climate change - global warming potential (gwp100)"):
+        hit = next((c for c in categories if c.name.lower() == exact), None)
+        if hit is not None:
+            return hit
+    hit = next(
+        (
+            c
+            for c in categories
+            if "climate change" in c.name.lower()
+            and "gwp100" in c.name.lower()
+            and not any(x in c.name.lower() for x in ("aircraft", "biogenic", "land use", "slcf"))
+        ),
+        None,
+    )
+    if hit is not None:
+        return hit
+    return next((c for c in categories if "climate change" in c.name.lower()), categories[0] if categories else None)
+
+
+def solve_database_process(
+    store: DatabaseStore,
+    req: ProductSystemRequest,
+    max_processes: int = 6000,
+) -> ProductSystemResult:
+    """Recursively link unit processes from a database and solve s = A^-1 f, g = B s, h = C g."""
+    root_proc = store.get_process(req.db_id, req.process_id)
+    method_info, factors_by_cat = store.load_method_factors(req.lcia_method_id)
+    all_procs, by_name_unit = store.load_graph_cache(req.db_id)
+
+    processes: dict[str, DbProcessDetail] = {root_proc.process_id: all_procs.get(root_proc.process_id, root_proc)}
+    links: list[tuple[str, str, float, str]] = []  # (provider_id, consumer_id, amount, unit)
+    queue: deque[tuple[str, int]] = deque([(root_proc.process_id, 0)])
+    visited: set[str] = set()
+
+    while queue and len(processes) < max_processes:
+        cur_id, depth = queue.popleft()
+        if cur_id in visited:
+            continue
+        visited.add(cur_id)
+        cur_proc = processes[cur_id]
+        if depth >= req.max_depth:
+            continue
+
+        for ex in cur_proc.exchanges:
+            if not ex.is_input or ex.is_elementary or ex.amount == 0.0:
+                continue
+            prov = _pick_provider_from_cache(
+                by_name_unit,
+                ex.flow_name,
+                ex.unit,
+                preferred_geo=cur_proc.geography,
+                location_hint=ex.location,
+            )
+            if prov is None:
+                continue
+            if prov.process_id not in processes:
+                if len(processes) >= max_processes:
+                    continue
+                processes[prov.process_id] = all_procs[prov.process_id]
+                queue.append((prov.process_id, depth + 1))
+            links.append((prov.process_id, cur_id, ex.amount, ex.unit))
+
+    proc_ids = list(processes.keys())
+    idx_map = {pid: i for i, pid in enumerate(proc_ids)}
+    n = len(proc_ids)
+    A = np.zeros((n, n), dtype=float)
+    for i, pid in enumerate(proc_ids):
+        A[i, i] = processes[pid].amount or 1.0
+
+    for prov_id, cons_id, amt, unit in links:
+        if prov_id not in idx_map or cons_id not in idx_map:
+            continue
+        i = idx_map[prov_id]
+        j = idx_map[cons_id]
+        prov_unit = processes[prov_id].unit
+        try:
+            conv_amt = amt if unit == prov_unit else convert(amt, unit, prov_unit)
+        except UnitError:
+            conv_amt = amt
+        A[i, j] -= conv_amt
+
+    f = np.zeros(n, dtype=float)
+    target_unit = req.unit or root_proc.unit
+    try:
+        f[0] = req.amount if target_unit == root_proc.unit else convert(req.amount, target_unit, root_proc.unit)
+    except UnitError:
+        f[0] = req.amount
+
+    col_scales = np.diag(A).copy()
+    a_norm = A / col_scales[np.newaxis, :]
+    s_norm = np.linalg.solve(a_norm, f)
+    s = s_norm / col_scales
+    with np.errstate(all="ignore"):
+        residual = float(np.nanmax(np.abs(A @ s - f))) if n else 0.0
+
+    primary_cat = _pick_primary_category(method_info.categories)
+
+    lookups = {
+        cat.id: _build_factor_lookup(factors_by_cat.get(cat.id, []))
+        for cat in method_info.categories
+    }
+
+    cat_totals: dict[str, float] = defaultdict(float)
+    proc_primary_impacts: dict[str, float] = defaultdict(float)
+    elem_totals: dict[tuple[str, str, str], float] = defaultdict(float)
+    elem_primary_impacts: dict[tuple[str, str, str], float] = defaultdict(float)
+
+    for i, pid in enumerate(proc_ids):
+        scale_i = float(s[i])
+        if abs(scale_i) < 1e-15:
+            continue
+        proc = processes[pid]
+        for ex in proc.exchanges:
+            if not ex.is_elementary or ex.amount == 0.0:
+                continue
+            scaled_amt = ex.amount * scale_i
+            comp = _compartment_of(ex.category)
+            elem_key = (ex.flow_name, comp, ex.unit)
+            elem_totals[elem_key] += scaled_amt
+
+            for cat in method_info.categories:
+                imp = _match_factor(
+                    lookups[cat.id],
+                    ex.flow_name,
+                    ex.category,
+                    ex.sub_category,
+                    scaled_amt,
+                    ex.unit,
+                )
+                if imp != 0.0:
+                    cat_totals[cat.id] += imp
+                    if primary_cat and cat.id == primary_cat.id:
+                        proc_primary_impacts[pid] += imp
+                        elem_primary_impacts[elem_key] += imp
+
+    bm_scale = f[0] / (root_proc.amount or 1.0)
+    category_scores = [
+        ProductSystemCategoryScore(
+            category_id=cat.id,
+            category_name=cat.name,
+            unit=cat.unit,
+            total_impact=cat_totals.get(cat.id, 0.0),
+            benchmark_impact=_benchmark_for_category(cat.name, root_proc.benchmarks, bm_scale),
+        )
+        for cat in method_info.categories
+    ]
+
+    primary_total = cat_totals.get(primary_cat.id, 0.0) if primary_cat else 0.0
+    contributors = []
+    for i, pid in enumerate(proc_ids):
+        imp = proc_primary_impacts.get(pid, 0.0)
+        if abs(imp) < 1e-15:
+            continue
+        p = processes[pid]
+        contributors.append(
+            ProductSystemContributor(
+                process_id=pid,
+                name=p.name,
+                geography=p.geography,
+                scaling_factor=float(s[i]),
+                unit=p.unit,
+                impact=imp,
+                share_pct=(imp / primary_total * 100.0) if abs(primary_total) > 1e-12 else 0.0,
+            )
+        )
+    contributors.sort(key=lambda item: abs(item.impact), reverse=True)
+
+    top_flows = [
+        ProductSystemFlowResult(
+            flow_name=fname,
+            compartment=comp,
+            amount=amt,
+            unit=unit,
+            impact=elem_primary_impacts.get((fname, comp, unit), 0.0),
+        )
+        for (fname, comp, unit), amt in elem_totals.items()
+        if abs(elem_primary_impacts.get((fname, comp, unit), 0.0)) > 1e-15
+    ]
+    top_flows.sort(key=lambda item: abs(item.impact), reverse=True)
+
+    return ProductSystemResult(
+        db_id=req.db_id,
+        process_id=root_proc.process_id,
+        process_name=root_proc.name,
+        geography=root_proc.geography,
+        functional_unit_amount=req.amount,
+        functional_unit=target_unit,
+        lcia_method_id=method_info.id,
+        lcia_method_name=method_info.name,
+        linked_process_count=len(proc_ids),
+        residual_error=residual,
+        category_scores=category_scores,
+        primary_category=primary_cat.name if primary_cat else None,
+        top_processes=contributors[:20],
+        top_elementary_flows=top_flows[:25],
+        benchmarks={k: v * bm_scale for k, v in root_proc.benchmarks.items()},
+    )
+
+
+def _slug_id(text: str) -> str:
+    cleaned = "".join(ch.lower() if ch.isalnum() else "_" for ch in text).strip("_")
+    while "__" in cleaned:
+        cleaned = cleaned.replace("__", "_")
+    return (cleaned[:32] or "step").strip("_")
+
+
+def _starter_flow_id_for_exchange(ex: DbExchange) -> str:
+    low = ex.flow_name.lower()
+    if "carbon dioxide" in low and "fossil" in low:
+        return "co2_fossil"
+    if "methane" in low and "fossil" in low:
+        return "ch4_fossil"
+    if "dinitrogen monoxide" in low or "nitrous oxide" in low:
+        return "n2o"
+    if "nitrogen oxides" in low:
+        return "nox"
+    if "sulfur dioxide" in low or "sulphur dioxide" in low:
+        return "sox"
+    if low == "ammonia":
+        return "nh3_vent" if ex.is_elementary else "ammonia"
+    if "particulates" in low:
+        return "pm"
+    if "phosphate" in low:
+        return "phosphate_water"
+    if "ammonium" in low:
+        return "ammonium_ion_water"
+    if "nitrate" in low:
+        return "nitrate_water"
+    if "electricity" in low and ex.unit.lower() in {"kwh", "mwh", "mj", "gj"}:
+        return "electricity_grid"
+    if "natural gas" in low and ex.unit.lower() in {"kg", "t", "m3", "nm3", "mj", "gj", "kwh"}:
+        return "natural_gas"
+    if "steam" in low and ex.unit.lower() in {"kg", "t", "mj", "gj", "kwh"}:
+        return "steam_hp"
+    if "transport" in low and "tkm" in ex.unit.lower():
+        return "freight_transport"
+    return _slug_id(ex.flow_name)
+
+
+def process_to_diagram(store: DatabaseStore, req: ProcessToDiagramRequest) -> ProjectDiagram:
+    """Convert a database unit process (and optional upstream links) into an editable ProjectDiagram."""
+    from ecolens.data_io import load_units
+
+    known_units = {u.symbol: u.symbol for u in load_units()}
+    known_units_lower = {k.lower(): k for k in known_units}
+    unit_aliases = {
+        "p": "item",
+        "unit": "item",
+        "units": "item",
+        "piece": "item",
+        "pieces": "item",
+        "nm3": "m3",
+        "normal m3": "m3",
+        "sm3": "m3",
+        "metric ton*km": "tkm",
+        "metric ton": "t",
+    }
+
+    def norm_unit(raw: str) -> Optional[str]:
+        s = (raw or "").strip()
+        if s in known_units:
+            return s
+        low = s.lower()
+        if low in known_units_lower:
+            return known_units_lower[low]
+        mapped = unit_aliases.get(low)
+        if mapped and mapped in known_units:
+            return mapped
+        return None
+
+    root = store.get_process(req.db_id, req.process_id)
+    root_unit = norm_unit(root.unit) or "kg"
+    scale = req.amount / (root.amount or 1.0)
+
+    nodes: list[dict] = []
+    edges: list[dict] = []
+    used_ids: set[str] = set()
+
+    def unique(base: str) -> str:
+        cid = _slug_id(base)
+        if cid not in used_ids:
+            used_ids.add(cid)
+            return cid
+        idx = 2
+        while f"{cid}_{idx}" in used_ids:
+            idx += 1
+        final = f"{cid}_{idx}"
+        used_ids.add(final)
+        return final
+
+    env_id = unique("environment")
+    nodes.append(
+        {
+            "id": env_id,
+            "type": "environment",
+            "name": "Environment",
+            "x": 620,
+            "y": 420,
+            "stage": "gate",
+            "data_quality": "generic",
+        }
+    )
+
+    root_node_id = unique(root.name)
+    nodes.append(
+        {
+            "id": root_node_id,
+            "type": "process",
+            "name": f"{root.name} ({root.geography})" if root.geography else root.name,
+            "x": 540,
+            "y": 200,
+            "stage": "gate",
+            "source": f"{req.db_id}: {root.process_id}",
+            "data_quality": "generic",
+        }
+    )
+
+    prod_node_id = unique(f"{root.name}_product")
+    nodes.append(
+        {
+            "id": prod_node_id,
+            "type": "product",
+            "name": root.name,
+            "x": 860,
+            "y": 200,
+            "stage": "gate",
+            "data_quality": "generic",
+        }
+    )
+
+    out_flow_id = _slug_id(root.name)
+    edges.append(
+        {
+            "from": root_node_id,
+            "to": prod_node_id,
+            "flow": out_flow_id,
+            "kind": "material",
+            "amount": req.amount,
+            "unit": root_unit,
+            "source": f"{req.db_id} reference output",
+        }
+    )
+
+    # Add direct elementary emissions of root process
+    for ex in root.exchanges:
+        if ex.is_elementary and not ex.is_input and ex.amount > 0:
+            # Skip uncharacterized heat_waste noise unless small number of emissions
+            if ex.flow_name.lower() == "heat, waste":
+                continue
+            ex_unit = norm_unit(ex.unit)
+            if not ex_unit:
+                continue
+            flow_id = _starter_flow_id_for_exchange(ex)
+            edges.append(
+                {
+                    "from": root_node_id,
+                    "to": env_id,
+                    "flow": flow_id,
+                    "kind": "emission",
+                    "amount": ex.amount * scale,
+                    "unit": ex_unit,
+                    "source": f"{req.db_id} ({root.geography})",
+                }
+            )
+
+        # Link upstream tier processes recursively up to req.upstream_depth (capped for readability)
+        def _expand_upstream(target_node_id: str, parent_proc: DbProcessDetail, parent_scale: float, depth: int, x_pos: float, y_base: float) -> None:
+            t_inputs = [
+                ex for ex in parent_proc.exchanges if ex.is_input and not ex.is_elementary and ex.amount > 0
+            ][: (10 if depth == 1 else 4)]
+            for r_idx, tex in enumerate(t_inputs):
+                tex_unit = norm_unit(tex.unit)
+                if not tex_unit or len(nodes) >= 28:
+                    continue
+                prov = (
+                    store.find_provider(
+                        req.db_id,
+                        tex.flow_name,
+                        tex.unit,
+                        preferred_geo=parent_proc.geography,
+                        location_hint=tex.location,
+                    )
+                    if req.upstream_depth >= depth
+                    else None
+                )
+                can_recurse = prov is not None and req.upstream_depth > depth and len(nodes) < 22
+                child_type = "process" if can_recurse else "source"
+                child_stage = "cradle"
+                child_id = unique(tex.flow_name)
+                is_e = "electricity" in tex.flow_name.lower() or tex_unit.lower() in {"kwh", "mwh", "mj", "gj"}
+                tflow_id = _starter_flow_id_for_exchange(tex)
+                nodes.append(
+                    {
+                        "id": child_id,
+                        "type": child_type,
+                        "name": f"{prov.name} ({prov.geography})" if (can_recurse and prov.geography) else tex.flow_name,
+                        "x": x_pos,
+                        "y": y_base + r_idx * (105 if depth == 1 else 80),
+                        "stage": child_stage,
+                        "source": f"{req.db_id} upstream input",
+                        "data_quality": "generic",
+                    }
+                )
+                edges.append(
+                    {
+                        "from": child_id,
+                        "to": target_node_id,
+                        "flow": tflow_id,
+                        "kind": "energy" if is_e else "material",
+                        "amount": tex.amount * parent_scale,
+                        "unit": tex_unit,
+                        "source": f"{req.db_id} ({parent_proc.geography})",
+                    }
+                )
+                if prov is None:
+                    continue
+                prov_detail = store.get_process(req.db_id, prov.process_id)
+                try:
+                    ex_in_prov = convert(tex.amount * parent_scale, _norm_db_unit(tex.unit), _norm_db_unit(prov_detail.unit))
+                except UnitError:
+                    ex_in_prov = tex.amount * parent_scale
+                prov_scale = ex_in_prov / (prov_detail.amount or 1.0)
+                for pex in prov_detail.exchanges:
+                    if pex.is_elementary and not pex.is_input and pex.amount > 0:
+                        if pex.flow_name.lower() == "heat, waste":
+                            continue
+                        pex_unit = norm_unit(pex.unit)
+                        if not pex_unit:
+                            continue
+                        pflow_id = _starter_flow_id_for_exchange(pex)
+                        if pflow_id in {"co2_fossil", "ch4_fossil", "n2o", "nox", "sox", "nh3_vent", "pm"}:
+                            edges.append(
+                                {
+                                    "from": child_id,
+                                    "to": env_id,
+                                    "flow": pflow_id,
+                                    "kind": "emission",
+                                    "amount": pex.amount * prov_scale,
+                                    "unit": pex_unit,
+                                    "source": f"{prov_detail.name} ({prov_detail.geography})",
+                                }
+                            )
+                if can_recurse:
+                    _expand_upstream(child_id, prov_detail, prov_scale, depth + 1, max(40.0, x_pos - 260.0), y_base + r_idx * 90)
+
+        _expand_upstream(root_node_id, root, scale, 1, 220.0 if req.upstream_depth > 1 else 120.0, 80.0)
+        return ProjectDiagram.model_validate(
+            {
+                "project": {
+                    "name": f"{root.name} ({root.geography})" if root.geography else root.name,
+                    "functional_unit": {"node": prod_node_id, "amount": req.amount, "unit": root_unit},
+                    "method": req.method,
+                    "scope": "cradle_to_gate",
+                    "description": f"Imported from {req.db_id} ({root.process_id}). {root.included_processes}".strip(),
+                },
+                "nodes": nodes,
+                "edges": edges,
+            }
+        )

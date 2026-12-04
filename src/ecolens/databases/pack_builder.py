@@ -1,0 +1,292 @@
+from __future__ import annotations
+
+from collections import deque
+from pathlib import Path
+import sqlite3
+from typing import Iterable, Optional
+
+from ecolens.databases.product_system import _pick_provider_from_cache
+from ecolens.databases.store import DatabaseStore, _SCHEMA_SQL
+
+DEFAULT_SEED_PATTERNS = (
+    "urea",
+    "ammonia",
+    "nitric acid",
+    "ammonium nitrate",
+    "diammonium phosphate",
+    "monoammonium phosphate",
+    "phosphoric acid",
+    "potassium chloride",
+    "npk",
+    "polyethylene",
+    "polypropylene",
+    "polyethylene terephthalate",
+    "natural gas, high pressure",
+    "natural gas, burned",
+    "electricity, high voltage",
+    "electricity, medium voltage",
+    "electricity, low voltage",
+    "steam, in chemical industry",
+    "transport, freight, lorry",
+    "transport, freight, sea",
+    "transport, freight, rail",
+    "methane, 96%",
+    "hydrogen",
+    "carbon dioxide, liquid",
+    "packaging film",
+)
+
+DEFAULT_TARGET_GEOS = {"IN", "NG", "ID", "UZ", "EG", "BR", "TR", "US", "AU", "MY", "RER", "GLO", "CH"}
+
+DEFAULT_METHODS = (
+    "EF v3.1",
+    "ReCiPe 2016 v1.03, midpoint (H)",
+    "IPCC 2021",
+    "CML v4.8 2016",
+)
+
+
+def build_compact_pack(
+    store: DatabaseStore,
+    output_path: Optional[Path] = None,
+    db_id: str = "bafu_2026",
+    seed_patterns: Iterable[str] = DEFAULT_SEED_PATTERNS,
+    target_geos: set[str] = DEFAULT_TARGET_GEOS,
+    method_names: Iterable[str] = DEFAULT_METHODS,
+    max_processes: int = 5500,
+    max_depth: int = 20,
+) -> Path:
+    """Create a self-contained compact SQLite deployment pack with full upstream closures."""
+    store.ensure_indexed()
+    out_path = output_path or store.pack_path
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    if out_path.exists():
+        out_path.unlink()
+
+    all_procs, by_name_unit = store.load_graph_cache(db_id)
+    patterns = tuple(p.lower() for p in seed_patterns)
+
+    # Seed with Indorama-relevant unit processes across target geographies.
+    queue: deque[tuple[str, int]] = deque()
+    selected: set[str] = set()
+    seeds: set[str] = set()
+
+    for pid, proc in all_procs.items():
+        name_l = proc.name.lower()
+        if any(pat in name_l for pat in patterns):
+            if not target_geos or proc.geography in target_geos:
+                selected.add(pid)
+                seeds.add(pid)
+                queue.append((pid, 0))
+
+    # Fallback if exact geography filter was too strict (e.g. small test fixture)
+    if not selected:
+        for pid, proc in all_procs.items():
+            if any(pat in proc.name.lower() for pat in patterns):
+                selected.add(pid)
+                seeds.add(pid)
+                queue.append((pid, 0))
+
+    # BFS through upstream technosphere exchanges so product systems solve without missing links.
+    while queue and len(selected) < max_processes:
+        pid, depth = queue.popleft()
+        if depth >= max_depth:
+            continue
+        proc = all_procs[pid]
+        for ex in proc.exchanges:
+            if not ex.is_input or ex.is_elementary:
+                continue
+            prov = _pick_provider_from_cache(by_name_unit, ex.flow_name, ex.unit, proc.geography, ex.location)
+            if prov is None or prov.process_id in selected:
+                continue
+            selected.add(prov.process_id)
+            queue.append((prov.process_id, depth + 1))
+            if len(selected) >= max_processes:
+                break
+
+    src_conn = store._connect(read_only=True)
+    dst_conn = sqlite3.connect(out_path)
+    dst_conn.row_factory = sqlite3.Row
+    try:
+        dst_conn.executescript(_SCHEMA_SQL)
+
+        selected_list = sorted(selected)
+        # Copy selected processes & their exchanges
+        for pid in selected_list:
+            row = src_conn.execute(
+                "SELECT * FROM processes WHERE db_id = ? AND process_id = ?",
+                (db_id, pid),
+            ).fetchone()
+            if row:
+                rdict = dict(row)
+                if pid not in seeds:
+                    rdict["included_processes"] = rdict["included_processes"][:240]
+                    rdict["general_comment"] = rdict["general_comment"][:240]
+                dst_conn.execute(
+                    """
+                    INSERT INTO processes (
+                        db_id, process_id, name, name_lower, geography, category, sub_category,
+                        unit, amount, technology, included_processes, general_comment, time_period
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        rdict["db_id"],
+                        rdict["process_id"],
+                        rdict["name"],
+                        rdict["name_lower"],
+                        rdict["geography"],
+                        rdict["category"],
+                        rdict["sub_category"],
+                        rdict["unit"],
+                        rdict["amount"],
+                        rdict["technology"][:240] if pid not in seeds else rdict["technology"],
+                        rdict["included_processes"],
+                        rdict["general_comment"],
+                        rdict["time_period"],
+                    ),
+                )
+            ex_rows = src_conn.execute(
+                """
+                SELECT db_id, process_id, flow_name, flow_name_lower, category, sub_category,
+                       unit, amount, is_input, is_elementary, location
+                FROM exchanges WHERE db_id = ? AND process_id = ?
+                """,
+                (db_id, pid),
+            ).fetchall()
+            dst_conn.executemany(
+                """
+                INSERT INTO exchanges (
+                    db_id, process_id, flow_name, flow_name_lower, category, sub_category,
+                    unit, amount, is_input, is_elementary, location
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [tuple(r) for r in ex_rows],
+            )
+
+        # Copy database metadata rows
+        src_db_row = src_conn.execute("SELECT * FROM databases WHERE id = ?", (db_id,)).fetchone()
+        if src_db_row:
+            dst_conn.execute(
+                """
+                INSERT INTO databases (id, name, format, source_file, file_sig, process_count, method_count, category_count, note)
+                VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?)
+                """,
+                (
+                    src_db_row["id"],
+                    f"{src_db_row['name']} (Compact Pack)",
+                    src_db_row["format"],
+                    out_path.name,
+                    "pack",
+                    len(selected_list),
+                    "Self-contained Indorama & fertilizer/energy/chemical subset pack for cloud deployment.",
+                ),
+            )
+
+        # Collect elementary flow names present in selected processes to keep lcia_factors compact.
+        elem_flow_names = {
+            row["flow_name_lower"]
+            for row in dst_conn.execute("SELECT DISTINCT flow_name_lower FROM exchanges WHERE is_elementary = 1").fetchall()
+        }
+
+        wanted_methods = {m.lower() for m in method_names}
+        method_rows = src_conn.execute("SELECT * FROM lcia_methods").fetchall()
+        kept_methods = [m for m in method_rows if not wanted_methods or m["name"].lower() in wanted_methods]
+        if not kept_methods:
+            kept_methods = list(method_rows[:4])
+
+        method_db_ids_seen: set[str] = set()
+        total_cat_count = 0
+        for m in kept_methods:
+            dst_conn.execute(
+                "INSERT INTO lcia_methods (id, db_id, name) VALUES (?, ?, ?)",
+                (m["id"], m["db_id"], m["name"]),
+            )
+            method_db_ids_seen.add(m["db_id"])
+            cats = src_conn.execute("SELECT * FROM lcia_categories WHERE method_id = ?", (m["id"],)).fetchall()
+            for c in cats:
+                total_cat_count += 1
+                dst_conn.execute(
+                    "INSERT INTO lcia_categories (id, method_id, name, unit, factor_count) VALUES (?, ?, ?, ?, ?)",
+                    (c["id"], c["method_id"], c["name"], c["unit"], c["factor_count"]),
+                )
+                facs = src_conn.execute(
+                    "SELECT category_id, flow_name_lower, flow_category_lower, unit, factor FROM lcia_factors WHERE category_id = ?",
+                    (c["id"],),
+                ).fetchall()
+                filtered_facs = [
+                    tuple(f) for f in facs if not elem_flow_names or f["flow_name_lower"] in elem_flow_names
+                ]
+                if filtered_facs:
+                    dst_conn.executemany(
+                        "INSERT INTO lcia_factors (category_id, flow_name_lower, flow_category_lower, unit, factor) VALUES (?, ?, ?, ?, ?)",
+                        filtered_facs,
+                    )
+
+        for mdb_id in method_db_ids_seen:
+            mdb_row = src_conn.execute("SELECT * FROM databases WHERE id = ?", (mdb_id,)).fetchone()
+            if mdb_row:
+                dst_conn.execute(
+                    """
+                    INSERT OR REPLACE INTO databases (id, name, format, source_file, file_sig, process_count, method_count, category_count, note)
+                    VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)
+                    """,
+                    (
+                        mdb_row["id"],
+                        f"{mdb_row['name']} (Pack)",
+                        mdb_row["format"],
+                        out_path.name,
+                        "pack",
+                        len(kept_methods),
+                        total_cat_count,
+                        "Compact LCIA method subset for cloud deployment.",
+                    ),
+                )
+
+        # Copy matching benchmarks for selected processes (compact EF/IPCC metrics)
+        if selected_list:
+            import json as _json
+            bm_rows = src_conn.execute("SELECT product_key, unit, metrics_json FROM benchmarks").fetchall()
+            dst_proc_keys = {
+                f"{row['name_lower']} - {row['geography'].lower()}": True
+                for row in dst_conn.execute("SELECT name_lower, geography FROM processes").fetchall()
+            }
+            dst_proc_names = {
+                row["name_lower"] for row in dst_conn.execute("SELECT DISTINCT name_lower FROM processes").fetchall()
+            }
+            kept_bms_exact = []
+            for r in bm_rows:
+                pk = r["product_key"]
+                if pk in dst_proc_keys or pk.rsplit(" - ", 1)[0].strip() in dst_proc_names:
+                    raw_metrics = _json.loads(r["metrics_json"])
+                    compact = {
+                        k: v
+                        for k, v in raw_metrics.items()
+                        if "ef 3.1" in k.lower() or "ipcc 2021" in k.lower() or "gwp" in k.lower()
+                    }
+                    kept_bms_exact.append((pk, r["unit"], _json.dumps(compact or raw_metrics)))
+            if kept_bms_exact:
+                dst_conn.executemany(
+                    "INSERT OR REPLACE INTO benchmarks (product_key, unit, metrics_json) VALUES (?, ?, ?)",
+                    kept_bms_exact,
+                )
+
+        dst_conn.commit()
+        dst_conn.execute("VACUUM")
+    finally:
+        src_conn.close()
+        dst_conn.close()
+
+    import gzip as _gzip
+    import shutil as _shutil
+
+    gz_path = out_path.with_suffix(".sqlite.gz")
+    with out_path.open("rb") as src_f, _gzip.open(gz_path, "wb", compresslevel=9) as dst_f:
+        _shutil.copyfileobj(src_f, dst_f)
+    return gz_path
+
+
+if __name__ == "__main__":
+    store = DatabaseStore()
+    pack = build_compact_pack(store)
+    size_mb = pack.stat().st_size / (1024 * 1024)
+    print(f"Built pack at {pack} ({size_mb:.2f} MB)")

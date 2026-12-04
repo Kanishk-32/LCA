@@ -17,6 +17,7 @@ NodeType = Literal[
 DataQuality = Literal["generic", "site_specific"]
 LifecycleStage = Literal["cradle", "gate", "use", "grave"]
 GhgScope = Literal["scope_1", "scope_2", "scope_3"]
+AllocationMethod = Literal["none", "mass", "energy", "economic"]
 
 
 class Node(BaseModel):
@@ -36,3 +37,4 @@ class Node(BaseModel):
     reference_amount: Optional[float] = Field(default=None, gt=0.0)
     reference_unit: Optional[str] = None
     data_quality: DataQuality = "generic"
+    allocation_method: AllocationMethod = "none"

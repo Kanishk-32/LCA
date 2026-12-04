@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import base64
 import os
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
+
+from pydantic import BaseModel, Field
 
 _SRC_DIR = Path(__file__).resolve().parent.parent / "src"
 if str(_SRC_DIR) not in sys.path:
@@ -16,19 +19,43 @@ from fastapi.staticfiles import StaticFiles
 from ecolens.data_io import (
     CalculateResponse,
     CompareRequest,
+    ImportActivityResult,
     TemplateEntry,
     data_notice_for_diagram,
+    get_available_grid_regions,
+    get_grid_region,
     get_method,
     get_scope,
     get_template,
     load_flows,
+    load_grid_factors,
     load_methods,
     load_processes,
     load_scopes,
     load_templates,
     load_units,
+    parse_tabular_activity_bytes,
 )
-from ecolens.engine import MatrixBuildError, SolverError, run_lca
+from ecolens.databases import (
+    DatabaseStore,
+    DbProcessDetail,
+    DbProcessSummary,
+    ProcessToDiagramRequest,
+    ProductSystemRequest,
+    ProductSystemResult,
+    process_to_diagram,
+    solve_database_process,
+)
+from ecolens.engine import (
+    MatrixBuildError,
+    MonteCarloResult,
+    ParameterFormulaError,
+    SensitivityResult,
+    SolverError,
+    run_lca,
+    run_montecarlo,
+    run_sensitivity,
+)
 from ecolens.graph import ValidationReport, apply_boundary_scope, validate_diagram
 from ecolens.models import ProjectDiagram
 from ecolens.scenarios import ScenarioComparison, compare_scenarios
@@ -59,19 +86,26 @@ def health() -> dict[str, str]:
 
 @app.get("/api/library/{kind}")
 def read_library(kind: str) -> Any:
-    """Return starter processes, flows, units, or impact methods."""
+    """Return starter processes, flows, units, impact methods, scopes, or grid regions."""
     loaders = {
         "processes": load_processes,
         "flows": load_flows,
         "units": load_units,
         "methods": lambda: list(load_methods().values()),
         "scopes": load_scopes,
+        "grid_regions": lambda: [
+            {"region": g.region, "co2_per_mwh": g.co2_per_mwh, "source": g.source}
+            for g in load_grid_factors().values()
+        ],
     }
     loader = loaders.get(kind)
     if loader is None:
         raise HTTPException(
             status_code=404,
-            detail=f"Unknown library kind '{kind}'. Choose processes, flows, units, methods, or scopes.",
+            detail=(
+                f"Unknown library kind '{kind}'. Choose processes, flows, units, "
+                "methods, scopes, or grid_regions."
+            ),
         )
     try:
         return loader()
@@ -144,7 +178,10 @@ def calculate_diagram(diagram: ProjectDiagram) -> CalculateResponse:
         )
 
     try:
-        result = run_lca(scoped, method, all_methods=list(methods.values()))
+        region = scoped.project.grid_region or get_grid_region()
+        result = run_lca(
+            scoped, method, all_methods=list(methods.values()), region=region
+        )
     except (MatrixBuildError, SolverError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -152,6 +189,8 @@ def calculate_diagram(diagram: ProjectDiagram) -> CalculateResponse:
         validation=report,
         result=result,
         data_notice=data_notice_for_diagram(scoped),
+        grid_region=region,
+        available_grid_regions=get_available_grid_regions(),
     )
 
 
@@ -184,10 +223,181 @@ def compare(request: CompareRequest) -> ScenarioComparison:
 
     try:
         method = get_method(scoped_base.project.method)
-        return compare_scenarios(scoped_base, scoped_alt, method)
+        fallback_region = request.grid_region or get_grid_region()
+        return compare_scenarios(scoped_base, scoped_alt, method, region=fallback_region)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (MatrixBuildError, SolverError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+_db_store: Optional[DatabaseStore] = None
+
+
+def _get_db_store() -> DatabaseStore:
+    """Return a lazily initialized singleton DatabaseStore."""
+    global _db_store
+    if _db_store is None:
+        _db_store = DatabaseStore()
+    return _db_store
+
+
+@app.get("/api/databases")
+def api_list_databases() -> dict[str, Any]:
+    """List indexed LCA databases, .zolca status, and available process filters."""
+    store = _get_db_store()
+    dbs = store.list_databases()
+    return {
+        "databases": [db.model_dump() for db in dbs],
+        "geographies": store.list_geographies(),
+        "categories": store.list_categories(),
+        "methods": [m.model_dump() for m in store.list_lcia_methods()],
+    }
+
+
+@app.get("/api/databases/processes", response_model=list[DbProcessSummary])
+def api_search_database_processes(
+    q: str = "",
+    db_id: Optional[str] = None,
+    geography: Optional[str] = None,
+    category: Optional[str] = None,
+    limit: int = 40,
+    offset: int = 0,
+) -> list[DbProcessSummary]:
+    """Search indexed database unit processes with geography and category filters."""
+    store = _get_db_store()
+    return store.search_processes(
+        q=q,
+        db_id=db_id or None,
+        geography=geography or None,
+        category=category or None,
+        limit=max(1, min(limit, 200)),
+        offset=max(0, offset),
+    )
+
+
+@app.get("/api/databases/processes/{db_id}/{process_id}", response_model=DbProcessDetail)
+def api_get_database_process(db_id: str, process_id: str) -> DbProcessDetail:
+    """Return full exchanges and benchmarks for a single database unit process."""
+    store = _get_db_store()
+    try:
+        return store.get_process(db_id, process_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/databases/methods")
+def api_list_database_methods() -> list[dict[str, Any]]:
+    """List indexed ecoinvent / openLCA JSON-LD LCIA methods and their categories."""
+    store = _get_db_store()
+    return [m.model_dump() for m in store.list_lcia_methods()]
+
+
+@app.post("/api/databases/calculate", response_model=ProductSystemResult)
+def api_calculate_database_process(request: ProductSystemRequest) -> ProductSystemResult:
+    """Solve an openLCA-style recursive product system (A^-1 f, Bs, Cg) from indexed databases."""
+    store = _get_db_store()
+    try:
+        return solve_database_process(store, request)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/databases/to-diagram", response_model=ProjectDiagram)
+def api_database_process_to_diagram(request: ProcessToDiagramRequest) -> ProjectDiagram:
+    """Convert a database unit process and its immediate upstream chain into an editable EcoLens ProjectDiagram."""
+    store = _get_db_store()
+    try:
+        return process_to_diagram(store, request)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+class SensitivityRequest(BaseModel):
+    diagram: ProjectDiagram
+    param_names: Optional[list[str]] = None
+    steps: int = Field(default=7, ge=2, le=25)
+
+
+class MonteCarloRequest(BaseModel):
+    diagram: ProjectDiagram
+    iterations: int = Field(default=250, ge=10, le=2000)
+    default_sd_pct: float = Field(default=10.0, ge=0.0, le=200.0)
+    seed: Optional[int] = None
+
+
+class TabularImportRequest(BaseModel):
+    filename: str = Field(..., min_length=1)
+    content_base64: Optional[str] = None
+    text: Optional[str] = None
+    diagram: Optional[ProjectDiagram] = None
+
+
+@app.post("/api/sensitivity", response_model=SensitivityResult)
+def api_run_sensitivity(request: SensitivityRequest) -> SensitivityResult:
+    """Evaluate one-at-a-time sensitivity across model parameters."""
+    try:
+        scoped = _resolve_scoped_diagram(request.diagram)
+        methods = load_methods()
+        method = methods[scoped.project.method]
+        return run_sensitivity(
+            scoped,
+            method,
+            all_methods=list(methods.values()),
+            param_names=request.param_names,
+            steps=request.steps,
+            region=scoped.project.grid_region or get_grid_region(),
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (MatrixBuildError, SolverError, ParameterFormulaError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/montecarlo", response_model=MonteCarloResult)
+def api_run_montecarlo(request: MonteCarloRequest) -> MonteCarloResult:
+    """Run Monte Carlo stochastic uncertainty propagation on diagram flows."""
+    try:
+        scoped = _resolve_scoped_diagram(request.diagram)
+        methods = load_methods()
+        method = methods[scoped.project.method]
+        return run_montecarlo(
+            scoped,
+            method,
+            iterations=request.iterations,
+            default_sd_pct=request.default_sd_pct,
+            seed=request.seed,
+            region=scoped.project.grid_region or get_grid_region(),
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (MatrixBuildError, SolverError, ParameterFormulaError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/import", response_model=ImportActivityResult)
+def api_import_activity_table(request: TabularImportRequest) -> ImportActivityResult:
+    """Parse a CSV or XLSX plant activity table and merge or build a ProjectDiagram."""
+    if request.content_base64:
+        try:
+            raw_bytes = base64.b64decode(request.content_base64)
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail=f"Invalid base64 payload: {exc}") from exc
+    elif request.text is not None:
+        raw_bytes = request.text.encode("utf-8")
+    else:
+        raise HTTPException(status_code=422, detail="Provide either 'content_base64' or 'text'.")
+    try:
+        return parse_tabular_activity_bytes(
+            request.filename,
+            raw_bytes,
+            existing_diagram=request.diagram,
+        )
+    except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 

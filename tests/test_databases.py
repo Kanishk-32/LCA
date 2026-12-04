@@ -1,0 +1,274 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import shutil
+import zipfile
+
+from fastapi.testclient import TestClient
+import pytest
+
+from api.index import app
+from ecolens.databases import (
+    DatabaseStore,
+    ProcessToDiagramRequest,
+    ProductSystemRequest,
+    process_to_diagram,
+    solve_database_process,
+)
+from ecolens.databases.ecospold1 import parse_ecospold1_xml
+from ecolens.databases.olca_jsonld import iter_jsonld_lcia_methods
+from ecolens.databases.pack_builder import build_compact_pack
+from ecolens.databases.zolca_reader import inspect_zolca_archive
+from ecolens.graph import validate_diagram
+
+
+def _make_ecospold_xml(
+    name: str,
+    geo: str,
+    unit: str,
+    amount: float,
+    exchanges_xml: str,
+) -> bytes:
+    return f"""<?xml version="1.0" encoding="utf-8"?>
+<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold01">
+  <dataset number="1" generator="test">
+    <metaInformation>
+      <processInformation>
+        <referenceFunction name="{name}" unit="{unit}" amount="{amount}" category="Chemicals" subCategory="Fertilizers" />
+        <geography location="{geo}" />
+        <technology text="Steam reforming &amp; synthesis" />
+        <timePeriod startDate="2020-01-01" endDate="2025-12-31" />
+        <dataSetInformation generalComment="Synthetic unit process test" />
+      </processInformation>
+    </metaInformation>
+    <flowData>
+      <exchange number="1" name="{name}" unit="{unit}" meanValue="{amount}" category="Chemicals" subCategory="Fertilizers">
+        <outputGroup>0</outputGroup>
+      </exchange>
+      {exchanges_xml}
+    </flowData>
+  </dataset>
+</ecoSpold>""".encode("utf-8")
+
+
+def _build_synthetic_data_dir(tmp_path: Path) -> Path:
+    data_dir = tmp_path / "data"
+    db_dir = data_dir / "databases"
+    (data_dir / "starter").mkdir(parents=True)
+    db_dir.mkdir(parents=True)
+
+    # 1. EcoSpold v1 ZIP with 2 linked processes: Electricity -> Urea
+    elec_xml = _make_ecospold_xml(
+        "Electricity, medium voltage",
+        "IN",
+        "kWh",
+        1.0,
+        '<exchange number="2" name="Carbon dioxide, fossil" unit="kg" meanValue="0.80" category="air" subCategory="unspecified"><outputGroup>4</outputGroup></exchange>',
+    )
+    urea_xml = _make_ecospold_xml(
+        "Urea, as N, at plant",
+        "IN",
+        "kg",
+        1.0,
+        """
+        <exchange number="2" name="Electricity, medium voltage" unit="kWh" meanValue="2.0" category="Energy" subCategory="Electricity" location="IN"><inputGroup>5</inputGroup></exchange>
+        <exchange number="3" name="Carbon dioxide, fossil" unit="kg" meanValue="1.40" category="air" subCategory="unspecified"><outputGroup>4</outputGroup></exchange>
+        """,
+    )
+    with zipfile.ZipFile(db_dir / "synth_bafu.zip", "w") as z:
+        z.writestr("ecoSpold files/process_0001.xml", elec_xml)
+        z.writestr("ecoSpold files/process_0002.xml", urea_xml)
+
+    # 2. openLCA JSON-LD LCIA methods ZIP
+    with zipfile.ZipFile(db_dir / "synth_methods.zip", "w") as z:
+        z.writestr("openlca.json", json.dumps({"schemaVersion": 5}))
+        z.writestr(
+            "lcia_categories/cat-cc.json",
+            json.dumps(
+                {
+                    "@id": "cat-cc",
+                    "name": "Climate change",
+                    "refUnit": "kg CO2-Eq",
+                    "impactFactors": [
+                        {
+                            "value": 1.0,
+                            "flow": {"name": "Carbon dioxide, fossil", "category": "Elementary flows/Emission to air"},
+                            "unit": {"name": "kg"},
+                        }
+                    ],
+                }
+            ),
+        )
+        z.writestr(
+            "lcia_methods/method-ef.json",
+            json.dumps(
+                {
+                    "@id": "method-ef",
+                    "name": "EF v3.1",
+                    "impactCategories": [{"@id": "cat-cc", "name": "Climate change"}],
+                }
+            ),
+        )
+
+    # 3. Synthetic .zolca Apache Derby archive
+    with zipfile.ZipFile(db_dir / "sample_archive.zolca", "w") as z:
+        z.writestr("seg0/c10.dat", b"derby-page-data")
+
+    return data_dir
+
+
+def test_ecospold1_parser_and_zolca_inspector(tmp_path: Path) -> None:
+    xml = _make_ecospold_xml(
+        "Ammonia, liquid",
+        "RER",
+        "kg",
+        1.0,
+        '<exchange number="2" name="Methane, fossil" unit="kg" meanValue="0.01" category="air" subCategory="unspecified"><outputGroup>4</outputGroup></exchange>',
+    )
+    proc = parse_ecospold1_xml(xml, "fallback-1")
+    assert proc is not None
+    assert proc.name == "Ammonia, liquid"
+    assert proc.geography == "RER"
+    assert len(proc.exchanges) == 1
+    assert any(e.is_elementary and e.flow_name == "Methane, fossil" for e in proc.exchanges)
+
+    zolca_path = tmp_path / "demo.zolca"
+    with zipfile.ZipFile(zolca_path, "w") as z:
+        z.writestr("seg0/c20.dat", b"derby")
+    info = inspect_zolca_archive(zolca_path)
+    assert info.format == "zolca_derby"
+    assert info.available is False
+    assert info.indexed is False
+    assert "Derby" in (info.note or "")
+
+
+def test_jsonld_lcia_and_recursive_solver_and_pack_fallback(tmp_path: Path) -> None:
+    data_dir = _build_synthetic_data_dir(tmp_path)
+    methods_parsed = list(iter_jsonld_lcia_methods(data_dir / "databases" / "synth_methods.zip", "synth_methods"))
+    assert len(methods_parsed) == 1
+    assert methods_parsed[0].method.name == "EF v3.1"
+
+    store = DatabaseStore(data_dir=data_dir)
+    dbs = store.list_databases()
+    formats = {d.format for d in dbs}
+    assert {"ecospold1", "olca_jsonld", "zolca_derby"} <= formats
+
+    procs = store.search_processes(q="urea", geography="IN")
+    assert len(procs) == 1
+    urea_summary = procs[0]
+
+    detail = store.get_process(urea_summary.db_id, urea_summary.process_id)
+    assert detail.geography == "IN"
+    assert len(detail.exchanges) == 2
+
+    methods = store.list_lcia_methods()
+    assert methods[0].name == "EF v3.1"
+
+    # Analytic check: 1 kg Urea emits 1.40 CO2 directly + 2.0 kWh * 0.80 CO2 = 3.00 kg CO2-Eq
+    res = solve_database_process(
+        store,
+        ProductSystemRequest(
+            db_id=urea_summary.db_id,
+            process_id=urea_summary.process_id,
+            amount=1.0,
+            lcia_method_id=methods[0].id,
+        ),
+    )
+    assert res.linked_process_count == 2
+    assert res.residual_error < 1e-9
+    assert res.category_scores[0].total_impact == pytest.approx(3.0, rel=1e-6)
+
+    # Convert process + upstream input into editable EcoLens ProjectDiagram
+    diagram = process_to_diagram(
+        store,
+        ProcessToDiagramRequest(
+            db_id=urea_summary.db_id,
+            process_id=urea_summary.process_id,
+            amount=1.0,
+            upstream_depth=1,
+            method="IPCC_2021_GWP100",
+        ),
+    )
+    report = validate_diagram(diagram)
+    assert report.valid
+    assert len(diagram.nodes) >= 3
+
+    # Build compact pack and verify offline/Vercel mode without data/databases/
+    gz_pack = build_compact_pack(
+        store,
+        db_id=urea_summary.db_id,
+        seed_patterns=("urea",),
+        target_geos={"IN"},
+        method_names=("EF v3.1",),
+        max_processes=50,
+    )
+    assert gz_pack.exists()
+    shutil.rmtree(data_dir / "databases")
+
+    pack_store = DatabaseStore(data_dir=data_dir)
+    pack_procs = pack_store.search_processes(q="urea", geography="IN")
+    assert len(pack_procs) == 1
+    pack_res = solve_database_process(
+        pack_store,
+        ProductSystemRequest(
+            db_id=pack_procs[0].db_id,
+            process_id=pack_procs[0].process_id,
+            amount=1.0,
+            lcia_method_id=methods[0].id,
+        ),
+    )
+    assert pack_res.category_scores[0].total_impact == pytest.approx(3.0, rel=1e-6)
+
+
+def test_real_database_and_api_endpoints() -> None:
+    client = TestClient(app)
+
+    res = client.get("/api/databases")
+    assert res.status_code == 200
+    payload = res.json()
+    assert payload["databases"]
+    assert payload["methods"]
+
+    search_res = client.get("/api/databases/processes", params={"q": "urea, as n", "geography": "RER"})
+    assert search_res.status_code == 200
+    procs = search_res.json()
+    assert procs
+    target = procs[0]
+
+    detail_res = client.get(f"/api/databases/processes/{target['db_id']}/{target['process_id']}")
+    assert detail_res.status_code == 200
+    assert detail_res.json()["name"] == target["name"]
+
+    ef_method = next(m for m in payload["methods"] if m["name"] == "EF v3.1")
+    calc_res = client.post(
+        "/api/databases/calculate",
+        json={
+            "db_id": target["db_id"],
+            "process_id": target["process_id"],
+            "amount": 1.0,
+            "lcia_method_id": ef_method["id"],
+        },
+    )
+    assert calc_res.status_code == 200
+    calc_data = calc_res.json()
+    cc = next(c for c in calc_data["category_scores"] if c["category_name"] == "Climate change")
+    assert cc["total_impact"] == pytest.approx(3.44, rel=0.05)
+    fossil = next(c for c in calc_data["category_scores"] if c["category_name"] == "Energy resources: non-renewable")
+    assert fossil["total_impact"] == pytest.approx(61.95, rel=0.02)
+
+    diag_res = client.post(
+        "/api/databases/to-diagram",
+        json={
+            "db_id": target["db_id"],
+            "process_id": target["process_id"],
+            "amount": 1.0,
+            "upstream_depth": 2,
+            "method": "IPCC_2021_GWP100",
+        },
+    )
+    assert diag_res.status_code == 200
+    diag = diag_res.json()
+    check_res = client.post("/api/check", json=diag)
+    assert check_res.status_code == 200
+    assert check_res.json()["valid"] is True

@@ -41,7 +41,15 @@ def test_api_endpoints_end_to_end() -> None:
     assert {"gwp100_ar6", "acidification_cml", "eutrophication_cml", "pocp_cml", "pm_formation_recipe", "odp_recipe"} <= method_ids
 
     templates = client.get("/api/templates").json()
-    assert len(templates) >= 4
+    assert len(templates) >= 5
+    template_ids = {t["id"] for t in templates}
+    assert {
+        "ammonia_urea",
+        "bakery",
+        "granular_urea_boundaries",
+        "packaging",
+        "urea_cradle_to_grave",
+    } <= template_ids
 
     for tmpl in templates:
         diagram = tmpl["diagram"]

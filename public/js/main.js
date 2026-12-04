@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { initChecksToggle, renderChecksDock, runChecksNow, scheduleLiveCheck } from "./checks.js";
+import { openDatabasesModal } from "./databases.js";
 import { FlowCanvas } from "./editor/canvas.js";
 import { autoLayoutDiagram } from "./editor/layout.js";
 import { renderLibraryPanel } from "./editor/library-panel.js";
@@ -7,6 +8,7 @@ import { renderPropertiesPanel } from "./editor/properties.js";
 import { buildMarkdownReport, exportMarkdownReport } from "./report.js";
 import { renderCompareView } from "./results/compare.js";
 import { renderHotspots } from "./results/hotspots.js";
+import { renderLevel2View } from "./results/level2.js";
 import { renderSankey } from "./results/sankey.js";
 import { createBlankDiagram, store } from "./state.js";
 import { downloadTextFile, escapeHtml, formatNumber, showToast, slugifyId } from "./utils.js";
@@ -199,6 +201,7 @@ function renderResultsView() {
   const tabs = [
     { id: "hotspots", label: "Hotspots & Flows" },
     { id: "sankey", label: "Sankey Diagram" },
+    { id: "level2", label: "Sensitivity & Uncertainty" },
     { id: "compare", label: "Scenario Compare" },
     { id: "report", label: "Export Report" },
   ];
@@ -233,6 +236,11 @@ function renderResultsView() {
 
   const body = overlay.querySelector("#results-tab-body");
   if (!body) return;
+
+  if (store.resultsTab === "level2") {
+    renderLevel2View(body);
+    return;
+  }
 
   if (store.resultsTab === "compare") {
     renderCompareView(body);
@@ -534,6 +542,17 @@ function bindTopbarAndShortcuts() {
     gridEl?.classList.toggle("hide-right");
   });
 
+  document.getElementById("btn-databases")?.addEventListener("click", () => {
+    openDatabasesModal({
+      onImportDiagram: (diagram) => {
+        store.setDiagram(diagram, { recordHistory: true });
+        store.setViewMode("editor");
+        canvas.fitToDiagram();
+        showToast(`Imported "${diagram.project.name}" to canvas.`);
+      },
+    });
+  });
+
   document.getElementById("btn-wizard")?.addEventListener("click", () => {
     openWizardModal({
       onRunCheck: runCheckAction,
@@ -583,6 +602,32 @@ function bindTopbarAndShortcuts() {
     }
   });
 
+  const tabularInput = document.getElementById("tabular-file-input");
+  document.getElementById("menu-import-tabular")?.addEventListener("click", () => tabularInput?.click());
+  tabularInput?.addEventListener("change", async () => {
+    const file = tabularInput.files?.[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+      const b64 = btoa(bin);
+      const res = await api.importActivityTable({
+        filename: file.name,
+        content_base64: b64,
+        diagram: store.diagram || null,
+      });
+      store.setDiagram(res.diagram, { recordHistory: true });
+      canvas.fitToDiagram();
+      showToast(`Imported ${res.rows_parsed} rows (${res.updated_edges} updated, ${res.added_edges} added).`);
+    } catch (err) {
+      showToast(err.message || "Failed to import CSV/Excel activity data.");
+    } finally {
+      tabularInput.value = "";
+    }
+  });
+
   document.getElementById("menu-save-baseline")?.addEventListener("click", () => {
     store.saveAsBaseline();
     showToast("Saved current diagram as baseline.");
@@ -613,6 +658,7 @@ function bindTopbarAndShortcuts() {
 
     if (event.key === "Escape") {
       document.getElementById("wizard-modal-backdrop")?.remove();
+      document.getElementById("databases-modal-backdrop")?.remove();
       if (store.connectMode) store.setConnectMode(false, null);
       else store.clearSelection();
       return;
@@ -658,15 +704,16 @@ async function initApp() {
   store.subscribe((_, reason) => renderAll(reason));
 
   try {
-    const [processes, flows, units, methods, scopes, templates] = await Promise.all([
+    const [processes, flows, units, methods, scopes, gridRegions, templates] = await Promise.all([
       api.getLibrary("processes"),
       api.getLibrary("flows"),
       api.getLibrary("units"),
       api.getLibrary("methods"),
       api.getLibrary("scopes"),
+      api.getLibrary("grid_regions"),
       api.getTemplates(),
     ]);
-    store.setLibrary({ processes, flows, units, methods, scopes, templates });
+    store.setLibrary({ processes, flows, units, methods, scopes, gridRegions, templates });
   } catch {
     showToast("API offline — start uvicorn to load library and calculate.");
   }

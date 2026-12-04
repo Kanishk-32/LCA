@@ -5,6 +5,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from ecolens.engine.parameters import ParameterFormulaError, resolve_diagram_parameters
 from ecolens.graph.balance import ProcessBalance, check_mass_balance
 from ecolens.graph.parser import ParsedGraph, is_biosphere_edge, parse_diagram
 from ecolens.models import ImpactMethod, ProjectDiagram
@@ -327,12 +328,23 @@ def _find_cycles(parsed: ParsedGraph) -> list[list[str]]:
 
 def validate_diagram(
     diagram: ProjectDiagram,
-    mass_balance_tolerance_pct: float = 5.0,
+    mass_balance_tolerance_pct: Optional[float] = None,
     method: Optional[ImpactMethod] = None,
 ) -> ValidationReport:
     """Validate diagram structure, units, connectivity, cycles, and mass balances."""
-    parsed = parse_diagram(diagram)
     issues: list[ValidationIssue] = []
+    try:
+        diagram = resolve_diagram_parameters(diagram)
+    except ParameterFormulaError as exc:
+        issues.append(
+            ValidationIssue(
+                severity="error",
+                code="invalid_parameter_formula",
+                message=str(exc),
+            )
+        )
+        return ValidationReport(valid=False, issues=issues, balances=[])
+    parsed = parse_diagram(diagram)
 
     _check_nodes_and_edges(parsed, issues, method=method)
     _check_connectivity(parsed, issues)

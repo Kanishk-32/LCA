@@ -11,6 +11,7 @@ from ecolens.engine.ghg_scopes import (
     classify_node_ghg_scope,
 )
 from ecolens.engine.matrices import LcaMatrices, build_matrices
+from ecolens.engine.parameters import resolve_diagram_parameters
 from ecolens.engine.solver import LcaSolution, solve_lca
 from ecolens.graph import is_biosphere_edge, is_waste_treatment_edge, parse_diagram
 from ecolens.models import ImpactMethod, ProjectDiagram
@@ -245,12 +246,15 @@ def run_lca(
     diagram: ProjectDiagram,
     method: ImpactMethod,
     all_methods: Optional[list[ImpactMethod]] = None,
+    region: Optional[str] = None,
 ) -> CalculationResult:
     """Build matrices, solve the LCA system, and return full contributions and category scores."""
     from ecolens.data_io.library import load_flow_ghg_categories
 
+    diagram = resolve_diagram_parameters(diagram)
     flow_cats = load_flow_ghg_categories()
-    matrices = build_matrices(diagram, method)
+    active_region = region or diagram.project.grid_region
+    matrices = build_matrices(diagram, method, region=active_region)
     solution = solve_lca(matrices)
     contributions = compute_contributions(diagram, matrices, solution, flow_categories=flow_cats)
 

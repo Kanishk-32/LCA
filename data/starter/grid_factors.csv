@@ -1,0 +1,8 @@
+region,co2_per_mwh,source
+global_fossil,740.0,Generic fossil-heavy power grid (Masjedi et al. / IEA)
+india,700.0,India MoP average grid (generic placeholder)
+china,550.0,China national grid average (generic placeholder)
+united_states,420.0,US EPA eGRID 2022 average (generic placeholder)
+europe,200.0,EU Eurostat average (generic placeholder)
+nordic,45.0,Nordic low-carbon hydro/nuclear/wind grid (generic placeholder)
+renewable,50.0,Contracted solar/wind renewable power (generic placeholder)

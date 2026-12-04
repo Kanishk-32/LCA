@@ -8,14 +8,6 @@ from ecolens.graph.parser import ParsedGraph
 from ecolens.models import Edge
 from ecolens.units import UnitError, are_compatible, convert
 
-# Once-through cooling utilities pass through heat exchangers without entering chemical reaction mass.
-_NON_REACTIVE_COOLING_FLOWS = frozenset({"ocean_cooling_water", "cooling_water"})
-
-# Combustion / flue-gas emissions incorporate ambient atmospheric O2/N2 not drawn as input arrows.
-_COMBUSTION_EMISSION_FLOWS = frozenset(
-    {"co2_fossil", "co_emission", "nox", "sox", "pm", "n2o"}
-)
-
 
 class ProcessBalance(BaseModel):
     """Mass-balance summary for a single process node."""
@@ -45,12 +37,16 @@ def _edge_mass_kg(edge: Edge, flow_densities: dict[str, float]) -> Optional[floa
     return None
 
 
-def _sum_inputs_kg(edges: list[Edge], flow_densities: dict[str, float]) -> tuple[float, list[str]]:
+def _sum_inputs_kg(
+    edges: list[Edge],
+    flow_densities: dict[str, float],
+    flow_roles: dict[str, str],
+) -> tuple[float, list[str]]:
     total_kg = 0.0
     skipped: list[str] = []
 
     for edge in edges:
-        if edge.flow in _NON_REACTIVE_COOLING_FLOWS:
+        if flow_roles.get(edge.flow) == "cooling_utility":
             skipped.append(f"{edge.flow} (cooling utility)")
             continue
         mass = _edge_mass_kg(edge, flow_densities)
@@ -62,7 +58,11 @@ def _sum_inputs_kg(edges: list[Edge], flow_densities: dict[str, float]) -> tuple
     return total_kg, skipped
 
 
-def _sum_outputs_kg(edges: list[Edge], flow_densities: dict[str, float]) -> tuple[float, float, list[str]]:
+def _sum_outputs_kg(
+    edges: list[Edge],
+    flow_densities: dict[str, float],
+    flow_roles: dict[str, str],
+) -> tuple[float, float, list[str]]:
     material_kg = 0.0
     combustion_kg = 0.0
     skipped: list[str] = []
@@ -72,7 +72,7 @@ def _sum_outputs_kg(edges: list[Edge], flow_densities: dict[str, float]) -> tupl
         if mass is None:
             skipped.append(f"{edge.flow} ({edge.unit})")
             continue
-        if edge.kind == "emission" and edge.flow in _COMBUSTION_EMISSION_FLOWS:
+        if edge.kind == "emission" and flow_roles.get(edge.flow) == "combustion_emission":
             combustion_kg += mass
         else:
             material_kg += mass
@@ -82,24 +82,30 @@ def _sum_outputs_kg(edges: list[Edge], flow_densities: dict[str, float]) -> tupl
 
 def check_mass_balance(
     parsed: ParsedGraph,
-    tolerance_pct: float = 5.0,
+    tolerance_pct: Optional[float] = None,
     flow_densities: Optional[dict[str, float]] = None,
+    flow_roles: Optional[dict[str, str]] = None,
 ) -> list[ProcessBalance]:
     """Check per-process material mass balance in kg against a relative percentage tolerance."""
-    if flow_densities is None:
-        from ecolens.data_io.library import load_flow_densities
+    from ecolens.data_io.library import load_flow_balance_roles, load_flow_densities
 
-        densities = load_flow_densities()
-    else:
-        densities = flow_densities
+    tol = (
+        tolerance_pct
+        if tolerance_pct is not None
+        else parsed.diagram.project.mass_balance_tolerance_pct
+    )
+    densities = flow_densities if flow_densities is not None else load_flow_densities()
+    roles = flow_roles if flow_roles is not None else load_flow_balance_roles()
     results: list[ProcessBalance] = []
 
     for node in parsed.technosphere_nodes:
         if node.type != "process":
             continue
 
-        mass_in_kg, skipped_in = _sum_inputs_kg(parsed.inputs_of(node.id), densities)
-        mass_out_kg, emissions_out_kg, skipped_out = _sum_outputs_kg(parsed.outputs_of(node.id), densities)
+        mass_in_kg, skipped_in = _sum_inputs_kg(parsed.inputs_of(node.id), densities, roles)
+        mass_out_kg, emissions_out_kg, skipped_out = _sum_outputs_kg(
+            parsed.outputs_of(node.id), densities, roles
+        )
         skipped = skipped_in + skipped_out
 
         if mass_in_kg == 0.0 and mass_out_kg == 0.0:
@@ -108,7 +114,7 @@ def check_mass_balance(
         diff_kg = abs(mass_in_kg - mass_out_kg)
         baseline = max(mass_in_kg, mass_out_kg)
         rel_pct = (diff_kg / baseline) * 100.0 if baseline > 0.0 else 0.0
-        within = rel_pct <= tolerance_pct
+        within = rel_pct <= tol
 
         if within:
             message = f"{node.name}: mass balance ok (in {mass_in_kg:.2f} kg, out {mass_out_kg:.2f} kg)."

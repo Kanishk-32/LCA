@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ecolens.engine import CalculationResult
 from ecolens.graph import ValidationReport
@@ -56,6 +56,7 @@ class CompareRequest(BaseModel):
 
     baseline: ProjectDiagram
     alternative: ProjectDiagram
+    grid_region: str = "global_fossil"
 
 
 class CalculateResponse(BaseModel):
@@ -64,6 +65,8 @@ class CalculateResponse(BaseModel):
     validation: ValidationReport
     result: CalculationResult
     data_notice: str
+    grid_region: str = "global_fossil"
+    available_grid_regions: list[str] = Field(default_factory=list)
 
 
 def load_project_json(path: Path) -> ProjectDiagram:
