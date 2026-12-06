@@ -1,6 +1,6 @@
-import { api } from "./api.js";
-import { store } from "./state.js";
-import { escapeHtml, formatNumber } from "./utils.js";
+import { api } from "./api.js?v=20261206";
+import { store } from "./state.js?v=20261206";
+import { escapeHtml, formatNumber } from "./utils.js?v=20261206";
 
 function renderMatrixTable(title, rowLabels, colLabels, rows, digits = 4) {
   if (!rowLabels.length || !colLabels.length) {

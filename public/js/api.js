@@ -2,7 +2,7 @@ function resolveApiBase() {
   const params = new URLSearchParams(window.location.search);
   const override = params.get("api") || window.localStorage.getItem("ecolens_api_base");
   if (override) return override.replace(/\/$/, "");
-  if (window.location.port === "3000") {
+  if (["3000", "5173", "5500", "5501", "8080"].includes(window.location.port)) {
     return `${window.location.protocol}//${window.location.hostname}:8000`;
   }
   return "";
@@ -11,10 +11,24 @@ function resolveApiBase() {
 const API_BASE = resolveApiBase();
 
 async function requestJson(path, options = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-    ...options,
-  });
+  const timeoutMs =
+    options.timeoutMs ??
+    (path.startsWith("/api/databases") || path.startsWith("/api/montecarlo") || path.startsWith("/api/sensitivity")
+      ? 30000
+      : 8000);
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      ...(controller ? { signal: controller.signal } : {}),
+      ...options,
+    });
+  } finally {
+    if (timer !== null) window.clearTimeout(timer);
+  }
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
@@ -34,6 +48,12 @@ async function requestJson(path, options = {}) {
 export const api = {
   getLibrary(kind) {
     return requestJson(`/api/library/${encodeURIComponent(kind)}`);
+  },
+  getBlueprints() {
+    return requestJson("/api/blueprints");
+  },
+  getBlueprint(id) {
+    return requestJson(`/api/blueprints/${encodeURIComponent(id)}`);
   },
   getTemplates() {
     return requestJson("/api/templates");

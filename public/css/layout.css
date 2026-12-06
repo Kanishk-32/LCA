@@ -267,17 +267,17 @@
 
 .workspace {
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr) 284px;
+  grid-template-columns: 268px minmax(0, 1fr) 296px;
   min-height: 0;
   overflow: hidden;
 }
 
 .workspace.hide-left {
-  grid-template-columns: 0px minmax(0, 1fr) 284px;
+  grid-template-columns: 0px minmax(0, 1fr) 296px;
 }
 
 .workspace.hide-right {
-  grid-template-columns: 224px minmax(0, 1fr) 0px;
+  grid-template-columns: 268px minmax(0, 1fr) 0px;
 }
 
 .workspace.hide-left.hide-right {

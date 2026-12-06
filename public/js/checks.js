@@ -1,6 +1,6 @@
-import { api } from "./api.js";
-import { store } from "./state.js";
-import { debounce, escapeHtml } from "./utils.js";
+import { api } from "./api.js?v=20261206";
+import { store } from "./state.js?v=20261206";
+import { debounce, escapeHtml } from "./utils.js?v=20261206";
 
 let drawerOpen = false;
 let checkSeq = 0;

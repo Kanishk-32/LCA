@@ -1,6 +1,6 @@
-import { api } from "../api.js";
-import { store } from "../state.js";
-import { escapeHtml, formatNumber, showToast } from "../utils.js";
+import { api } from "../api.js?v=20261206";
+import { store } from "../state.js?v=20261206";
+import { escapeHtml, formatNumber, showToast } from "../utils.js?v=20261206";
 
 function renderProjectProperties(panel, titleEl, clearBtn) {
   titleEl.textContent = "Project Settings";
@@ -81,11 +81,14 @@ function renderProjectProperties(panel, titleEl, clearBtn) {
           .join("")}
       </select>
     </div>
-    <div class="field">
-      <label for="prop-proj-desc">Notes / scope</label>
-      <textarea id="prop-proj-desc" class="textarea" rows="3">${escapeHtml(project.description || "")}</textarea>
-    </div>
-    <details style="margin: 10px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--bg-subtle);">
+    <details style="margin: 8px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--bg-subtle);">
+      <summary style="cursor: pointer; font-size: 0.8rem; font-weight: 650;">Notes &amp; Project Description</summary>
+      <div class="field" style="margin: 8px 0 0;">
+        <label for="prop-proj-desc">Notes / scope</label>
+        <textarea id="prop-proj-desc" class="textarea" rows="3">${escapeHtml(project.description || "")}</textarea>
+      </div>
+    </details>
+    <details style="margin: 8px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--bg-subtle);">
       <summary style="cursor: pointer; font-size: 0.8rem; font-weight: 650;">Model Parameters (${(store.diagram.parameters || []).length})</summary>
       <div style="display: grid; gap: 6px; margin-top: 8px;">
         ${(store.diagram.parameters || [])
@@ -209,15 +212,6 @@ function renderNodeProperties(panel, titleEl, clearBtn, nodeId) {
         </select>
       </div>
       <div class="field">
-        <label for="prop-node-quality">Data quality</label>
-        <select id="prop-node-quality" class="select">
-          <option value="generic" ${node.data_quality === "generic" ? "selected" : ""}>Generic</option>
-          <option value="site_specific" ${node.data_quality === "site_specific" ? "selected" : ""}>Site-specific</option>
-        </select>
-      </div>
-    </div>
-    <div class="field-row">
-      <div class="field">
         <label for="prop-node-stage">Lifecycle stage</label>
         <select id="prop-node-stage" class="select">
           <option value="" ${!node.stage ? "selected" : ""}>Auto (from type)</option>
@@ -227,50 +221,7 @@ function renderNodeProperties(panel, titleEl, clearBtn, nodeId) {
           <option value="grave" ${node.stage === "grave" ? "selected" : ""}>Grave (EoL)</option>
         </select>
       </div>
-      <div class="field">
-        <label for="prop-node-ghg-scope">GHG Scope</label>
-        <select id="prop-node-ghg-scope" class="select">
-          <option value="" ${!node.ghg_scope ? "selected" : ""}>Auto (from flow)</option>
-          <option value="scope_1" ${node.ghg_scope === "scope_1" ? "selected" : ""}>Scope 1 (Direct)</option>
-          <option value="scope_2" ${node.ghg_scope === "scope_2" ? "selected" : ""}>Scope 2 (Energy)</option>
-          <option value="scope_3" ${node.ghg_scope === "scope_3" ? "selected" : ""}>Scope 3 (Chain)</option>
-        </select>
-      </div>
     </div>
-    <div class="field">
-      <label for="prop-node-alloc">Multi-output allocation</label>
-      <select id="prop-node-alloc" class="select">
-        <option value="none" ${(node.allocation_method || "none") === "none" ? "selected" : ""}>None (physical unallocated)</option>
-        <option value="mass" ${node.allocation_method === "mass" ? "selected" : ""}>Mass partitioning (kg)</option>
-        <option value="energy" ${node.allocation_method === "energy" ? "selected" : ""}>Energy partitioning (MJ)</option>
-        <option value="economic" ${node.allocation_method === "economic" ? "selected" : ""}>Economic value partitioning</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="prop-node-source">Source / reference</label>
-      <input id="prop-node-source" class="input" type="text" placeholder="e.g. Plant meter 2026" value="${escapeHtml(node.source || "")}" />
-    </div>
-    <div class="field">
-      <label for="prop-node-notes">Notes</label>
-      <textarea id="prop-node-notes" class="textarea" rows="2">${escapeHtml(node.notes || "")}</textarea>
-    </div>
-
-    ${
-      node.type === "process"
-        ? `
-      <details style="margin: 8px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--bg-subtle);">
-        <summary style="cursor: pointer; font-size: 0.78rem; font-weight: 650;">Sub-Process Model (${node.sub_diagram?.nodes?.length || 0} nested steps)</summary>
-        <div style="display: grid; gap: 6px; margin-top: 8px;">
-          <textarea id="prop-node-subdiag" class="textarea mono" rows="4" placeholder='{"nodes":[...],"edges":[...]}' style="font-size:0.72rem;">${node.sub_diagram ? escapeHtml(JSON.stringify(node.sub_diagram, null, 2)) : ""}</textarea>
-          <div style="display:flex;gap:6px;">
-            <button id="prop-node-subdiag-save" class="btn btn-sm" type="button" style="flex:1;">Apply Sub-Process JSON</button>
-            ${node.sub_diagram ? `<button id="prop-node-subdiag-clear" class="btn btn-sm btn-ghost" type="button">Clear</button>` : ""}
-          </div>
-        </div>
-      </details>
-    `
-        : ""
-    }
 
     ${
       node.type === "boundary"
@@ -285,6 +236,64 @@ function renderNodeProperties(panel, titleEl, clearBtn, nodeId) {
           <input id="prop-node-height" class="input mono" type="number" min="100" step="20" value="${node.height || 260}" />
         </div>
       </div>
+    `
+        : ""
+    }
+
+    <details style="margin: 8px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--bg-subtle);">
+      <summary style="cursor: pointer; font-size: 0.78rem; font-weight: 650;">Advanced Step Options</summary>
+      <div style="display: grid; gap: 6px; margin-top: 8px;">
+        <div class="field-row">
+          <div class="field" style="margin:0;">
+            <label for="prop-node-quality">Data quality</label>
+            <select id="prop-node-quality" class="select">
+              <option value="generic" ${node.data_quality === "generic" ? "selected" : ""}>Generic</option>
+              <option value="site_specific" ${node.data_quality === "site_specific" ? "selected" : ""}>Site-specific</option>
+            </select>
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="prop-node-ghg-scope">GHG Scope</label>
+            <select id="prop-node-ghg-scope" class="select">
+              <option value="" ${!node.ghg_scope ? "selected" : ""}>Auto (from flow)</option>
+              <option value="scope_1" ${node.ghg_scope === "scope_1" ? "selected" : ""}>Scope 1 (Direct)</option>
+              <option value="scope_2" ${node.ghg_scope === "scope_2" ? "selected" : ""}>Scope 2 (Energy)</option>
+              <option value="scope_3" ${node.ghg_scope === "scope_3" ? "selected" : ""}>Scope 3 (Chain)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field" style="margin:0;">
+          <label for="prop-node-alloc">Multi-output allocation</label>
+          <select id="prop-node-alloc" class="select">
+            <option value="none" ${(node.allocation_method || "none") === "none" ? "selected" : ""}>None (physical unallocated)</option>
+            <option value="mass" ${node.allocation_method === "mass" ? "selected" : ""}>Mass partitioning (kg)</option>
+            <option value="energy" ${node.allocation_method === "energy" ? "selected" : ""}>Energy partitioning (MJ)</option>
+            <option value="economic" ${node.allocation_method === "economic" ? "selected" : ""}>Economic value partitioning</option>
+          </select>
+        </div>
+        <div class="field" style="margin:0;">
+          <label for="prop-node-source">Source / reference</label>
+          <input id="prop-node-source" class="input" type="text" placeholder="e.g. Meter 2026, BAFU" value="${escapeHtml(node.source || "")}" />
+        </div>
+        <div class="field" style="margin:0;">
+          <label for="prop-node-notes">Notes</label>
+          <textarea id="prop-node-notes" class="textarea" rows="2">${escapeHtml(node.notes || "")}</textarea>
+        </div>
+      </div>
+    </details>
+
+    ${
+      node.type === "process"
+        ? `
+      <details style="margin: 8px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--bg-subtle);">
+        <summary style="cursor: pointer; font-size: 0.78rem; font-weight: 650;">Sub-Process Model (${node.sub_diagram?.nodes?.length || 0} nested steps)</summary>
+        <div style="display: grid; gap: 6px; margin-top: 8px;">
+          <textarea id="prop-node-subdiag" class="textarea mono" rows="4" placeholder='{"nodes":[...],"edges":[...]}' style="font-size:0.72rem;">${node.sub_diagram ? escapeHtml(JSON.stringify(node.sub_diagram, null, 2)) : ""}</textarea>
+          <div style="display:flex;gap:6px;">
+            <button id="prop-node-subdiag-save" class="btn btn-sm" type="button" style="flex:1;">Apply Sub-Process JSON</button>
+            ${node.sub_diagram ? `<button id="prop-node-subdiag-clear" class="btn btn-sm btn-ghost" type="button">Clear</button>` : ""}
+          </div>
+        </div>
+      </details>
     `
         : ""
     }
@@ -504,27 +513,32 @@ function renderEdgeProperties(panel, titleEl, clearBtn, edgeIndex) {
       <label for="prop-edge-source">Data source</label>
       <input id="prop-edge-source" class="input" type="text" placeholder="e.g. Utility bill, IPCC AR6" value="${escapeHtml(edge.source || "")}" />
     </div>
-    <div class="field-row">
-      <div class="field">
-        <label for="prop-edge-datatype">Data type</label>
-        <select id="prop-edge-datatype" class="select">
-          <option value="" ${!edge.data_type ? "selected" : ""}>Unspecified</option>
-          <option value="measured" ${edge.data_type === "measured" ? "selected" : ""}>Measured</option>
-          <option value="calculated" ${edge.data_type === "calculated" ? "selected" : ""}>Calculated</option>
-          <option value="estimated" ${edge.data_type === "estimated" ? "selected" : ""}>Estimated</option>
-          <option value="generic" ${edge.data_type === "generic" ? "selected" : ""}>Generic DB</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="prop-edge-license">License</label>
-        <input id="prop-edge-license" class="input" type="text" placeholder="e.g. Open starter, BAFU" value="${escapeHtml(edge.license || "")}" />
-      </div>
-    </div>
 
-    <div class="field">
-      <label for="prop-edge-notes">Notes</label>
-      <textarea id="prop-edge-notes" class="textarea" rows="2">${escapeHtml(edge.notes || "")}</textarea>
-    </div>
+    <details style="margin: 8px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--bg-subtle);">
+      <summary style="cursor: pointer; font-size: 0.78rem; font-weight: 650;">Provenance &amp; Notes</summary>
+      <div style="display: grid; gap: 8px; margin-top: 8px;">
+        <div class="field-row">
+          <div class="field" style="margin:0;">
+            <label for="prop-edge-datatype">Data type</label>
+            <select id="prop-edge-datatype" class="select">
+              <option value="" ${!edge.data_type ? "selected" : ""}>Unspecified</option>
+              <option value="measured" ${edge.data_type === "measured" ? "selected" : ""}>Measured</option>
+              <option value="calculated" ${edge.data_type === "calculated" ? "selected" : ""}>Calculated</option>
+              <option value="estimated" ${edge.data_type === "estimated" ? "selected" : ""}>Estimated</option>
+              <option value="generic" ${edge.data_type === "generic" ? "selected" : ""}>Generic DB</option>
+            </select>
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="prop-edge-license">License</label>
+            <input id="prop-edge-license" class="input" type="text" placeholder="e.g. Open starter, BAFU" value="${escapeHtml(edge.license || "")}" />
+          </div>
+        </div>
+        <div class="field" style="margin:0;">
+          <label for="prop-edge-notes">Notes</label>
+          <textarea id="prop-edge-notes" class="textarea" rows="2">${escapeHtml(edge.notes || "")}</textarea>
+        </div>
+      </div>
+    </details>
 
     <details style="margin: 8px 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--bg-subtle);">
       <summary style="cursor: pointer; font-size: 0.78rem; font-weight: 650;">Formula, Allocation &amp; Uncertainty</summary>

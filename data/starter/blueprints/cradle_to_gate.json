@@ -1,0 +1,21 @@
+{
+  "project": {
+    "name": "Cradle-to-Gate Starting Structure",
+    "functional_unit": { "node": "final_product", "amount": 1, "unit": "kg" },
+    "method": "gwp100_ar6",
+    "scope": "cradle_to_gate",
+    "description": "Generic cradle-to-gate starting skeleton for any product. Replace placeholder unit values (1) with measured quantities or import database factors."
+  },
+  "nodes": [
+    { "id": "raw_input", "type": "source", "name": "Raw material / feedstock", "x": 80, "y": 90, "stage": "cradle", "data_quality": "generic" },
+    { "id": "energy_supply", "type": "source", "name": "Grid electricity", "x": 80, "y": 240, "stage": "cradle", "data_quality": "generic" },
+    { "id": "core_process", "type": "process", "name": "Core production step", "x": 380, "y": 150, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "final_product", "type": "product", "name": "Delivered product (FU)", "x": 680, "y": 150, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "env", "type": "environment", "name": "Environment (direct emissions)", "x": 380, "y": 330, "stage": "gate", "data_quality": "generic" }
+  ],
+  "edges": [
+    { "from": "raw_input", "to": "core_process", "flow": "raw_material", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" },
+    { "from": "energy_supply", "to": "core_process", "flow": "electricity_grid", "kind": "energy", "amount": 1.0, "unit": "kWh", "source": "starting structure placeholder — replace with measured data" },
+    { "from": "core_process", "to": "final_product", "flow": "finished_product", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" }
+  ]
+}

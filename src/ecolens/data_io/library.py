@@ -171,15 +171,13 @@ def get_method(method_id: str, data_dir: Optional[Path] = None) -> ImpactMethod:
     return methods[method_id]
 
 
-def load_templates(data_dir: Optional[Path] = None) -> list[TemplateEntry]:
-    """Load all JSON project templates from data/templates/."""
-    root = get_data_dir(data_dir)
-    templates_dir = root / "templates"
-    if not templates_dir.exists():
+def _load_diagram_entries(directory: Path) -> list[TemplateEntry]:
+    """Load all JSON diagram entries from a starter directory."""
+    if not directory.exists():
         return []
 
     entries: list[TemplateEntry] = []
-    for json_path in sorted(templates_dir.glob("*.json")):
+    for json_path in sorted(directory.glob("*.json")):
         diagram = load_project_json(json_path)
         entries.append(
             TemplateEntry(
@@ -192,19 +190,42 @@ def load_templates(data_dir: Optional[Path] = None) -> list[TemplateEntry]:
     return entries
 
 
-def get_template(template_id: str, data_dir: Optional[Path] = None) -> TemplateEntry:
-    """Load a single project template by filename stem."""
-    root = get_data_dir(data_dir)
-    json_path = root / "templates" / f"{template_id}.json"
+def _get_diagram_entry(directory: Path, entry_id: str, label: str) -> TemplateEntry:
+    """Load a single JSON diagram entry by stem or raise FileNotFoundError."""
+    json_path = directory / f"{entry_id}.json"
     if not json_path.exists():
-        raise FileNotFoundError(f"Template '{template_id}' not found.")
+        raise FileNotFoundError(f"{label} '{entry_id}' not found.")
     diagram = load_project_json(json_path)
     return TemplateEntry(
-        id=template_id,
+        id=entry_id,
         name=diagram.project.name,
         description=diagram.project.description,
         diagram=diagram,
     )
+
+
+def load_templates(data_dir: Optional[Path] = None) -> list[TemplateEntry]:
+    """Load all JSON project templates from data/templates/."""
+    root = get_data_dir(data_dir)
+    return _load_diagram_entries(root / "templates")
+
+
+def get_template(template_id: str, data_dir: Optional[Path] = None) -> TemplateEntry:
+    """Load a single project template by filename stem."""
+    root = get_data_dir(data_dir)
+    return _get_diagram_entry(root / "templates", template_id, "Template")
+
+
+def load_blueprints(data_dir: Optional[Path] = None) -> list[TemplateEntry]:
+    """Load generic lifecycle starting blueprints from data/starter/blueprints/."""
+    root = get_data_dir(data_dir)
+    return _load_diagram_entries(root / "starter" / "blueprints")
+
+
+def get_blueprint(blueprint_id: str, data_dir: Optional[Path] = None) -> TemplateEntry:
+    """Load a single generic lifecycle blueprint by filename stem."""
+    root = get_data_dir(data_dir)
+    return _get_diagram_entry(root / "starter" / "blueprints", blueprint_id, "Blueprint")
 
 
 def data_notice_for_diagram(diagram: ProjectDiagram) -> str:

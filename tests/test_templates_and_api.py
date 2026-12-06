@@ -74,3 +74,51 @@ def test_api_endpoints_end_to_end() -> None:
     cmp_resp = client.post("/api/compare", json={"baseline": base, "alternative": alt})
     assert cmp_resp.status_code == 200
     assert cmp_resp.json()["delta_impact"] == pytest.approx(-490.0)
+
+
+def test_universal_blueprints_and_generic_library() -> None:
+    client = TestClient(app)
+
+    processes = client.get("/api/library/processes").json()
+    process_ids = {p["id"] for p in processes}
+    assert {
+        "raw_material_supply",
+        "electricity_grid",
+        "road_transport",
+        "manufacturing_step",
+        "service_operation",
+        "use_phase",
+        "recycling_loop",
+        "grave_disposal",
+        "final_product",
+    } <= process_ids
+    assert not {"baking_oven", "ammonia_plant", "urea_plant"} & process_ids
+
+    blueprints = client.get("/api/blueprints").json()
+    lib_blueprints = client.get("/api/library/blueprints").json()
+    assert len(blueprints) >= 5
+    assert [b["id"] for b in blueprints] == [b["id"] for b in lib_blueprints]
+
+    expected_ids = {
+        "cradle_to_gate",
+        "cradle_to_grave",
+        "gate_to_gate",
+        "circular_recycling",
+        "service_operations",
+    }
+    assert expected_ids <= {b["id"] for b in blueprints}
+
+    for bp in blueprints:
+        detail = client.get(f"/api/blueprints/{bp['id']}")
+        assert detail.status_code == 200
+        diagram = detail.json()["diagram"]
+
+        chk = client.post("/api/check", json=diagram)
+        assert chk.status_code == 200
+        chk_payload = chk.json()
+        assert chk_payload["valid"] is True
+        assert not [i for i in chk_payload["issues"] if i["severity"] in ("error", "warning")]
+
+        calc = client.post("/api/calculate", json=diagram)
+        assert calc.status_code == 200
+        assert calc.json()["result"]["solution"]["residual_error"] < 1e-5

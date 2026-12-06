@@ -1,0 +1,29 @@
+{
+  "project": {
+    "name": "Cradle-to-Grave Full Lifecycle Structure",
+    "functional_unit": { "node": "final_product", "amount": 1, "unit": "kg" },
+    "method": "gwp100_ar6",
+    "scope": "cradle_to_grave",
+    "description": "End-to-end starting structure covering upstream supply, production, transport, customer use, and end-of-life disposal. Replace placeholder unit values (1) with your data."
+  },
+  "nodes": [
+    { "id": "raw_input", "type": "source", "name": "Upstream raw materials", "x": 60, "y": 80, "stage": "cradle", "data_quality": "generic" },
+    { "id": "energy_supply", "type": "source", "name": "Grid electricity", "x": 60, "y": 240, "stage": "cradle", "data_quality": "generic" },
+    { "id": "production", "type": "process", "name": "Manufacturing & packaging", "x": 320, "y": 140, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "transport_step", "type": "transport", "name": "Distribution & freight", "x": 580, "y": 140, "stage": "use", "data_quality": "generic" },
+    { "id": "final_product", "type": "product", "name": "Delivered product (FU)", "x": 840, "y": 90, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "use_stage", "type": "process", "name": "Customer use phase", "x": 840, "y": 250, "stage": "use", "data_quality": "generic" },
+    { "id": "eol_stage", "type": "process", "name": "End-of-life treatment", "x": 1100, "y": 250, "stage": "grave", "data_quality": "generic" },
+    { "id": "waste_sink", "type": "waste", "name": "Residual waste sink", "x": 1100, "y": 90, "stage": "grave", "data_quality": "generic" },
+    { "id": "env", "type": "environment", "name": "Environment (direct emissions)", "x": 320, "y": 330, "stage": "gate", "data_quality": "generic" }
+  ],
+  "edges": [
+    { "from": "raw_input", "to": "production", "flow": "raw_material", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" },
+    { "from": "energy_supply", "to": "production", "flow": "electricity_grid", "kind": "energy", "amount": 1.0, "unit": "kWh", "source": "starting structure placeholder — replace with measured data" },
+    { "from": "production", "to": "transport_step", "flow": "finished_product", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" },
+    { "from": "transport_step", "to": "final_product", "flow": "finished_product", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" },
+    { "from": "final_product", "to": "use_stage", "flow": "finished_product", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" },
+    { "from": "use_stage", "to": "eol_stage", "flow": "solid_waste", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" },
+    { "from": "eol_stage", "to": "waste_sink", "flow": "solid_waste", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" }
+  ]
+}

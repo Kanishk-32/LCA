@@ -1,6 +1,6 @@
-import { getNodeHeatInfo } from "../results/heatmap.js";
-import { store } from "../state.js";
-import { escapeHtml, formatNumber } from "../utils.js";
+import { getNodeHeatInfo } from "../results/heatmap.js?v=20261206";
+import { store } from "../state.js?v=20261206";
+import { escapeHtml, formatNumber } from "../utils.js?v=20261206";
 
 export const NODE_WIDTH = 186;
 export const NODE_HEIGHT = 76;

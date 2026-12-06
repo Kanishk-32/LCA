@@ -1,4 +1,4 @@
-import { escapeHtml, formatNumber } from "../utils.js";
+import { escapeHtml, formatNumber } from "../utils.js?v=20261206";
 
 let chartMode = "bar"; // "bar" | "waterfall"
 

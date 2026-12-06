@@ -1,33 +1,33 @@
-import { api } from "./api.js";
-import { initCursorFlow } from "./cursor-flow.js";
-import { openGlossaryModal } from "./provenance.js";
-import { createBlankDiagram, store } from "./state.js";
-import { initThemeToggle } from "./theme.js";
-import { escapeHtml, showToast } from "./utils.js";
+import { api } from "./api.js?v=20261206";
+import { initCursorFlow } from "./cursor-flow.js?v=20261206";
+import { openGlossaryModal } from "./provenance.js?v=20261206";
+import { createBlankDiagram, store } from "./state.js?v=20261206";
+import { initThemeToggle } from "./theme.js?v=20261206";
+import { escapeHtml, showToast } from "./utils.js?v=20261206";
 
 const FLOW_STAGES = {
   inputs: {
     title: "1. Inputs & Sources:",
     detail:
-      "Drop raw materials, grid electricity, fuels, or transport steps onto the canvas—or import verified datasets straight from BAFU-2026 & openLCA.",
+      "Add materials, components, grid energy, fuels, or logistics—or pull verified datasets from BAFU-2026 & openLCA databases.",
     formula: "Column j → Technosphere A",
   },
   process: {
-    title: "2. Unit Process & Formulas:",
+    title: "2. Operations & Lifecycle Stages:",
     detail:
-      "Connect ports with real-time mass balance and unit conversion checks. Attach spreadsheet parameters, custom formulas, co-product allocation, and pedigree DQI.",
+      "Connect production, services, customer use, or recycling steps with real-time mass balance and automatic unit conversions.",
     formula: "a_ij = flow_ij / ref_product_j",
   },
   product: {
     title: "3. System Boundary & Functional Unit:",
     detail:
-      "Group foreground vs. background processes, tag Scope 1 / 2 / 3 emissions, and define the exact delivered product reference flow (f).",
+      "Define any delivered functional unit (mass, volume, energy, distance, or count) and switch Cradle-to-Gate, Gate-to-Gate, or Cradle-to-Grave views.",
     formula: "Demand Vector f = [FU amount]",
   },
   matrix: {
     title: "4. Audit-Ready Matrix Solve:",
     detail:
-      "Compute scaling factors, total elementary flows, characterized impacts, and Monte Carlo uncertainty ranges—every cell inspects back to your diagram.",
+      "Compute scaling factors, hotspots, Scope 1/2/3 breakdowns, and uncertainty bands—every single cell traces cleanly to your diagram.",
     formula: "s = A⁻¹f · g = Bs · h = Cg",
   },
 };
@@ -80,12 +80,89 @@ function initLandingGlossary() {
   });
 }
 
-async function initLanding() {
-  initThemeToggle();
-  initCursorFlow();
-  initHeroFlowPreview();
-  initLandingGlossary();
+function renderBlueprintCards(grid, statusEl, blueprints) {
+  if (!grid) return;
+  if (statusEl) {
+    statusEl.textContent = `${blueprints.length + 1} starting structures ready`;
+  }
 
+  const orderedIds = [
+    "cradle_to_gate",
+    "cradle_to_grave",
+    "gate_to_gate",
+    "circular_recycling",
+    "service_operations",
+  ];
+  const sorted = [...blueprints].sort((a, b) => {
+    const ia = orderedIds.indexOf(a.id);
+    const ib = orderedIds.indexOf(b.id);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
+
+  const cardsHtml = sorted
+    .map((bp) => {
+      const fu = bp.diagram.project.functional_unit;
+      const scopeLabel = (bp.diagram.project.scope || "all").replace(/_/g, "-");
+      return `
+        <article class="card card-interactive glass-surface glass-spotlight template-card">
+          <div>
+            <div class="badge" style="margin-bottom: 10px;">
+              ${escapeHtml(scopeLabel)} · ${escapeHtml(bp.diagram.nodes.length)} steps
+            </div>
+            <h3>${escapeHtml(bp.name.replace(/\s+Structure$/i, ""))}</h3>
+            <p>${escapeHtml(bp.description || "Clean generic structure ready for your measured inputs.")}</p>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px; gap: 8px; flex-wrap: wrap;">
+            <span class="mono" style="font-size: 0.76rem; color: var(--text-muted);">
+              FU: ${escapeHtml(fu.amount)} ${escapeHtml(fu.unit)}
+            </span>
+            <button class="btn btn-primary btn-sm" data-open-blueprint="${escapeHtml(bp.id)}" type="button">
+              Use Structure →
+            </button>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+
+  const blankCardHtml = `
+    <article class="card card-interactive glass-surface glass-spotlight template-card">
+      <div>
+        <div class="badge" style="margin-bottom: 10px;">custom · blank start</div>
+        <h3>Blank Custom Canvas</h3>
+        <p>Start completely clean with a single Main Process and Final Product, then drag any blocks from the Library.</p>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px; gap: 8px; flex-wrap: wrap;">
+        <span class="mono" style="font-size: 0.76rem; color: var(--text-muted);">Minimal canvas</span>
+        <button class="btn btn-sm" id="card-new-blank" type="button">Start Blank →</button>
+      </div>
+    </article>
+  `;
+
+  grid.innerHTML = cardsHtml + blankCardHtml;
+
+  grid.querySelectorAll("[data-open-blueprint]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      window.location.href = `/app.html?blueprint=${encodeURIComponent(btn.dataset.openBlueprint)}`;
+    });
+  });
+}
+
+async function initLanding() {
+  window.__ECOLENS_LANDING_BOOTED__ = true;
+  try {
+    initThemeToggle();
+  } catch {}
+  try {
+    initCursorFlow();
+  } catch {}
+  try {
+    initHeroFlowPreview();
+    initLandingGlossary();
+  } catch {}
+
+  const blueprintGrid = document.getElementById("blueprint-grid");
+  const blueprintStatus = document.getElementById("blueprint-status");
   const grid = document.getElementById("template-grid");
   const status = document.getElementById("template-status");
   const flowSubtitle = document.getElementById("hero-flow-subtitle");
@@ -95,7 +172,7 @@ async function initLanding() {
   const btnImport = document.getElementById("btn-import-landing");
   const fileInput = document.getElementById("landing-file-input");
 
-  let firstTemplateId = "";
+  let primaryBlueprintId = "cradle_to_gate";
 
   const saved = store.loadSavedDiagram();
   const pillLabel = document.getElementById("landing-project-pill");
@@ -114,34 +191,39 @@ async function initLanding() {
   let defaultMethodId = "";
   let defaultUnit = "kg";
 
+  const openBlank = () => {
+    const blank = createBlankDiagram(defaultMethodId, defaultUnit);
+    store.setDiagram(blank);
+    window.location.href = "/app.html";
+  };
+
+  btnTryDemo?.addEventListener("click", () => {
+    window.location.href = `/app.html?blueprint=${encodeURIComponent(primaryBlueprintId)}`;
+  });
+
   try {
-    const [templates, methods, units] = await Promise.all([
-      api.getTemplates(),
+    const [blueprints, templates, methods, units] = await Promise.all([
+      api.getBlueprints().catch(() => []),
+      api.getTemplates().catch(() => []),
       api.getLibrary("methods"),
       api.getLibrary("units"),
     ]);
 
     if (methods.length) defaultMethodId = methods[0].id;
     if (units.length) defaultUnit = units[0].symbol;
-    if (templates.length) {
-      const preferred = templates.find((t) => t.id === "bakery") || templates[0];
-      firstTemplateId = preferred.id;
-      if (flowSubtitle) {
-        flowSubtitle.textContent = `Interactive pipeline backed by ${templates.length} starter template${
-          templates.length === 1 ? "" : "s"
-        } — e.g. ${preferred.name} (${preferred.diagram.nodes.length} steps, ${preferred.diagram.edges.length} flows).`;
-      }
+    if (blueprints.length) {
+      const preferredBp = blueprints.find((b) => b.id === "cradle_to_gate") || blueprints[0];
+      primaryBlueprintId = preferredBp.id;
     }
 
-    btnTryDemo?.addEventListener("click", () => {
-      if (firstTemplateId) {
-        window.location.href = `/app.html?template=${encodeURIComponent(firstTemplateId)}`;
-      } else {
-        window.location.href = "/app.html";
-      }
-    });
+    renderBlueprintCards(blueprintGrid, blueprintStatus, blueprints);
+    blueprintGrid?.querySelector("#card-new-blank")?.addEventListener("click", openBlank);
 
-    status.textContent = `${templates.length} starter template${templates.length === 1 ? "" : "s"}`;
+    if (flowSubtitle) {
+      flowSubtitle.textContent = `${blueprints.length} universal starting structures and ${templates.length} worked examples ready — open any structure to customize.`;
+    }
+
+    status.textContent = `${templates.length} worked example${templates.length === 1 ? "" : "s"}`;
     grid.innerHTML = templates
       .map(
         (tmpl) => `
@@ -151,14 +233,14 @@ async function initLanding() {
               ${escapeHtml(tmpl.diagram.nodes.length)} steps • ${escapeHtml(tmpl.diagram.edges.length)} flows
             </div>
             <h3>${escapeHtml(tmpl.name)}</h3>
-            <p>${escapeHtml(tmpl.description || "Open and customize this starter footprint.")}</p>
+            <p>${escapeHtml(tmpl.description || "Explore this worked example footprint.")}</p>
           </div>
           <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px; gap: 8px; flex-wrap: wrap;">
             <span class="mono" style="font-size: 0.76rem; color: var(--text-muted);">
               FU: ${escapeHtml(tmpl.diagram.project.functional_unit.amount)} ${escapeHtml(tmpl.diagram.project.functional_unit.unit)}
             </span>
-            <button class="btn btn-primary btn-sm" data-open-template="${escapeHtml(tmpl.id)}" type="button">
-              Open Template →
+            <button class="btn btn-sm" data-open-template="${escapeHtml(tmpl.id)}" type="button">
+              Open Example →
             </button>
           </div>
         </article>
@@ -173,23 +255,23 @@ async function initLanding() {
       });
     });
   } catch (err) {
+    if (blueprintStatus) blueprintStatus.textContent = "API offline";
+    renderBlueprintCards(blueprintGrid, blueprintStatus, []);
+    blueprintGrid?.querySelector("#card-new-blank")?.addEventListener("click", openBlank);
+    if (blueprintStatus) blueprintStatus.textContent = "API offline";
     status.textContent = "API offline";
     grid.innerHTML = `
       <div class="card glass-surface">
-        <strong>Could not load templates from API.</strong>
+        <strong>Could not load structures or examples from API.</strong>
         <p style="margin-top: 6px; color: var(--text-secondary);">
-          Start the Python API server (<span class="mono">uvicorn api.index:app --reload --port 8000</span>)
+          Start the Python API server (<span class="mono">.venv/bin/python api/index.py</span>)
           and reload this page.
         </p>
       </div>
     `;
   }
 
-  btnBlank.addEventListener("click", () => {
-    const blank = createBlankDiagram(defaultMethodId, defaultUnit);
-    store.setDiagram(blank);
-    window.location.href = "/app.html";
-  });
+  btnBlank.addEventListener("click", openBlank);
 
   btnImport.addEventListener("click", () => fileInput.click());
   fileInput.addEventListener("change", async () => {

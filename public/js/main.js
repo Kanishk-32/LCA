@@ -1,22 +1,22 @@
-import { api } from "./api.js";
-import { initChecksToggle, renderChecksDock, runChecksNow, scheduleLiveCheck } from "./checks.js";
-import { initCursorFlow } from "./cursor-flow.js";
-import { openDatabasesModal } from "./databases.js";
-import { FlowCanvas } from "./editor/canvas.js";
-import { autoLayoutDiagram } from "./editor/layout.js";
-import { renderLibraryPanel } from "./editor/library-panel.js";
-import { renderPropertiesPanel } from "./editor/properties.js";
-import { renderExplainView } from "./explain.js";
-import { openGlossaryModal, renderProvenanceStampBanner } from "./provenance.js";
-import { buildMarkdownReport, exportMarkdownReport } from "./report.js";
-import { renderCompareView } from "./results/compare.js";
-import { renderHotspots } from "./results/hotspots.js";
-import { renderLevel2View } from "./results/level2.js";
-import { renderSankey } from "./results/sankey.js";
-import { createBlankDiagram, store } from "./state.js";
-import { initThemeToggle } from "./theme.js";
-import { downloadTextFile, escapeHtml, formatNumber, showToast, slugifyId } from "./utils.js";
-import { openWizardModal } from "./wizard.js";
+import { api } from "./api.js?v=20261206";
+import { initChecksToggle, renderChecksDock, runChecksNow, scheduleLiveCheck } from "./checks.js?v=20261206";
+import { initCursorFlow } from "./cursor-flow.js?v=20261206";
+import { openDatabasesModal } from "./databases.js?v=20261206";
+import { FlowCanvas } from "./editor/canvas.js?v=20261206";
+import { autoLayoutDiagram } from "./editor/layout.js?v=20261206";
+import { getLibraryTab, renderLibraryPanel, setLibraryTab } from "./editor/library-panel.js?v=20261206";
+import { renderPropertiesPanel } from "./editor/properties.js?v=20261206";
+import { renderExplainView } from "./explain.js?v=20261206";
+import { openGlossaryModal, renderProvenanceStampBanner } from "./provenance.js?v=20261206";
+import { buildMarkdownReport, exportMarkdownReport } from "./report.js?v=20261206";
+import { renderCompareView } from "./results/compare.js?v=20261206";
+import { renderHotspots } from "./results/hotspots.js?v=20261206";
+import { renderLevel2View } from "./results/level2.js?v=20261206";
+import { renderSankey } from "./results/sankey.js?v=20261206";
+import { createBlankDiagram, store } from "./state.js?v=20261206";
+import { initThemeToggle } from "./theme.js?v=20261206";
+import { downloadTextFile, escapeHtml, formatNumber, showToast, slugifyId } from "./utils.js?v=20261206";
+import { openWizardModal } from "./wizard.js?v=20261206";
 
 const canvas = new FlowCanvas();
 
@@ -483,6 +483,9 @@ function renderAll(reason) {
   syncTopbar();
   canvas.render();
   renderPropertiesPanel();
+  if (reason === "library" || (reason === "selection" && getLibraryTab() === "flows")) {
+    renderLibraryPanel(libraryHandlers);
+  }
   renderChecksDock({
     onFocusNode: (nodeId) => {
       store.setViewMode("editor");
@@ -523,7 +526,18 @@ async function runCalculateAction() {
 
 async function loadInitialDiagram() {
   const params = new URLSearchParams(window.location.search);
+  const blueprintId = params.get("blueprint");
   const templateId = params.get("template");
+
+  if (blueprintId) {
+    try {
+      const bp = await api.getBlueprint(blueprintId);
+      store.setDiagram(bp.diagram);
+      return;
+    } catch {
+      showToast(`Blueprint '${blueprintId}' could not be loaded.`);
+    }
+  }
 
   if (templateId) {
     try {
@@ -541,8 +555,11 @@ async function loadInitialDiagram() {
     return;
   }
 
-  if (store.library.templates?.length) {
-    store.setDiagram(store.library.templates[0].diagram);
+  const defaultBp =
+    store.library.blueprints?.find((b) => b.id === "cradle_to_gate") ||
+    store.library.blueprints?.[0];
+  if (defaultBp) {
+    store.setDiagram(defaultBp.diagram);
     return;
   }
 
@@ -611,16 +628,7 @@ function bindTopbarAndShortcuts() {
     gridEl?.classList.toggle("hide-right");
   });
 
-  document.getElementById("btn-databases")?.addEventListener("click", () => {
-    openDatabasesModal({
-      onImportDiagram: (diagram) => {
-        store.setDiagram(diagram, { recordHistory: true });
-        store.setViewMode("editor");
-        canvas.fitToDiagram();
-        showToast(`Imported "${diagram.project.name}" to canvas.`);
-      },
-    });
-  });
+  document.getElementById("btn-databases")?.addEventListener("click", openDatabasesDialog);
 
   document.getElementById("menu-glossary")?.addEventListener("click", openGlossaryModal);
 
@@ -704,15 +712,15 @@ function bindTopbarAndShortcuts() {
     showToast("Saved current diagram as baseline.");
   });
 
-  document.getElementById("menu-new-blank")?.addEventListener("click", () => {
-    const defaultMethod = store.library.methods?.[0]?.id || "";
-    const defaultUnit = store.library.units?.[0]?.symbol || "kg";
-    store.setDiagram(createBlankDiagram(defaultMethod, defaultUnit), { recordHistory: true });
-    canvas.fitToDiagram();
+  document.getElementById("menu-blueprints")?.addEventListener("click", () => {
+    gridEl?.classList.remove("hide-left");
+    setLibraryTab("structures");
   });
 
+  document.getElementById("menu-new-blank")?.addEventListener("click", loadBlankDiagram);
+
   document.getElementById("library-search")?.addEventListener("input", () => {
-    renderLibraryPanel(addItemToCenter, loadTemplateById);
+    renderLibraryPanel(libraryHandlers);
   });
 
   window.addEventListener("keydown", (event) => {
@@ -743,19 +751,44 @@ function bindTopbarAndShortcuts() {
   });
 }
 
+let quickAddStep = 0;
+
 function addItemToCenter(item) {
   const vp = document.getElementById("canvas-viewport");
   const rect = vp.getBoundingClientRect();
   const pt = canvas.screenToWorld(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  const offset = (quickAddStep % 5) * 26;
+  quickAddStep += 1;
   store.addNode({
     type: item.node_type,
     name: item.name,
-    x: Math.max(40, pt.x - 90),
-    y: Math.max(40, pt.y - 38),
+    x: Math.max(40, pt.x - 90 + offset),
+    y: Math.max(40, pt.y - 38 + offset),
     ...(item.node_type === "boundary" ? { width: 420, height: 260 } : {}),
     stage: item.default_stage || null,
     data_quality: "generic",
   });
+}
+
+function loadBlankDiagram() {
+  const defaultMethod = store.library.methods?.[0]?.id || "";
+  const defaultUnit = store.library.units?.[0]?.symbol || "kg";
+  store.setViewMode("editor");
+  store.setDiagram(createBlankDiagram(defaultMethod, defaultUnit), { recordHistory: true });
+  canvas.fitToDiagram();
+  showToast("Started blank custom project.");
+}
+
+async function loadBlueprintById(id) {
+  try {
+    const bp = await api.getBlueprint(id);
+    store.setViewMode("editor");
+    store.setDiagram(bp.diagram, { recordHistory: true });
+    canvas.fitToDiagram();
+    showToast(`Loaded "${bp.name}"`);
+  } catch (err) {
+    showToast(err.message);
+  }
 }
 
 async function loadTemplateById(id) {
@@ -770,35 +803,265 @@ async function loadTemplateById(id) {
   }
 }
 
-async function initApp() {
-  initThemeToggle(() => {
-    canvas.render();
-    renderResultsView();
-  });
-  initCursorFlow();
-  initChecksToggle();
-  bindTopbarAndShortcuts();
-  store.subscribe((_, reason) => renderAll(reason));
+function applyOrAddFlow(flow, { applyOnly = false, forceAdd = false } = {}) {
+  if (!store.diagram || !flow) return;
+  if (!forceAdd && store.selection?.type === "edge") {
+    const idx = store.selection.id;
+    store.mutate((d) => {
+      const target = d.edges[idx];
+      if (!target) return;
+      target.flow = flow.id;
+      target.kind = flow.kind;
+      target.unit = flow.default_unit || target.unit;
+    });
+    showToast(`Applied flow "${flow.name}" (${flow.default_unit}).`);
+    return;
+  }
 
+  if (applyOnly) {
+    showToast(`Select an arrow on canvas to swap its flow, or click + to add "${flow.name}".`);
+    return;
+  }
+
+  const selectedNode =
+    store.selection?.type === "node"
+      ? store.diagram.nodes.find((n) => n.id === store.selection.id)
+      : store.diagram.nodes.find((n) => n.type === "process");
+
+  if (flow.kind === "emission") {
+    let envNode = store.diagram.nodes.find((n) => n.type === "environment");
+    if (!envNode) {
+      const envId = store.addNode({
+        type: "environment",
+        name: "Environment",
+        x: (selectedNode?.x ?? 320) + 120,
+        y: (selectedNode?.y ?? 160) + 180,
+        stage: "gate",
+        data_quality: "generic",
+      });
+      envNode = store.diagram.nodes.find((n) => n.id === envId);
+    }
+    if (selectedNode && envNode && selectedNode.id !== envNode.id) {
+      store.addEdge({
+        from: selectedNode.id,
+        to: envNode.id,
+        flow: flow.id,
+        kind: "emission",
+        amount: 0,
+        unit: flow.default_unit || "kg",
+        source: "user entry",
+      });
+      showToast(`Added emission "${flow.name}" from ${selectedNode.name}.`);
+      return;
+    }
+  }
+
+  const baseX = Math.max(40, (selectedNode?.x ?? 320) - 250);
+  const baseY = Math.max(40, (selectedNode?.y ?? 160) + (quickAddStep % 4) * 32);
+  quickAddStep += 1;
+  const sourceId = store.addNode({
+    type: "source",
+    name: flow.name,
+    x: baseX,
+    y: baseY,
+    stage: "cradle",
+    data_quality: "generic",
+  });
+  if (selectedNode && !["source", "environment", "waste", "boundary"].includes(selectedNode.type)) {
+    store.addEdge({
+      from: sourceId,
+      to: selectedNode.id,
+      flow: flow.id,
+      kind: flow.kind || "material",
+      amount: 0,
+      unit: flow.default_unit || "kg",
+      source: "user entry",
+    });
+    showToast(`Added "${flow.name}" feeding ${selectedNode.name}.`);
+  } else {
+    showToast(`Added "${flow.name}" source box.`);
+  }
+}
+
+const OFFLINE_STRUCTURAL_STEPS = [
+  { id: "raw_material_supply", name: "Raw material / feedstock", node_type: "source", default_unit: "kg", category: "1. Inputs & Energy", default_stage: "cradle", description: "Generic upstream material input" },
+  { id: "component_supply", name: "Sub-component / part", node_type: "source", default_unit: "item", category: "1. Inputs & Energy", default_stage: "cradle", description: "Purchased component or module" },
+  { id: "electricity_grid", name: "Grid electricity", node_type: "source", default_unit: "kWh", category: "1. Inputs & Energy", default_stage: "cradle", description: "Grid electricity supply" },
+  { id: "thermal_heat_supply", name: "Thermal heat / steam", node_type: "source", default_unit: "MJ", category: "1. Inputs & Energy", default_stage: "cradle", description: "Process heat or steam supply" },
+  { id: "water_supply", name: "Water supply", node_type: "source", default_unit: "L", category: "1. Inputs & Energy", default_stage: "cradle", description: "Municipal or process water" },
+  { id: "road_transport", name: "Road / truck freight", node_type: "transport", default_unit: "tkm", category: "2. Transport & Logistics", default_stage: "gate", description: "Freight transport step" },
+  { id: "sea_transport", name: "Sea / ocean shipping", node_type: "transport", default_unit: "tkm", category: "2. Transport & Logistics", default_stage: "gate", description: "Marine cargo shipping" },
+  { id: "manufacturing_step", name: "Core production / conversion", node_type: "process", default_unit: "kg", category: "3. Core Operations", default_stage: "gate", description: "Primary processing step" },
+  { id: "service_operation", name: "Service / digital operation", node_type: "process", default_unit: "item", category: "3. Core Operations", default_stage: "gate", description: "Operational service step" },
+  { id: "use_phase", name: "Customer use phase", node_type: "process", default_unit: "kg", category: "4. Use & End-of-Life", default_stage: "use", description: "Product use stage" },
+  { id: "recycling_loop", name: "Reuse / recycling recovery", node_type: "process", default_unit: "kg", category: "4. Use & End-of-Life", default_stage: "grave", description: "Recovery or recycling loop" },
+  { id: "grave_disposal", name: "End-of-life treatment", node_type: "process", default_unit: "kg", category: "4. Use & End-of-Life", default_stage: "grave", description: "End-of-life disposal stage" },
+  { id: "final_product", name: "Delivered product / service (FU)", node_type: "product", default_unit: "kg", category: "5. Outputs & Boundaries", default_stage: "gate", description: "Functional unit output" },
+  { id: "environment", name: "Environment (emissions sink)", node_type: "environment", default_unit: "kg", category: "5. Outputs & Boundaries", default_stage: "gate", description: "Air/water/soil sink" },
+  { id: "waste_sink", name: "Waste / effluent sink", node_type: "waste", default_unit: "kg", category: "5. Outputs & Boundaries", default_stage: "grave", description: "Receiving waste sink" },
+  { id: "system_boundary", name: "System boundary frame", node_type: "boundary", default_unit: "kg", category: "5. Outputs & Boundaries", default_stage: "gate", description: "Group foreground vs background" },
+];
+
+const OFFLINE_STRUCTURAL_FLOWS = [
+  { id: "raw_material", name: "Raw material / feedstock", kind: "material", default_unit: "kg" },
+  { id: "intermediate_material", name: "Intermediate output", kind: "material", default_unit: "kg" },
+  { id: "finished_product", name: "Delivered product / output", kind: "material", default_unit: "kg" },
+  { id: "electricity_grid", name: "Electricity (grid)", kind: "energy", default_unit: "kWh" },
+  { id: "thermal_energy", name: "Thermal heat / energy", kind: "energy", default_unit: "MJ" },
+  { id: "freight_transport", name: "Freight transport", kind: "material", default_unit: "tkm" },
+  { id: "co2_fossil", name: "CO2 (to air)", kind: "emission", default_unit: "kg" },
+  { id: "solid_waste", name: "Solid process waste", kind: "material", default_unit: "kg" },
+];
+
+function createInitialPlaceholderDiagram() {
+  return {
+    project: {
+      name: "Cradle-to-Gate Starting Structure",
+      functional_unit: { node: "final_product", amount: 1, unit: "kg" },
+      method: "gwp100_ar6",
+      scope: "cradle_to_gate",
+      description: "Generic cradle-to-gate starting skeleton. Replace placeholder values with measured data.",
+    },
+    nodes: [
+      { id: "raw_input", type: "source", name: "Raw material / feedstock", x: 80, y: 90, stage: "cradle", data_quality: "generic" },
+      { id: "energy_supply", type: "source", name: "Grid electricity", x: 80, y: 240, stage: "cradle", data_quality: "generic" },
+      { id: "core_process", type: "process", name: "Core production step", x: 380, y: 150, stage: "gate", data_quality: "site_specific" },
+      { id: "final_product", type: "product", name: "Delivered product (FU)", x: 680, y: 150, stage: "gate", data_quality: "site_specific" },
+      { id: "env", type: "environment", name: "Environment (direct emissions)", x: 380, y: 330, stage: "gate", data_quality: "generic" },
+    ],
+    edges: [
+      { from: "raw_input", to: "core_process", flow: "raw_material", kind: "material", amount: 1.0, unit: "kg", source: "starting structure placeholder" },
+      { from: "energy_supply", to: "core_process", flow: "electricity_grid", kind: "energy", amount: 1.0, unit: "kWh", source: "starting structure placeholder" },
+      { from: "core_process", to: "final_product", flow: "finished_product", kind: "material", amount: 1.0, unit: "kg", source: "starting structure placeholder" },
+    ],
+  };
+}
+
+function openDatabasesDialog() {
+  openDatabasesModal({
+    onImportDiagram: (diagram) => {
+      store.setDiagram(diagram, { recordHistory: true });
+      store.setViewMode("editor");
+      canvas.fitToDiagram();
+      showToast(`Imported "${diagram.project.name}" to canvas.`);
+    },
+  });
+}
+
+async function loadLibraryFromApi({ notifySuccess = false } = {}) {
   try {
-    const [processes, flows, units, methods, scopes, gridRegions, templates] = await Promise.all([
+    const [processes, flows, units, methods, scopes, gridRegions, blueprints, templates] = await Promise.all([
       api.getLibrary("processes"),
       api.getLibrary("flows"),
       api.getLibrary("units"),
       api.getLibrary("methods"),
       api.getLibrary("scopes"),
       api.getLibrary("grid_regions"),
-      api.getTemplates(),
+      api.getBlueprints().catch(() => []),
+      api.getTemplates().catch(() => []),
     ]);
-    store.setLibrary({ processes, flows, units, methods, scopes, gridRegions, templates });
+    store.apiOnline = true;
+    store.setLibrary({ processes, flows, units, methods, scopes, gridRegions, blueprints, templates });
+    if (notifySuccess) showToast("Connected to EcoLens API.");
+    return true;
   } catch {
-    showToast("API offline — start uvicorn to load library and calculate.");
+    store.apiOnline = false;
+    store.setLibrary({
+      processes: OFFLINE_STRUCTURAL_STEPS,
+      flows: OFFLINE_STRUCTURAL_FLOWS,
+      units: [
+        { symbol: "kg", name: "Kilogram" },
+        { symbol: "t", name: "Tonne" },
+        { symbol: "kWh", name: "Kilowatt-hour" },
+        { symbol: "MJ", name: "Megajoule" },
+        { symbol: "tkm", name: "Tonne-km" },
+        { symbol: "item", name: "Item / unit" },
+      ],
+      methods: [],
+      scopes: [],
+      gridRegions: [],
+      blueprints: [],
+      templates: [],
+    });
+    showToast("API offline — start .venv/bin/python api/index.py to calculate & browse databases.");
+    return false;
   }
-
-  renderLibraryPanel(addItemToCenter, loadTemplateById);
-  await loadInitialDiagram();
-  canvas.fitToDiagram();
-  runChecksNow();
 }
 
-initApp();
+const libraryHandlers = {
+  onAddCenterNode: addItemToCenter,
+  onSelectBlank: loadBlankDiagram,
+  onSelectBlueprint: loadBlueprintById,
+  onSelectTemplate: loadTemplateById,
+  onApplyOrAddFlow: applyOrAddFlow,
+  onOpenDatabases: openDatabasesDialog,
+  onRetryApi: async () => {
+    const ok = await loadLibraryFromApi({ notifySuccess: true });
+    if (ok) runChecksNow();
+  },
+};
+
+async function initApp() {
+  window.__ECOLENS_BOOTED__ = true;
+  try {
+    initThemeToggle(() => {
+      canvas.render();
+      renderResultsView();
+    });
+  } catch (err) {
+    console.warn("Theme toggle init error:", err);
+  }
+  try {
+    initCursorFlow();
+  } catch (err) {
+    console.warn("Cursor flow init error:", err);
+  }
+  try {
+    initChecksToggle();
+    bindTopbarAndShortcuts();
+  } catch (err) {
+    console.warn("Topbar bind error:", err);
+  }
+
+  store.subscribe((_, reason) => renderAll(reason));
+
+  // Render immediately synchronously so Library, Canvas, and Properties never appear blank.
+  store.setLibrary({
+    processes: OFFLINE_STRUCTURAL_STEPS,
+    flows: OFFLINE_STRUCTURAL_FLOWS,
+    units: [
+      { symbol: "kg", name: "Kilogram" },
+      { symbol: "kWh", name: "Kilowatt-hour" },
+      { symbol: "tkm", name: "Tonne-km" },
+      { symbol: "item", name: "Item / unit" },
+    ],
+    methods: [],
+    scopes: [],
+    gridRegions: [],
+    blueprints: [],
+    templates: [],
+  });
+
+  const saved = store.loadSavedDiagram();
+  store.setDiagram(saved || createInitialPlaceholderDiagram());
+  renderLibraryPanel(libraryHandlers);
+  canvas.fitToDiagram();
+
+  const ok = await loadLibraryFromApi();
+  if (ok) {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("blueprint") || params.get("template") || !saved) {
+      await loadInitialDiagram();
+    }
+    canvas.fitToDiagram();
+    runChecksNow();
+  }
+}
+
+initApp().catch((err) => {
+  console.error("EcoLens startup error:", err);
+  const libEl = document.getElementById("library-panel");
+  if (libEl && !libEl.innerHTML.trim()) {
+    libEl.innerHTML = `<div class="library-offline-banner"><strong>Startup Error</strong><div style="font-size:0.74rem;">${escapeHtml(err?.message || String(err))}</div></div>`;
+  }
+});

@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EcoLens Workspace</title>
-  <link rel="stylesheet" href="/css/base.css" />
-  <link rel="stylesheet" href="/css/layout.css" />
-  <link rel="stylesheet" href="/css/components.css" />
-  <link rel="stylesheet" href="/css/editor.css" />
-  <link rel="stylesheet" href="/css/print.css" />
+  <link rel="stylesheet" href="/css/base.css?v=20261206" />
+  <link rel="stylesheet" href="/css/layout.css?v=20261206" />
+  <link rel="stylesheet" href="/css/components.css?v=20261206" />
+  <link rel="stylesheet" href="/css/editor.css?v=20261206" />
+  <link rel="stylesheet" href="/css/print.css?v=20261206" />
 </head>
 <body class="app-shell">
   <header class="topbar">
@@ -51,6 +51,7 @@
       <div class="dropdown">
         <button id="btn-more-menu" class="btn btn-sm" type="button" aria-expanded="false">⋮</button>
         <div id="more-menu" class="dropdown-menu hidden">
+          <button class="dropdown-item" id="menu-blueprints" type="button">Starting Structures</button>
           <button class="dropdown-item" id="btn-wizard" type="button">Guided Checklist</button>
           <button class="dropdown-item" id="menu-glossary" type="button">LCA Glossary</button>
           <button class="dropdown-item" id="menu-export-json" type="button">Export JSON</button>
@@ -69,12 +70,14 @@
     <aside class="sidebar-left">
       <div class="panel-header">
         <span class="panel-title">Library</span>
-        <span style="font-size: 0.72rem; color: var(--text-muted);">Drag or +</span>
+        <span style="font-size: 0.72rem; color: var(--text-muted);">Steps · Flows · Structures</span>
       </div>
-      <div style="padding: 10px 14px 6px; border-bottom: 1px solid var(--border);">
-        <input id="library-search" class="input" type="search" placeholder="Search blocks or templates..." />
+      <div style="padding: 10px 14px 8px; border-bottom: 1px solid var(--border);">
+        <input id="library-search" class="input" type="search" placeholder="Search steps, flows, layouts..." />
       </div>
-      <div class="panel-scroll" id="library-panel"></div>
+      <div class="panel-scroll" id="library-panel">
+        <div style="font-size:0.8rem;color:var(--text-secondary);padding:8px 2px;">Loading library...</div>
+      </div>
     </aside>
 
     <main class="canvas-stage">
@@ -142,6 +145,20 @@
   </footer>
 
   <div id="toast-container"></div>
-  <script type="module" src="/js/main.js"></script>
+  <script type="module" src="/js/main.js?v=20261206"></script>
+  <script>
+    window.setTimeout(function () {
+      if (window.__ECOLENS_BOOTED__) return;
+      var panel = document.getElementById("library-panel");
+      if (panel) {
+        panel.innerHTML =
+          '<div class="library-offline-banner">' +
+          '<strong>Workspace Script Did Not Start</strong>' +
+          '<div style="font-size:0.74rem;margin-top:4px;line-height:1.4;">' +
+          'Make sure you started EcoLens via <span class="mono">.venv/bin/python api/index.py</span> and opened <span class="mono">http://127.0.0.1:8000/app.html</span> (not a file:// URL).' +
+          '</div></div>';
+      }
+    }, 2500);
+  </script>
 </body>
 </html>

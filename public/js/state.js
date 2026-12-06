@@ -1,4 +1,4 @@
-import { uniqueId } from "./utils.js";
+import { uniqueId } from "./utils.js?v=20261206";
 
 const STORAGE_KEY = "ecolens_active_project_v1";
 const BASELINE_KEY = "ecolens_baseline_project_v1";
@@ -38,6 +38,7 @@ export function createBlankDiagram(defaultMethodId = "", defaultUnit = "kg") {
 class ProjectStore {
   constructor() {
     this.diagram = null;
+    this.apiOnline = true;
     this.baseline = this.loadBaselineFromStorage();
     this.library = {
       processes: [],
@@ -46,6 +47,7 @@ class ProjectStore {
       methods: [],
       scopes: [],
       gridRegions: [],
+      blueprints: [],
       templates: [],
     };
     this.selection = { type: null, id: null };
@@ -85,7 +87,17 @@ class ProjectStore {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     try {
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      if (
+        !parsed ||
+        typeof parsed !== "object" ||
+        !parsed.project?.functional_unit?.node ||
+        !Array.isArray(parsed.nodes) ||
+        !Array.isArray(parsed.edges)
+      ) {
+        return null;
+      }
+      return parsed;
     } catch {
       return null;
     }

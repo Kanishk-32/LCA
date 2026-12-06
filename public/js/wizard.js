@@ -1,5 +1,5 @@
-import { store } from "./state.js";
-import { escapeHtml } from "./utils.js";
+import { store } from "./state.js?v=20261206";
+import { escapeHtml } from "./utils.js?v=20261206";
 
 export function openWizardModal({ onRunCheck, onRunCalculate }) {
   if (!store.diagram) return;
@@ -40,7 +40,7 @@ export function openWizardModal({ onRunCheck, onRunCalculate }) {
       </div>
 
       <p style="font-size: 0.86rem; color: var(--text-secondary); margin: 0 0 14px;">
-        Follow these four checks to build a valid cradle-to-gate LCA model:
+        Follow these four simple checks for any product, operation, or service LCA model:
       </p>
 
       <div style="display: grid; gap: 8px; margin-bottom: 16px;">
@@ -51,8 +51,8 @@ export function openWizardModal({ onRunCheck, onRunCalculate }) {
         )}
         ${checklistItem(
           hasSource && hasProcess && hasProduct,
-          "2. Sources, process steps, and final product placed",
-          "Drag blocks from the left Library panel onto the canvas."
+          "2. Inputs, steps, and output placed",
+          "Pick a Starting Structure or drag building blocks from the left Library panel."
         )}
         ${checklistItem(
           edges.length > 0 && nonZeroFlows === edges.length,

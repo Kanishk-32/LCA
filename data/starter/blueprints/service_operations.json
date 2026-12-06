@@ -1,0 +1,22 @@
+{
+  "project": {
+    "name": "Service, Software & Operations Structure",
+    "functional_unit": { "node": "service_output", "amount": 1, "unit": "item" },
+    "method": "gwp100_ar6",
+    "scope": "cradle_to_gate",
+    "description": "Count-based starting structure for cloud/software services, retail, logistics, events, or consulting per delivered unit or project."
+  },
+  "nodes": [
+    { "id": "cloud_power", "type": "source", "name": "Facility / cloud electricity", "x": 80, "y": 80, "stage": "cradle", "data_quality": "generic" },
+    { "id": "hardware_supply", "type": "source", "name": "Allocated equipment / hardware", "x": 80, "y": 210, "stage": "cradle", "data_quality": "generic" },
+    { "id": "logistics_supply", "type": "source", "name": "Third-party logistics / travel", "x": 80, "y": 340, "stage": "gate", "data_quality": "generic" },
+    { "id": "service_delivery", "type": "process", "name": "Service operation", "x": 380, "y": 190, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "service_output", "type": "product", "name": "Delivered service unit (FU)", "x": 680, "y": 190, "stage": "gate", "data_quality": "site_specific" }
+  ],
+  "edges": [
+    { "from": "cloud_power", "to": "service_delivery", "flow": "electricity_grid", "kind": "energy", "amount": 1.0, "unit": "kWh", "source": "starting structure placeholder — replace with measured energy" },
+    { "from": "hardware_supply", "to": "service_delivery", "flow": "component_part", "kind": "material", "amount": 1.0, "unit": "item", "source": "starting structure placeholder — replace with equipment share" },
+    { "from": "logistics_supply", "to": "service_delivery", "flow": "freight_transport", "kind": "material", "amount": 1.0, "unit": "tkm", "source": "starting structure placeholder — replace with travel/freight" },
+    { "from": "service_delivery", "to": "service_output", "flow": "service_unit", "kind": "material", "amount": 1.0, "unit": "item", "source": "starting structure placeholder — delivered functional unit" }
+  ]
+}

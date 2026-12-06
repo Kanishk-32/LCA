@@ -1,4 +1,4 @@
-import { downloadTextFile, formatNumber, slugifyId } from "./utils.js";
+import { downloadTextFile, formatNumber, slugifyId } from "./utils.js?v=20261206";
 
 export function buildMarkdownReport(diagram, calculation, comparison = null, extra = null) {
   const { solution, contributions } = calculation.result;
