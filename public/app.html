@@ -18,23 +18,29 @@
         <span class="brand-mark">E</span>
         <span>EcoLens</span>
       </a>
-      <input
-        id="project-name-input"
-        class="project-title-input"
-        type="text"
-        aria-label="Project name"
-        placeholder="Untitled project"
-      />
       <button id="fu-pill" class="fu-pill" type="button" title="Edit functional unit">
         FU: —
       </button>
       <select id="scope-select" class="select" aria-label="System boundary scope" style="width: auto; height: 30px; padding: 2px 8px; font-size: 0.78rem; font-weight: 600;"></select>
     </div>
 
+    <div class="topbar-center">
+      <div class="project-bulb-wrap" title="Current project (click to rename)">
+        <input
+          id="project-name-input"
+          class="project-title-input"
+          type="text"
+          aria-label="Project name"
+          placeholder="Untitled project"
+        />
+      </div>
+    </div>
+
     <div class="topbar-right">
       <button id="total-result-pill" class="total-result-pill hidden" type="button" title="View full calculation breakdown">
         Total: —
       </button>
+      <button id="btn-theme-toggle" class="btn btn-sm" type="button" title="Switch to Light Mode">☀ Light</button>
       <button id="btn-databases" class="btn btn-sm" type="button" title="Browse EcoSpold / openLCA databases and solve product systems">Databases</button>
       <button id="btn-check" class="btn btn-sm" type="button">Check</button>
       <button id="btn-calculate" class="btn btn-sm btn-primary" type="button">Calculate</button>
@@ -75,19 +81,20 @@
       <div id="canvas-hint" class="canvas-hint hidden"></div>
       <div id="canvas-viewport" class="canvas-viewport">
         <div id="canvas-world" class="canvas-world">
+          <div id="canvas-boundaries-layer" class="canvas-boundaries-layer"></div>
           <svg id="canvas-edges-svg" class="canvas-edges-svg">
             <defs>
               <marker id="arrow-material" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0ea5a4"></path>
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#2dd4bf"></path>
               </marker>
               <marker id="arrow-energy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"></path>
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"></path>
               </marker>
               <marker id="arrow-emission" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"></path>
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185"></path>
               </marker>
               <marker id="arrow-preview" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"></path>
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"></path>
               </marker>
             </defs>
           </svg>

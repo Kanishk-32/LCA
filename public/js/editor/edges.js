@@ -5,42 +5,74 @@ import { NODE_HEIGHT, NODE_WIDTH } from "./nodes.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+function cubicPoint(p0, c1, c2, p3, t) {
+  const mt = 1 - t;
+  const mt2 = mt * mt;
+  const t2 = t * t;
+  return {
+    x: mt2 * mt * p0.x + 3 * mt2 * t * c1.x + 3 * mt * t2 * c2.x + t2 * t * p3.x,
+    y: mt2 * mt * p0.y + 3 * mt2 * t * c1.y + 3 * mt * t2 * c2.y + t2 * t * p3.y,
+  };
+}
+
 function edgeEndpoints(srcNode, dstNode, offsetIndex = 0, totalParallel = 1) {
   const srcCenterX = srcNode.x + NODE_WIDTH / 2;
   const srcCenterY = srcNode.y + NODE_HEIGHT / 2;
   const dstCenterX = dstNode.x + NODE_WIDTH / 2;
   const dstCenterY = dstNode.y + NODE_HEIGHT / 2;
 
-  const spread = (offsetIndex - (totalParallel - 1) / 2) * 26;
+  const spread = (offsetIndex - (totalParallel - 1) / 2) * 24;
 
-  let x1;
-  let y1;
-  let x2;
-  let y2;
-  let path;
+  let p0;
+  let c1;
+  let c2;
+  let p3;
 
   if (Math.abs(dstCenterY - srcCenterY) > Math.abs(dstCenterX - srcCenterX) * 1.15 && dstCenterY > srcCenterY) {
-    x1 = srcCenterX + spread;
-    y1 = srcNode.y + NODE_HEIGHT;
-    x2 = dstCenterX + spread;
-    y2 = dstNode.y;
-    const dy = Math.max(40, Math.abs(y2 - y1) * 0.48);
-    path = `M ${x1} ${y1} C ${x1} ${y1 + dy}, ${x2} ${y2 - dy}, ${x2} ${y2}`;
+    p0 = { x: srcCenterX + spread, y: srcNode.y + NODE_HEIGHT };
+    p3 = { x: dstCenterX + spread, y: dstNode.y };
+    const dy = Math.max(45, Math.abs(p3.y - p0.y) * 0.48);
+    c1 = { x: p0.x, y: p0.y + dy };
+    c2 = { x: p3.x, y: p3.y - dy };
   } else {
     const forward = dstCenterX >= srcCenterX;
-    x1 = forward ? srcNode.x + NODE_WIDTH : srcNode.x;
-    y1 = srcCenterY + spread;
-    x2 = forward ? dstNode.x : dstNode.x + NODE_WIDTH;
-    y2 = dstCenterY + spread;
-    const dx = Math.max(55, Math.abs(x2 - x1) * 0.48) * (forward ? 1 : -1);
-    path = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+    p0 = { x: forward ? srcNode.x + NODE_WIDTH : srcNode.x, y: srcCenterY + spread };
+    p3 = { x: forward ? dstNode.x : dstNode.x + NODE_WIDTH, y: dstCenterY + spread };
+    const dx = Math.max(60, Math.abs(p3.x - p0.x) * 0.46) * (forward ? 1 : -1);
+    c1 = { x: p0.x + dx, y: p0.y };
+    c2 = { x: p3.x - dx, y: p3.y };
   }
 
-  return {
-    path,
-    midX: (x1 + x2) / 2,
-    midY: (y1 + y2) / 2 + spread * 0.35,
-  };
+  const path = `M ${p0.x} ${p0.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${p3.x} ${p3.y}`;
+  const mid = cubicPoint(p0, c1, c2, p3, 0.5);
+  return { path, p0, c1, c2, p3, midX: mid.x, midY: mid.y };
+}
+
+function findClearPillCoords(geom, nonBoundaryNodes, placedPills, idxHint) {
+  const tCandidates = [0.5, 0.37, 0.63, 0.27, 0.73];
+  const shift = ((idxHint % 3) - 1) * 0.08;
+  const orderedTs = tCandidates.map((t) => Math.min(0.82, Math.max(0.18, t + shift)));
+
+  for (const t of orderedTs) {
+    const pt = cubicPoint(geom.p0, geom.c1, geom.c2, geom.p3, t);
+    for (const dyOff of [0, -24, 24, -46, 46]) {
+      const cx = pt.x;
+      const cy = pt.y + dyOff;
+      const hitsNode = nonBoundaryNodes.some(
+        (n) => cx >= n.x - 36 && cx <= n.x + NODE_WIDTH + 36 && cy >= n.y - 14 && cy <= n.y + NODE_HEIGHT + 14
+      );
+      if (hitsNode) continue;
+      const hitsPill = placedPills.some((p) => Math.abs(p.x - cx) < 104 && Math.abs(p.y - cy) < 24);
+      if (!hitsPill) {
+        const res = { x: cx, y: cy };
+        placedPills.push(res);
+        return res;
+      }
+    }
+  }
+  const fallback = { x: geom.midX, y: geom.midY };
+  placedPills.push(fallback);
+  return fallback;
 }
 
 function buildRenderItems(edges, nodesById, labelMode, showEmissions) {
@@ -90,6 +122,8 @@ export function renderEdges() {
   labelsLayer.innerHTML = "";
 
   const nodesById = new Map(store.diagram.nodes.map((n) => [n.id, n]));
+  const nonBoundaryNodes = store.diagram.nodes.filter((n) => n.type !== "boundary");
+  const placedPills = [];
   const items = buildRenderItems(
     store.diagram.edges,
     nodesById,
@@ -116,9 +150,11 @@ export function renderEdges() {
     const key = [from, to].sort().join("::");
     const group = pairGroups.get(key);
     const offsetIndex = group.indexOf(renderIdx);
-    const { path, midX, midY } = edgeEndpoints(src, dst, offsetIndex, group.length);
+    const geom = edgeEndpoints(src, dst, offsetIndex, group.length);
+    const { path } = geom;
 
     if (item.type === "group") {
+      const pos = findClearPillCoords(geom, nonBoundaryNodes, placedPills, renderIdx);
       const isSelected = store.selection.type === "edge_group" && store.selection.id === item.key;
       const firstKind = item.entries[0]?.edge?.kind || "material";
       const allEmission = item.entries.every(({ edge }) => edge.kind === "emission");
@@ -138,8 +174,8 @@ export function renderEdges() {
       pill.className = `edge-pill kind-${groupKind} is-group${isSelected ? " is-selected" : ""}`;
       pill.tabIndex = 0;
       pill.setAttribute("role", "button");
-      pill.style.left = `${midX}px`;
-      pill.style.top = `${midY}px`;
+      pill.style.left = `${pos.x}px`;
+      pill.style.top = `${pos.y}px`;
       pill.textContent = `${item.entries.length} ${allEmission ? "emissions" : "flows"}`;
       pill.title = "Click to view and edit all flows on this link";
       pill.addEventListener("click", (event) => {
@@ -181,14 +217,15 @@ export function renderEdges() {
 
     if (store.labelMode === "minimal" && !isSelected) return;
 
+    const pos = findClearPillCoords(geom, nonBoundaryNodes, placedPills, renderIdx);
     const pill = document.createElement("div");
     const minimalClass = store.labelMode === "clean" && !isSelected ? " is-minimal" : "";
     pill.className = `edge-pill kind-${escapeHtml(edge.kind)}${minimalClass}${isSelected ? " is-selected" : ""}`;
     pill.tabIndex = 0;
     pill.setAttribute("role", "button");
     pill.setAttribute("aria-label", `${edge.flow}: ${edge.amount} ${edge.unit}`);
-    pill.style.left = `${midX}px`;
-    pill.style.top = `${midY}px`;
+    pill.style.left = `${pos.x}px`;
+    pill.style.top = `${pos.y}px`;
     pill.title = `${edge.flow}: ${formatNumber(edge.amount)} ${edge.unit} (click to inspect, double-click to edit)`;
     pill.innerHTML =
       store.labelMode === "clean" && !isSelected

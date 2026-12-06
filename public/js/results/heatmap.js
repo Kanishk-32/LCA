@@ -4,16 +4,17 @@ export function getNodeHeatInfo(nodeId, calculation) {
   if (!box) return null;
 
   const share = Math.max(0, Math.min(100, box.share_pct));
-  let bg = "#f0fdf4";
-  let border = "#86efac";
+  const isLight = document.documentElement.dataset.theme === "light";
+  let bg = isLight ? "#f0fdf4" : "rgba(52, 211, 153, 0.14)";
+  let border = isLight ? "#86efac" : "#34d399";
   if (share >= 40) {
-    bg = "#fff1f2";
+    bg = isLight ? "#fff1f2" : "rgba(251, 113, 133, 0.2)";
     border = "#fb7185";
   } else if (share >= 15) {
-    bg = "#fffbeb";
+    bg = isLight ? "#fffbeb" : "rgba(251, 191, 36, 0.18)";
     border = "#fbbf24";
   } else if (share > 0) {
-    bg = "#f0fdfa";
+    bg = isLight ? "#f0fdfa" : "rgba(45, 212, 191, 0.15)";
     border = "#2dd4bf";
   }
 

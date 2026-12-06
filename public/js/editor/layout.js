@@ -50,15 +50,15 @@ export function autoLayoutDiagram(diagram) {
   let maxY = 120;
   for (const [col, colNodes] of [...columns.entries()].sort((a, b) => a[0] - b[0])) {
     colNodes.forEach((node, idx) => {
-      node.x = 80 + col * 250;
-      node.y = 80 + idx * 135;
+      node.x = 80 + col * 300;
+      node.y = 80 + idx * 150;
       maxY = Math.max(maxY, node.y);
     });
   }
 
   const sinks = nodes.filter((n) => sinkNodes.has(n.id));
   sinks.forEach((node, idx) => {
-    node.x = 330 + idx * 240;
-    node.y = maxY + 180;
+    node.x = 330 + idx * 270;
+    node.y = maxY + 200;
   });
 }
