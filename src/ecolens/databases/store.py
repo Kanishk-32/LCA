@@ -550,6 +550,28 @@ class DatabaseStore:
             ).fetchone()
             benchmarks = json.loads(bm_row["metrics_json"]) if bm_row else {}
 
+            if db_id == "bafu_2026" and self.databases_dir.exists():
+                src_zip = next(
+                    (
+                        p
+                        for p in self.databases_dir.iterdir()
+                        if p.suffix.lower() == ".zip" and "ecospold" in p.name.lower()
+                    ),
+                    None,
+                )
+                if src_zip is not None:
+                    try:
+                        from ecolens.databases.ecospold1 import parse_ecospold1_xml
+
+                        with zipfile.ZipFile(src_zip) as z:
+                            entry_name = f"ecoSpold files/process_{process_id}.xml"
+                            if entry_name in z.namelist():
+                                parsed_xml = parse_ecospold1_xml(z.read(entry_name), process_id)
+                                if parsed_xml:
+                                    exchanges = parsed_xml.exchanges
+                    except Exception:
+                        pass
+
             return DbProcessDetail(
                 db_id=row["db_id"],
                 process_id=row["process_id"],

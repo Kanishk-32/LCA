@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from typing import Iterator
 import xml.etree.ElementTree as ET
 import zipfile
 
 from ecolens.databases.schema import DbExchange, DbProcessDetail
+
+_PEDIGREE_RE = re.compile(r"\((\d,\d,\d,\d,\d)")
 
 
 def _parse_float(raw: str | None, default: float = 0.0) -> float:
@@ -78,6 +81,12 @@ def parse_ecospold1_xml(raw_xml: bytes, fallback_id: str) -> DbProcessDetail | N
         ex_cat = (ex.attrib.get("category") or "").strip()
         ex_sub = (ex.attrib.get("subCategory") or "").strip()
         ex_loc = (ex.attrib.get("location") or "").strip() or None
+        raw_ut = (ex.attrib.get("uncertaintyType") or "").strip()
+        unc_type = int(raw_ut) if raw_ut.isdigit() else None
+        raw_sd95 = _parse_float(ex.attrib.get("standardDeviation95"), 0.0)
+        sd95 = raw_sd95 if raw_sd95 > 0.0 else None
+        ped_match = _PEDIGREE_RE.search(ex.attrib.get("generalComment") or "")
+        pedigree = ped_match.group(1) if ped_match else None
 
         exchanges.append(
             DbExchange(
@@ -89,6 +98,9 @@ def parse_ecospold1_xml(raw_xml: bytes, fallback_id: str) -> DbProcessDetail | N
                 is_input=is_input,
                 is_elementary=is_elementary,
                 location=ex_loc,
+                uncertainty_type=unc_type,
+                sd95=sd95,
+                pedigree=pedigree,
             )
         )
 

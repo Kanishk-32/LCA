@@ -14,6 +14,7 @@ from ecolens.engine.matrices import LcaMatrices, build_matrices
 from ecolens.engine.parameters import resolve_diagram_parameters
 from ecolens.engine.solver import LcaSolution, solve_lca
 from ecolens.graph import is_biosphere_edge, is_waste_treatment_edge, parse_diagram
+from ecolens.graph.parser import expand_sub_diagrams
 from ecolens.models import ImpactMethod, ProjectDiagram
 from ecolens.units import UnitError, convert
 
@@ -251,6 +252,7 @@ def run_lca(
     """Build matrices, solve the LCA system, and return full contributions and category scores."""
     from ecolens.data_io.library import load_flow_ghg_categories
 
+    diagram = expand_sub_diagrams(diagram)
     diagram = resolve_diagram_parameters(diagram)
     flow_cats = load_flow_ghg_categories()
     active_region = region or diagram.project.grid_region

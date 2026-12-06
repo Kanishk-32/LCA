@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ecolens.models.flow import FlowKind
 from ecolens.models.parameters import EdgeUncertainty
+
+DataType = Literal["measured", "calculated", "estimated", "generic"]
 
 
 class Edge(BaseModel):
@@ -21,6 +23,8 @@ class Edge(BaseModel):
     amount: float = Field(..., ge=0.0)
     unit: str = Field(..., min_length=1)
     source: Optional[str] = None
+    data_type: Optional[DataType] = None
+    license: Optional[str] = None
     notes: Optional[str] = None
     formula: Optional[str] = None
     allocation_factor: Optional[float] = Field(default=None, ge=0.0, le=1.0)

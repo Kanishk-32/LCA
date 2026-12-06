@@ -16,11 +16,20 @@ class UnknownRegionError(ValueError):
 class GridFactor:
     """CO2-equivalent intensity of a power grid, in kg CO2e per kWh."""
 
-    def __init__(self, region: str, co2_per_mwh: float, source: Optional[str]):
+    def __init__(
+        self,
+        region: str,
+        co2_per_mwh: float,
+        source: Optional[str],
+        data_type: Optional[str] = None,
+        license: Optional[str] = None,
+    ):
         self.region = region
         self.co2_per_mwh = float(co2_per_mwh)
         self.co2_per_kwh = self.co2_per_mwh / 1000.0
         self.source = source
+        self.data_type = data_type
+        self.license = license
 
 
 def get_grid_region() -> str:
@@ -61,7 +70,13 @@ def load_grid_factors(data_dir: Optional[Path] = None) -> dict[str, GridFactor]:
                 co2_per_mwh = float(row["co2_per_mwh"])
             except (TypeError, ValueError):
                 continue
-            factors[region] = GridFactor(region, co2_per_mwh, row.get("source"))
+            factors[region] = GridFactor(
+                region,
+                co2_per_mwh,
+                row.get("source"),
+                data_type=(row.get("data_type") or None),
+                license=(row.get("license") or None),
+            )
     return factors
 
 

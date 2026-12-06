@@ -1,7 +1,8 @@
 import { downloadTextFile, formatNumber, slugifyId } from "./utils.js";
 
-export function buildMarkdownReport(diagram, calculation, comparison = null) {
+export function buildMarkdownReport(diagram, calculation, comparison = null, extra = null) {
   const { solution, contributions } = calculation.result;
+  const stamp = calculation.stamp;
   const fu = diagram.project.functional_unit;
   const fuNode = diagram.nodes.find((n) => n.id === fu.node);
   const lines = [];
@@ -9,6 +10,7 @@ export function buildMarkdownReport(diagram, calculation, comparison = null) {
   lines.push(`# EcoLens LCA Report: ${diagram.project.name}`);
   lines.push("");
   lines.push(`- **Functional Unit:** ${formatNumber(fu.amount)} ${fu.unit} (${fuNode ? fuNode.name : fu.node})`);
+  lines.push(`- **System Scope:** ${diagram.project.scope || "All active nodes"}`);
   lines.push(`- **Impact Method:** ${solution.method_name} (\`${solution.method_id}\`)`);
   if (calculation.grid_region) {
     lines.push(`- **Grid Region:** \`${calculation.grid_region}\``);
@@ -21,6 +23,12 @@ export function buildMarkdownReport(diagram, calculation, comparison = null) {
     lines.push(`- **Site-Specific Impact Share:** ${calculation.result.site_specific_share_pct.toFixed(1)}%`);
   }
   lines.push(`- **Data Notice:** ${calculation.data_notice}`);
+  if (stamp) {
+    lines.push(`- **Version Stamp:** EcoLens v${stamp.engine_version} | Data \`${stamp.data_version}\` | Project SHA-256 \`${(stamp.project_hash || "").slice(0, 12)}\` | ${stamp.calculated_at_utc}`);
+    if (stamp.method_source) {
+      lines.push(`- **Method Reference:** ${stamp.method_source}`);
+    }
+  }
   lines.push("");
 
   lines.push("## 1. Hotspot Contributions by Step");
@@ -80,11 +88,28 @@ export function buildMarkdownReport(diagram, calculation, comparison = null) {
     lines.push("");
   }
 
+  const unchar = solution.uncharacterized_flows || [];
+  lines.push("## 5. Completeness & Limitations");
+  lines.push("");
+  if (unchar.length) {
+    lines.push(`- **Uncharacterized Biosphere Flows in ${solution.method_id}:** ${unchar.join(", ")}`);
+  } else {
+    lines.push("- **Missing Characterization Factors:** None (100% of active biosphere flows characterized).");
+  }
+  if (extra?.interpretation_checklist?.length) {
+    for (const item of extra.interpretation_checklist) {
+      lines.push(`- **${item.title} (${item.status ? "PASS" : "REVIEW"}):** ${item.detail}`);
+    }
+  }
+  lines.push("");
+  lines.push(`> **Methodological Disclaimer:** ${stamp?.disclaimer || "LCIA results indicate relative, potential environmental impacts and are not automatically ISO 14040/44 compliant without critical review."}`);
+  lines.push("");
+
   return lines.join("\n");
 }
 
-export function exportMarkdownReport(diagram, calculation, comparison = null) {
-  const md = buildMarkdownReport(diagram, calculation, comparison);
+export function exportMarkdownReport(diagram, calculation, comparison = null, extra = null) {
+  const md = buildMarkdownReport(diagram, calculation, comparison, extra);
   const filename = `${slugifyId(diagram.project.name, "ecolens_report")}_report.md`;
   downloadTextFile(filename, md, "text/markdown");
   return filename;

@@ -1,5 +1,6 @@
+import { api } from "../api.js";
 import { store } from "../state.js";
-import { escapeHtml, formatNumber } from "../utils.js";
+import { escapeHtml, formatNumber, showToast } from "../utils.js";
 
 function renderProjectProperties(panel, titleEl, clearBtn) {
   titleEl.textContent = "Project Settings";
@@ -255,6 +256,23 @@ function renderNodeProperties(panel, titleEl, clearBtn, nodeId) {
     </div>
 
     ${
+      node.type === "process"
+        ? `
+      <details style="margin: 8px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--bg-subtle);">
+        <summary style="cursor: pointer; font-size: 0.78rem; font-weight: 650;">Sub-Process Model (${node.sub_diagram?.nodes?.length || 0} nested steps)</summary>
+        <div style="display: grid; gap: 6px; margin-top: 8px;">
+          <textarea id="prop-node-subdiag" class="textarea mono" rows="4" placeholder='{"nodes":[...],"edges":[...]}' style="font-size:0.72rem;">${node.sub_diagram ? escapeHtml(JSON.stringify(node.sub_diagram, null, 2)) : ""}</textarea>
+          <div style="display:flex;gap:6px;">
+            <button id="prop-node-subdiag-save" class="btn btn-sm" type="button" style="flex:1;">Apply Sub-Process JSON</button>
+            ${node.sub_diagram ? `<button id="prop-node-subdiag-clear" class="btn btn-sm btn-ghost" type="button">Clear</button>` : ""}
+          </div>
+        </div>
+      </details>
+    `
+        : ""
+    }
+
+    ${
       node.type === "boundary"
         ? `
       <div class="field-row">
@@ -361,6 +379,29 @@ function renderNodeProperties(panel, titleEl, clearBtn, nodeId) {
       if (n) n.notes = e.target.value || null;
     });
   });
+  panel.querySelector("#prop-node-subdiag-save")?.addEventListener("click", () => {
+    const raw = panel.querySelector("#prop-node-subdiag")?.value.trim();
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) {
+        throw new Error("Sub-diagram JSON must have 'nodes' and 'edges' arrays.");
+      }
+      store.mutate((d) => {
+        const n = d.nodes.find((x) => x.id === node.id);
+        if (n) n.sub_diagram = parsed;
+      });
+      showToast(`Applied sub-process (${parsed.nodes.length} nested steps).`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+  panel.querySelector("#prop-node-subdiag-clear")?.addEventListener("click", () => {
+    store.mutate((d) => {
+      const n = d.nodes.find((x) => x.id === node.id);
+      if (n) n.sub_diagram = null;
+    });
+  });
   panel.querySelector("#prop-node-width")?.addEventListener("change", (e) => {
     const val = Number(e.target.value);
     if (Number.isFinite(val) && val >= 120) {
@@ -463,6 +504,22 @@ function renderEdgeProperties(panel, titleEl, clearBtn, edgeIndex) {
       <label for="prop-edge-source">Data source</label>
       <input id="prop-edge-source" class="input" type="text" placeholder="e.g. Utility bill, IPCC AR6" value="${escapeHtml(edge.source || "")}" />
     </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="prop-edge-datatype">Data type</label>
+        <select id="prop-edge-datatype" class="select">
+          <option value="" ${!edge.data_type ? "selected" : ""}>Unspecified</option>
+          <option value="measured" ${edge.data_type === "measured" ? "selected" : ""}>Measured</option>
+          <option value="calculated" ${edge.data_type === "calculated" ? "selected" : ""}>Calculated</option>
+          <option value="estimated" ${edge.data_type === "estimated" ? "selected" : ""}>Estimated</option>
+          <option value="generic" ${edge.data_type === "generic" ? "selected" : ""}>Generic DB</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="prop-edge-license">License</label>
+        <input id="prop-edge-license" class="input" type="text" placeholder="e.g. Open starter, BAFU" value="${escapeHtml(edge.license || "")}" />
+      </div>
+    </div>
 
     <div class="field">
       <label for="prop-edge-notes">Notes</label>
@@ -501,6 +558,17 @@ function renderEdgeProperties(panel, titleEl, clearBtn, edgeIndex) {
             <label for="prop-edge-sd">SD %</label>
             <input id="prop-edge-sd" class="input mono" type="number" step="1" min="0" max="200" value="${edge.uncertainty?.sd_pct ?? 10}" />
           </div>
+        </div>
+        <div style="border-top:1px dashed var(--border);padding-top:6px;">
+          <div style="font-size:0.72rem;color:var(--text-secondary);margin-bottom:4px;">Pedigree DQI (1=best, 5=poor; reads pedigree_matrix.csv)</div>
+          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:6px;">
+            <input id="dqi-rel" class="input mono" type="number" min="1" max="5" value="2" title="Reliability (1-5)" style="padding:3px 4px;font-size:0.74rem;" />
+            <input id="dqi-comp" class="input mono" type="number" min="1" max="5" value="2" title="Completeness (1-5)" style="padding:3px 4px;font-size:0.74rem;" />
+            <input id="dqi-temp" class="input mono" type="number" min="1" max="5" value="2" title="Temporal (1-5)" style="padding:3px 4px;font-size:0.74rem;" />
+            <input id="dqi-geo" class="input mono" type="number" min="1" max="5" value="2" title="Geographical (1-5)" style="padding:3px 4px;font-size:0.74rem;" />
+            <input id="dqi-tech" class="input mono" type="number" min="1" max="5" value="2" title="Technological (1-5)" style="padding:3px 4px;font-size:0.74rem;" />
+          </div>
+          <button id="btn-apply-dqi" class="btn btn-sm" type="button" style="width:100%;">Compute SD% from DQI Pedigree</button>
         </div>
       </div>
     </details>
@@ -559,6 +627,36 @@ function renderEdgeProperties(panel, titleEl, clearBtn, edgeIndex) {
     store.mutate((d) => {
       if (d.edges[edgeIndex]) d.edges[edgeIndex].source = e.target.value || null;
     });
+  });
+  panel.querySelector("#prop-edge-datatype")?.addEventListener("change", (e) => {
+    store.mutate((d) => {
+      if (d.edges[edgeIndex]) d.edges[edgeIndex].data_type = e.target.value || null;
+    });
+  });
+  panel.querySelector("#prop-edge-license")?.addEventListener("change", (e) => {
+    store.mutate((d) => {
+      if (d.edges[edgeIndex]) d.edges[edgeIndex].license = e.target.value.trim() || null;
+    });
+  });
+  panel.querySelector("#btn-apply-dqi")?.addEventListener("click", async () => {
+    const score = {
+      reliability: Number(panel.querySelector("#dqi-rel")?.value) || 2,
+      completeness: Number(panel.querySelector("#dqi-comp")?.value) || 2,
+      temporal: Number(panel.querySelector("#dqi-temp")?.value) || 2,
+      geographical: Number(panel.querySelector("#dqi-geo")?.value) || 2,
+      technological: Number(panel.querySelector("#dqi-tech")?.value) || 2,
+    };
+    try {
+      const resp = await api.assessQuality([score]);
+      const item = resp.results?.[0];
+      if (!item) return;
+      store.mutate((d) => {
+        if (d.edges[edgeIndex]) d.edges[edgeIndex].uncertainty = item.uncertainty;
+      });
+      showToast(`Applied Pedigree uncertainty (GSD95=${item.gsd95}, SD=${item.sd_pct}%).`);
+    } catch (err) {
+      showToast(err.message);
+    }
   });
 
   panel.querySelector("#prop-edge-notes").addEventListener("change", (e) => {

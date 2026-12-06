@@ -5,6 +5,8 @@ import { FlowCanvas } from "./editor/canvas.js";
 import { autoLayoutDiagram } from "./editor/layout.js";
 import { renderLibraryPanel } from "./editor/library-panel.js";
 import { renderPropertiesPanel } from "./editor/properties.js";
+import { renderExplainView } from "./explain.js";
+import { openGlossaryModal, renderProvenanceStampBanner } from "./provenance.js";
 import { buildMarkdownReport, exportMarkdownReport } from "./report.js";
 import { renderCompareView } from "./results/compare.js";
 import { renderHotspots } from "./results/hotspots.js";
@@ -97,26 +99,80 @@ function renderReportTab(container) {
   }
 
   const md = buildMarkdownReport(store.diagram, store.calculation, store.comparison);
+  const stampBanner = renderProvenanceStampBanner(store.calculation.stamp);
   container.innerHTML = `
+    ${stampBanner}
     <div class="card" style="display: grid; gap: 12px;">
       <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;" class="no-print">
         <div>
-          <strong>Export LCA Report</strong>
+          <strong>Export LCA Report &amp; Open Formats</strong>
           <div style="font-size: 0.82rem; color: var(--text-secondary);">
-            Download Markdown or print directly to PDF.
+            Download Markdown, CSV results, openLCA JSON-LD, or print to PDF.
           </div>
         </div>
-        <div style="display: flex; gap: 8px;">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="btn btn-sm" id="btn-export-csv" type="button">Download CSV</button>
+          <button class="btn btn-sm" id="btn-export-jsonld" type="button">Export openLCA JSON-LD</button>
           <button class="btn btn-sm" id="btn-export-md" type="button">Download Markdown (.md)</button>
           <button class="btn btn-sm btn-primary" id="btn-print-pdf" type="button">Print / Save PDF</button>
         </div>
       </div>
-      <pre class="mono" style="margin: 0; padding: 14px; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow-x: auto; font-size: 0.8rem; line-height: 1.5; white-space: pre-wrap;">${escapeHtml(md)}</pre>
+      <div id="report-checklist-host"></div>
+      <pre id="report-md-preview" class="mono" style="margin: 0; padding: 14px; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow-x: auto; font-size: 0.8rem; line-height: 1.5; white-space: pre-wrap;">${escapeHtml(md)}</pre>
     </div>
   `;
 
+  let latestReportPayload = null;
+  api.generateReport(store.diagram)
+    .then((rep) => {
+      latestReportPayload = rep;
+      const list = rep.interpretation_checklist || [];
+      const clHost = container.querySelector("#report-checklist-host");
+      const previewEl = container.querySelector("#report-md-preview");
+      if (clHost && list.length) {
+        clHost.innerHTML = `
+          <div style="display:grid;gap:6px;margin-bottom:4px;">
+            <div class="panel-title">ISO Interpretation Checklist</div>
+            ${list
+              .map(
+                (item) => `
+              <div style="display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-subtle);font-size:0.8rem;">
+                <span><strong style="color:${item.status ? "var(--ok)" : "var(--warn)"};">${item.status ? "✔" : "⚠"}</strong> ${escapeHtml(item.title)}</span>
+                <span style="color:var(--text-secondary);">${escapeHtml(item.detail)}</span>
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+        `;
+      }
+      if (previewEl) {
+        previewEl.textContent = buildMarkdownReport(store.diagram, store.calculation, store.comparison, latestReportPayload);
+      }
+    })
+    .catch(() => {});
+
+  container.querySelector("#btn-export-csv")?.addEventListener("click", async () => {
+    try {
+      const res = await api.exportCsv(store.diagram, store.calculation);
+      downloadTextFile(res.filename, res.csv, "text/csv");
+      showToast(`Downloaded ${res.filename}`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+  container.querySelector("#btn-export-jsonld")?.addEventListener("click", async () => {
+    try {
+      const doc = await api.exportJsonLd(store.diagram);
+      const filename = `${slugifyId(store.diagram.project.name, "ecolens")}_olca.jsonld`;
+      downloadTextFile(filename, JSON.stringify(doc, null, 2), "application/ld+json");
+      showToast(`Exported ${filename}`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
   container.querySelector("#btn-export-md")?.addEventListener("click", () => {
-    const filename = exportMarkdownReport(store.diagram, store.calculation, store.comparison);
+    const filename = exportMarkdownReport(store.diagram, store.calculation, store.comparison, latestReportPayload);
     showToast(`Downloaded ${filename}`);
   });
   container.querySelector("#btn-print-pdf")?.addEventListener("click", () => {
@@ -201,6 +257,7 @@ function renderResultsView() {
   const tabs = [
     { id: "hotspots", label: "Hotspots & Flows" },
     { id: "sankey", label: "Sankey Diagram" },
+    { id: "explain", label: "Show the Math" },
     { id: "level2", label: "Sensitivity & Uncertainty" },
     { id: "compare", label: "Scenario Compare" },
     { id: "report", label: "Export Report" },
@@ -236,6 +293,11 @@ function renderResultsView() {
 
   const body = overlay.querySelector("#results-tab-body");
   if (!body) return;
+
+  if (store.resultsTab === "explain") {
+    renderExplainView(body);
+    return;
+  }
 
   if (store.resultsTab === "level2") {
     renderLevel2View(body);
@@ -408,6 +470,11 @@ function renderResultsView() {
     </div>
   `;
   body.appendChild(flowsCard);
+  if (calc.stamp) {
+    const stampWrap = document.createElement("div");
+    stampWrap.innerHTML = renderProvenanceStampBanner(calc.stamp);
+    if (stampWrap.firstElementChild) body.appendChild(stampWrap.firstElementChild);
+  }
 }
 
 function renderAll(reason) {
@@ -553,6 +620,8 @@ function bindTopbarAndShortcuts() {
     });
   });
 
+  document.getElementById("menu-glossary")?.addEventListener("click", openGlossaryModal);
+
   document.getElementById("btn-wizard")?.addEventListener("click", () => {
     openWizardModal({
       onRunCheck: runCheckAction,
@@ -659,6 +728,7 @@ function bindTopbarAndShortcuts() {
     if (event.key === "Escape") {
       document.getElementById("wizard-modal-backdrop")?.remove();
       document.getElementById("databases-modal-backdrop")?.remove();
+      document.getElementById("glossary-modal-backdrop")?.remove();
       if (store.connectMode) store.setConnectMode(false, null);
       else store.clearSelection();
       return;

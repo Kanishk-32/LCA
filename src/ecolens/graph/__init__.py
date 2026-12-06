@@ -1,6 +1,7 @@
 from ecolens.graph.balance import ProcessBalance, check_mass_balance
 from ecolens.graph.parser import (
     ParsedGraph,
+    expand_sub_diagrams,
     is_biosphere_edge,
     is_waste_treatment_edge,
     parse_diagram,
@@ -22,6 +23,7 @@ __all__ = [
     "apply_boundary_scope",
     "check_mass_balance",
     "effective_node_stage",
+    "expand_sub_diagrams",
     "is_biosphere_edge",
     "is_waste_treatment_edge",
     "parse_diagram",
