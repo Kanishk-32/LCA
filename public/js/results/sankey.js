@@ -1,4 +1,4 @@
-import { escapeHtml, formatNumber } from "../utils.js";
+import { escapeHtml, formatNumber } from "../utils.js?v=20261206";
 
 const KIND_FILL = {
   material: "#2dd4bf",

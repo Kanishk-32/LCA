@@ -1,6 +1,6 @@
-import { api } from "../api.js";
-import { store } from "../state.js";
-import { escapeHtml, formatNumber, showToast } from "../utils.js";
+import { api } from "../api.js?v=20261206";
+import { store } from "../state.js?v=20261206";
+import { escapeHtml, formatNumber, showToast } from "../utils.js?v=20261206";
 
 export async function renderCompareView(container) {
   if (!container || !store.diagram) return;

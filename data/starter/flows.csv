@@ -1,4 +1,15 @@
 id,name,kind,default_unit,density_kg_per_m3,ghg_category,balance_role,description,source
+raw_material,Raw material / feedstock,material,kg,,scope_3_cat1,,Generic raw material or resource input,starter_library
+component_part,Component / part,material,item,,scope_3_cat1,,Manufactured sub-component or unit part,starter_library
+packaging_input,Packaging material,material,kg,,scope_3_cat1,,Primary or secondary packaging input,starter_library
+intermediate_material,Intermediate output,material,kg,,,,Intermediate material passing between site steps,starter_library
+finished_product,Delivered product / output,material,kg,,,,Final product or service delivered to customer,starter_library
+recycled_material,Recycled / recovered material,material,kg,,scope_3_cat1,,Secondary recovered or recycled material flow,starter_library
+service_unit,Service / functional unit,material,item,,scope_3_cat1,,Count-based operational or service unit,starter_library
+electricity_grid,Electricity (grid),energy,MWh,,scope_2,,External grid electricity power input,Table 1
+renewable_electricity,Renewable electricity,energy,kWh,,scope_2,,Certified renewable electricity input,starter_library
+thermal_energy,Thermal heat / energy,energy,MJ,,scope_2,,Process heat or thermal energy demand,starter_library
+freight_transport,Freight transport,material,tkm,,scope_3_cat4,,Cargo transport service (weight × distance),starter_library
 wheat_flour,Wheat flour,material,kg,,scope_3_cat1,,Milled wheat flour input,starter_library
 water,Process water,material,L,1000.0,scope_3_cat1,,Municipal or process water,starter_library
 ocean_cooling_water,Ocean water for cooling system,material,ton,1025.0,scope_3_cat1,cooling_utility,Once-through seawater cooling input from nature,Table 1
@@ -23,9 +34,7 @@ urea_melt,Molten urea solution,material,ton,,,,Molten urea solution output from 
 urea,Granular urea,material,ton,,,,Finished granular urea,Table 1
 wastewater,Process wastewater,material,kg,1000.0,scope_3_cat5,,Wastewater sent to treatment plant,starter_library
 solid_waste,Solid process waste,material,kg,,scope_3_cat5,,Solid waste sent to waste management plant,starter_library
-electricity_grid,Electricity (high voltage),energy,MWh,,scope_2,,High-voltage electrical power input,Table 1
 process_heat,Process heat,energy,MJ,,scope_2,,Thermal energy from fuel combustion or steam,starter_library
-freight_transport,Road freight transport,material,tkm,,scope_3_cat4,,Truck freight service,starter_library
 co2_fossil,CO2 (to air),emission,ton,1.96,,combustion_emission,Carbon dioxide emitted to air,Table 1
 co_emission,CO (to air),emission,ton,,,combustion_emission,Carbon monoxide emitted to air,Table 1
 ch4_fossil,Methane (to air),emission,ton,,,,Methane emitted to air,Table 1

@@ -25,10 +25,12 @@ from ecolens.data_io import (
     export_diagram_jsonld,
     export_results_csv,
     get_available_grid_regions,
+    get_blueprint,
     get_grid_region,
     get_method,
     get_scope,
     get_template,
+    load_blueprints,
     load_flows,
     load_grid_factors,
     load_methods,
@@ -76,6 +78,15 @@ app = FastAPI(
     description="Stateless Level 1 LCA calculation and validation API.",
 )
 
+
+@app.middleware("http")
+async def _no_cache_static_assets(request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if not path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
 _raw_origins = os.environ.get("ECOLENS_CORS_ORIGINS", "*")
 _cors_origins = [origin.strip() for origin in _raw_origins.split(",") if origin.strip()]
 
@@ -101,6 +112,7 @@ def read_library(kind: str) -> Any:
         "processes": load_processes,
         "flows": load_flows,
         "units": load_units,
+        "blueprints": load_blueprints,
         "methods": lambda: list(load_methods().values()),
         "scopes": load_scopes,
         "grid_regions": lambda: [
@@ -114,13 +126,28 @@ def read_library(kind: str) -> Any:
             status_code=404,
             detail=(
                 f"Unknown library kind '{kind}'. Choose processes, flows, units, "
-                "methods, scopes, or grid_regions."
+                "blueprints, methods, scopes, or grid_regions."
             ),
         )
     try:
         return loader()
     except FileNotFoundError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.get("/api/blueprints", response_model=list[TemplateEntry])
+def read_blueprints() -> list[TemplateEntry]:
+    """Return generic lifecycle starting blueprints for any LCA use case."""
+    return load_blueprints()
+
+
+@app.get("/api/blueprints/{blueprint_id}", response_model=TemplateEntry)
+def read_blueprint(blueprint_id: str) -> TemplateEntry:
+    """Return a single generic starting blueprint by ID."""
+    try:
+        return get_blueprint(blueprint_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.get("/api/templates", response_model=list[TemplateEntry])
@@ -561,3 +588,11 @@ def api_get_glossary() -> list[dict[str, str]]:
 _PUBLIC_DIR = Path(__file__).resolve().parent.parent / "public"
 if _PUBLIC_DIR.exists():
     app.mount("/", StaticFiles(directory=str(_PUBLIC_DIR), html=True), name="static")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    port = int(os.environ.get("PORT", "8000"))
+    root_dir = str(Path(__file__).resolve().parent.parent)
+    uvicorn.run("api.index:app", host="127.0.0.1", port=port, reload=True, app_dir=root_dir)

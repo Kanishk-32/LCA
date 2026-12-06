@@ -637,3 +637,210 @@
     grid-template-rows: 220px minmax(260px, 1fr);
   }
 }
+
+
+/* ============================================================================
+   Upgraded Library Tabs, Chips, Flow Items & Structure Cards (Dark & Light)
+   ============================================================================ */
+
+.library-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+
+.library-tab {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 650;
+  padding: 6px 4px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.library-tab:hover {
+  color: var(--text-primary);
+}
+
+.library-tab.is-active {
+  background: var(--brand-soft);
+  border-color: rgba(167, 139, 250, 0.45);
+  color: var(--text-primary);
+}
+
+.library-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.library-chip {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.library-chip:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.library-chip.is-active {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--text-primary);
+}
+
+.library-hint {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 7px 9px;
+  margin-bottom: 12px;
+}
+
+.library-hint.is-highlighted {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--text-primary);
+}
+
+.library-empty {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin: 12px 0;
+}
+
+.palette-item.is-clickable,
+.palette-item.is-structure {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.palette-item-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.palette-unit-tag {
+  font-size: 0.69rem;
+  color: var(--text-muted);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+
+.palette-action-tag {
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--brand);
+  flex-shrink: 0;
+}
+
+.palette-item-sub {
+  font-size: 0.71rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-theme="light"] .palette-item {
+  background: var(--bg-surface);
+}
+
+:root[data-theme="light"] .palette-item:hover {
+  background: var(--bg-subtle);
+}
+
+:root[data-theme="light"] .library-chip {
+  background: var(--bg-surface);
+}
+
+:root[data-theme="light"] .library-tab.is-active,
+:root[data-theme="light"] .library-chip.is-active {
+  color: var(--brand-hover);
+}
+
+.library-offline-banner {
+  display: grid;
+  gap: 8px;
+  padding: 9px 10px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  background: var(--warn-soft);
+  font-size: 0.78rem;
+  color: var(--text-primary);
+}
+
+.library-db-cta {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.library-db-cta:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.palette-group-title.is-collapsible {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 2px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.15s ease;
+}
+
+.palette-group-title.is-collapsible:hover {
+  color: var(--text-primary);
+}
+
+.palette-cat-meta {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}

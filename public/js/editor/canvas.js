@@ -1,6 +1,6 @@
-import { store } from "../state.js";
-import { renderEdges } from "./edges.js";
-import { NODE_HEIGHT, NODE_WIDTH, renderNodes } from "./nodes.js";
+import { store } from "../state.js?v=20261206";
+import { renderEdges } from "./edges.js?v=20261206";
+import { NODE_HEIGHT, NODE_WIDTH, renderNodes } from "./nodes.js?v=20261206";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -88,10 +88,23 @@ export class FlowCanvas {
     const flows = store.library.flows || [];
     const units = store.library.units || [];
     const fallbackUnit = units[0]?.symbol || "kg";
+    const byId = new Map(flows.map((f) => [f.id, f]));
 
-    const isEmission = dst && (dst.type === "environment" || dst.type === "waste");
-    if (isEmission) {
-      const emissionFlow = flows.find((f) => f.kind === "emission");
+    if (dst?.type === "waste") {
+      const wasteFlow = byId.get("solid_waste") || flows.find((f) => f.id.includes("waste"));
+      return {
+        from: fromId,
+        to: toId,
+        flow: wasteFlow?.id || "solid_waste",
+        kind: "material",
+        amount: 0,
+        unit: wasteFlow?.default_unit || fallbackUnit,
+        source: "user entry",
+      };
+    }
+
+    if (dst?.type === "environment") {
+      const emissionFlow = byId.get("co2_fossil") || flows.find((f) => f.kind === "emission");
       return {
         from: fromId,
         to: toId,
@@ -103,15 +116,70 @@ export class FlowCanvas {
       };
     }
 
-    const isEnergySource = src && /electric|grid|heat|energy|power/i.test(`${src.id} ${src.name}`);
-    const preferredKind = isEnergySource ? "energy" : "material";
-    const matchedFlow = flows.find((f) => f.kind === preferredKind) || flows[0];
+    const srcHint = `${src?.id || ""} ${src?.name || ""}`;
+    if (src?.type === "transport") {
+      const freight = byId.get("freight_transport");
+      return {
+        from: fromId,
+        to: toId,
+        flow: freight?.id || "freight_transport",
+        kind: freight?.kind || "material",
+        amount: 0,
+        unit: freight?.default_unit || "tkm",
+        source: "user entry",
+      };
+    }
+
+    if (/electric|grid|power|solar|wind|renewable/i.test(srcHint)) {
+      const isRenew = /solar|wind|renewable/i.test(srcHint);
+      const energyFlow =
+        (isRenew ? byId.get("renewable_electricity") : byId.get("electricity_grid")) ||
+        flows.find((f) => f.kind === "energy");
+      return {
+        from: fromId,
+        to: toId,
+        flow: energyFlow?.id || "electricity_grid",
+        kind: "energy",
+        amount: 0,
+        unit: energyFlow?.default_unit === "MWh" ? "kWh" : energyFlow?.default_unit || "kWh",
+        source: "user entry",
+      };
+    }
+
+    if (/heat|steam|thermal|boiler/i.test(srcHint)) {
+      const heatFlow = byId.get("thermal_energy") || byId.get("process_heat");
+      return {
+        from: fromId,
+        to: toId,
+        flow: heatFlow?.id || "thermal_energy",
+        kind: "energy",
+        amount: 0,
+        unit: heatFlow?.default_unit || "MJ",
+        source: "user entry",
+      };
+    }
+
+    if (dst?.type === "product") {
+      const prodFlow = byId.get("finished_product");
+      return {
+        from: fromId,
+        to: toId,
+        flow: prodFlow?.id || "finished_product",
+        kind: "material",
+        amount: 0,
+        unit: store.diagram.project.functional_unit?.unit || prodFlow?.default_unit || fallbackUnit,
+        source: "user entry",
+      };
+    }
+
+    const preferredId = src?.type === "source" ? "raw_material" : "intermediate_material";
+    const matchedFlow = byId.get(preferredId) || flows.find((f) => f.kind === "material") || flows[0];
 
     return {
       from: fromId,
       to: toId,
-      flow: matchedFlow?.id || "material_flow",
-      kind: matchedFlow?.kind || preferredKind,
+      flow: matchedFlow?.id || preferredId,
+      kind: matchedFlow?.kind || "material",
       amount: 0,
       unit: matchedFlow?.default_unit || fallbackUnit,
       source: "user entry",

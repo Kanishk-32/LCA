@@ -1,5 +1,5 @@
-import { api } from "./api.js";
-import { escapeHtml } from "./utils.js";
+import { api } from "./api.js?v=20261206";
+import { escapeHtml } from "./utils.js?v=20261206";
 
 export function renderProvenanceStampBanner(stamp) {
   if (!stamp) return "";

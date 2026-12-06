@@ -8,7 +8,7 @@ dev:
 	.venv/bin/python -m uvicorn api.index:app --reload --port 8000
 
 dev-api:
-	uvicorn api.index:app --reload --port 8000
+	.venv/bin/python -m uvicorn api.index:app --reload --port 8000
 
 dev-ui:
 	cd public && python3 -m http.server 3000

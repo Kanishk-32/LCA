@@ -212,7 +212,14 @@ def _check_connectivity(parsed: ParsedGraph, issues: list[ValidationIssue]) -> N
                         node_id=node.id,
                     )
                 )
-            if not parsed.technosphere_outputs_of(node.id):
+            has_sink_output = any(
+                (t := parsed.nodes_by_id.get(edge.target_node)) is not None
+                and t.type in {"waste", "environment"}
+                for edge in outgoing
+            )
+            if not parsed.technosphere_outputs_of(node.id) and not (
+                node.stage == "grave" and has_sink_output
+            ):
                 issues.append(
                     ValidationIssue(
                         severity="warning",

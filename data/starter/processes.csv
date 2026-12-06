@@ -1,16 +1,27 @@
 id,name,node_type,default_unit,category,default_stage,description,source
-electricity_grid,Electricity grid,source,kWh,Energy,cradle,External grid electricity supply,starter_library
-natural_gas_supply,Natural gas supply,source,m3,Energy,cradle,External natural gas supply,starter_library
-raw_material_supply,Raw material supply,source,kg,Materials,cradle,Generic upstream raw material supply,starter_library
-water_supply,Water supply,source,L,Materials,cradle,Municipal or industrial water supply,starter_library
-road_transport,Truck transport,transport,tkm,Transport,gate,Heavy-duty road freight step,starter_library
-manufacturing_step,Manufacturing step,process,kg,Process,gate,Generic material conversion process,starter_library
-baking_oven,Baking oven,process,kg,Process,gate,Thermal baking process step,starter_library
-ammonia_plant,Ammonia plant,process,t,Process,gate,Steam reforming and ammonia synthesis,starter_library
-urea_plant,Urea plant,process,t,Process,gate,Urea synthesis and granulation,starter_library
-use_phase,Product use phase,process,kg,Downstream,use,Customer use or application stage (for Gate-to-Grave / Cradle-to-Grave),starter_library
-grave_disposal,End-of-life / Grave disposal,process,kg,Downstream,grave,Landfill, incineration, or recycling at end of life,starter_library
-final_product,Final product,product,kg,Product,gate,Delivered product defining the functional unit,starter_library
-environment,Environment,environment,kg,Sink,gate,Receiving air/water/soil environment for emissions,starter_library
-waste_sink,Waste / Water sink,waste,kg,Sink,grave,Receiving sink or downstream waste stream,starter_library
-system_boundary,System boundary,boundary,kg,Boundary,gate,Dashed boundary frame grouping foreground or background steps,starter_library
+raw_material_supply,Raw material / feedstock,source,kg,1. Inputs & Energy,cradle,Primary raw material or upstream feedstock input,starter_library
+component_supply,Sub-component / part,source,item,1. Inputs & Energy,cradle,Purchased component, assembly, or hardware module,starter_library
+packaging_material_supply,Packaging material,source,kg,1. Inputs & Energy,cradle,Cardboard, polymer, metal, or glass packaging input,starter_library
+electricity_grid,Grid electricity,source,kWh,1. Inputs & Energy,cradle,External grid electricity supply (region-configurable),starter_library
+renewable_energy,Renewable electricity,source,kWh,1. Inputs & Energy,cradle,Solar, wind, or certified renewable power input,starter_library
+thermal_heat_supply,Thermal heat / steam,source,MJ,1. Inputs & Energy,cradle,Process steam, hot water, or industrial thermal supply,starter_library
+fuel_supply,Fuel supply (gas / liquid),source,m3,1. Inputs & Energy,cradle,Natural gas, diesel, LPG, or biofuel input,starter_library
+water_supply,Water supply,source,L,1. Inputs & Energy,cradle,Municipal, deionized, or cooling water input,starter_library
+road_transport,Road / truck freight,transport,tkm,2. Transport & Logistics,gate,Road freight transport by truck or van,starter_library
+rail_transport,Rail freight,transport,tkm,2. Transport & Logistics,gate,Freight transport by electric or diesel rail,starter_library
+sea_transport,Sea / ocean shipping,transport,tkm,2. Transport & Logistics,gate,Container or bulk marine freight transport,starter_library
+air_transport,Air freight,transport,tkm,2. Transport & Logistics,gate,Air cargo logistics leg,starter_library
+preprocessing_step,Pre-processing / prep,process,kg,3. Core Operations,gate,Sorting, refining, machining, or pre-treatment stage,starter_library
+manufacturing_step,Core production / conversion,process,kg,3. Core Operations,gate,Primary manufacturing, processing, or transformation step,starter_library
+assembly_step,Assembly / formulation,process,item,3. Core Operations,gate,Combining parts, mixing, or final product build,starter_library
+packaging_step,Packaging & filling,process,kg,3. Core Operations,gate,Filling, boxing, palletizing, and gate preparation,starter_library
+service_operation,Service / digital operation,process,item,3. Core Operations,gate,Cloud compute, retail, facility, or operational service step,starter_library
+distribution_step,Distribution / retail,process,kg,4. Use & End-of-Life,use,Warehousing, cold chain, or customer delivery stage,starter_library
+use_phase,Customer use phase,process,kg,4. Use & End-of-Life,use,Operation, energy consumption, or maintenance during product life,starter_library
+recycling_loop,Reuse / recycling recovery,process,kg,4. Use & End-of-Life,grave,Refurbishment, material recovery, or closed-loop recycling,starter_library
+grave_disposal,End-of-life treatment,process,kg,4. Use & End-of-Life,grave,Landfill, incineration, composting, or wastewater treatment,starter_library
+final_product,Delivered product / service (FU),product,kg,5. Outputs & Boundaries,gate,Delivered output defining your study's functional unit,starter_library
+coproduct_output,Co-product / by-product,product,kg,5. Outputs & Boundaries,gate,Secondary marketable output for multi-output allocation,starter_library
+environment,Environment (emissions sink),environment,kg,5. Outputs & Boundaries,gate,Receiving air, water, or soil sink for direct emissions,starter_library
+waste_sink,Waste / effluent sink,waste,kg,5. Outputs & Boundaries,grave,Receiving downstream waste, scrap, or effluent stream,starter_library
+system_boundary,System boundary frame,boundary,kg,5. Outputs & Boundaries,gate,Visual frame grouping Foreground vs Background steps,starter_library

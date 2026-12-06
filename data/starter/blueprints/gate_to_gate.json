@@ -1,0 +1,24 @@
+{
+  "project": {
+    "name": "Gate-to-Gate Facility Structure",
+    "functional_unit": { "node": "site_output", "amount": 1, "unit": "kg" },
+    "method": "gwp100_ar6",
+    "scope": "gate_to_gate",
+    "description": "Two-stage facility starting structure for on-site factory operations and energy tracking. Replace placeholder values with site meter data."
+  },
+  "nodes": [
+    { "id": "feedstock", "type": "source", "name": "Incoming feedstock", "x": 60, "y": 100, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "site_power", "type": "source", "name": "Facility electricity", "x": 60, "y": 250, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "step_a", "type": "process", "name": "Preparation step", "x": 320, "y": 100, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "step_b", "type": "process", "name": "Finishing & inspection", "x": 580, "y": 100, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "site_output", "type": "product", "name": "Site gate output (FU)", "x": 840, "y": 100, "stage": "gate", "data_quality": "site_specific" },
+    { "id": "env", "type": "environment", "name": "Environment (direct emissions)", "x": 450, "y": 310, "stage": "gate", "data_quality": "site_specific" }
+  ],
+  "edges": [
+    { "from": "feedstock", "to": "step_a", "flow": "raw_material", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" },
+    { "from": "site_power", "to": "step_a", "flow": "electricity_grid", "kind": "energy", "amount": 1.0, "unit": "kWh", "source": "starting structure placeholder — replace with measured data" },
+    { "from": "site_power", "to": "step_b", "flow": "electricity_grid", "kind": "energy", "amount": 1.0, "unit": "kWh", "source": "starting structure placeholder — replace with measured data" },
+    { "from": "step_a", "to": "step_b", "flow": "intermediate_material", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" },
+    { "from": "step_b", "to": "site_output", "flow": "finished_product", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" }
+  ]
+}
