@@ -108,6 +108,24 @@ def check_mass_balance(
         )
         skipped = skipped_in + skipped_out
 
+        # Unit-referenced nodes (e.g. linked database sub-processes) specify inputs per reference_amount
+        # while downstream edges carry the total demanded mass; scale inputs to match output basis.
+        if (
+            node.reference_amount is not None
+            and node.reference_unit
+            and mass_in_kg > 0.0
+            and mass_out_kg > 0.0
+        ):
+            try:
+                if are_compatible(node.reference_unit, "kg"):
+                    ref_kg = convert(node.reference_amount, node.reference_unit, "kg")
+                    if ref_kg > 0.0:
+                        scale = mass_out_kg / ref_kg
+                        mass_in_kg *= scale
+                        emissions_out_kg *= scale
+            except UnitError:
+                pass
+
         if mass_in_kg == 0.0 and mass_out_kg == 0.0:
             continue
 

@@ -4,6 +4,8 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from ecolens.config import default_method_id
+
 
 class DatabaseInfo(BaseModel):
     """Metadata and runtime availability status of a local or packed LCA database."""
@@ -148,4 +150,4 @@ class ProcessToDiagramRequest(BaseModel):
     process_id: str
     amount: float = Field(default=1.0, gt=0.0)
     upstream_depth: int = Field(default=1, ge=0, le=3)
-    method: str = "gwp100_ar6"
+    method: str = Field(default_factory=default_method_id)

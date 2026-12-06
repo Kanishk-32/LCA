@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
@@ -9,6 +10,7 @@ import tempfile
 from typing import Optional
 import zipfile
 
+from ecolens.config import ecospold_db_id
 from ecolens.data_io.paths import get_data_dir
 from ecolens.databases.ecospold1 import iter_ecospold1_zip
 from ecolens.databases.lcia_results_xlsx import parse_bafu_lcia_results_zip
@@ -138,7 +140,20 @@ class DatabaseStore:
         self.databases_dir = self.data_root / "databases"
         self.packs_dir = self.data_root / "packs"
         self.index_path = self.databases_dir / ".index" / "ecolens_db.sqlite"
-        self.pack_path = self.packs_dir / "indorama_pack.sqlite"
+        # Pack location is configurable so deployments can ship any project-specific
+        # subset without baking a client name into the codebase.
+        pack_name = (os.environ.get("ECOLENS_PACK_NAME") or "ecolens_pack.sqlite").strip()
+        if pack_name.lower().endswith(".gz"):
+            pack_name = pack_name[:-3]
+        pack_path_env = (os.environ.get("ECOLENS_PACK_PATH") or "").strip()
+        if pack_path_env:
+            resolved = Path(pack_path_env).expanduser()
+            # Accept either the plain .sqlite master or the compressed .sqlite.gz.
+            if resolved.suffix.lower() == ".gz":
+                resolved = resolved.with_suffix("")
+            self.pack_path = resolved
+        else:
+            self.pack_path = self.packs_dir / (pack_name or "ecolens_pack.sqlite")
         self._initialized = False
         self._graph_cache: dict[str, tuple[dict[str, DbProcessDetail], dict[tuple[str, str], list[DbProcessSummary]]]] = {}
 
@@ -200,7 +215,7 @@ class DatabaseStore:
             fmt = _detect_zip_format(zp)
             if fmt == "unknown":
                 continue
-            db_id = "bafu_2026" if fmt == "ecospold1" else zp.stem.lower().replace(" ", "_")
+            db_id = ecospold_db_id() if fmt == "ecospold1" else zp.stem.lower().replace(" ", "_")
             sig = _file_sig(zp)
             if existing.get(db_id) == sig:
                 continue
@@ -258,14 +273,14 @@ class DatabaseStore:
                     "INSERT INTO databases VALUES (?,?,?,?,?,?,?,?,?)",
                     (
                         db_id,
-                        "BAFU-2026 v1 (EcoSpold v1)",
+                        f"{db_id} (EcoSpold v1)",
                         "ecospold1",
                         zp.name,
                         sig,
                         len(proc_rows),
                         0,
                         0,
-                        "Swiss FOEN / BAFU 2026 unit-process LCI library",
+                        "Unit-process LCI library indexed from an EcoSpold archive",
                     ),
                 )
 
@@ -401,14 +416,14 @@ class DatabaseStore:
                     "INSERT INTO databases VALUES (?,?,?,?,?,?,?,?,?)",
                     (
                         db_id,
-                        "BAFU-2026 v1 LCIA Benchmarks",
+                        f"{db_id} LCIA Benchmarks",
                         "lcia_xlsx",
                         zp.name,
                         sig,
                         len(bm_rows),
                         3,
                         0,
-                        "Pre-computed IPCC 2021, Ecological Scarcity 2021, and EF 3.1 results for cross-checking",
+                        "Pre-computed LCIA results for cross-checking",
                     ),
                 )
 
@@ -550,7 +565,7 @@ class DatabaseStore:
             ).fetchone()
             benchmarks = json.loads(bm_row["metrics_json"]) if bm_row else {}
 
-            if db_id == "bafu_2026" and self.databases_dir.exists():
+            if self.databases_dir.exists():
                 src_zip = next(
                     (
                         p
@@ -566,7 +581,9 @@ class DatabaseStore:
                         with zipfile.ZipFile(src_zip) as z:
                             entry_name = f"ecoSpold files/process_{process_id}.xml"
                             if entry_name in z.namelist():
-                                parsed_xml = parse_ecospold1_xml(z.read(entry_name), process_id)
+                                parsed_xml = parse_ecospold1_xml(
+                                    z.read(entry_name), process_id, db_id=db_id
+                                )
                                 if parsed_xml:
                                     exchanges = parsed_xml.exchanges
                     except Exception:

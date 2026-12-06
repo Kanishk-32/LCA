@@ -380,6 +380,7 @@ def _generate_background_emissions(
                             "amount": emission_amt,
                             "unit": bf.emission_unit,
                             "source": source,
+                            "data_type": "generic",
                         }
                     )
                 )

@@ -272,3 +272,61 @@ def test_real_database_and_api_endpoints() -> None:
     check_res = client.post("/api/check", json=diag)
     assert check_res.status_code == 200
     assert check_res.json()["valid"] is True
+
+
+def test_provider_subdiagram_linking_scales_and_balances() -> None:
+    client = TestClient(app)
+    hits = client.get("/api/databases/processes", params={"q": "polyethylene", "db_id": "bafu_2026", "limit": 1}).json()
+    assert hits
+    prov = hits[0]
+
+    sub_res = client.post(
+        "/api/databases/provider-subdiagram",
+        json={
+            "db_id": prov["db_id"],
+            "process_id": prov["process_id"],
+            "amount": 1.0,
+            "upstream_depth": 1,
+        },
+    )
+    assert sub_res.status_code == 200
+    sub = sub_res.json()
+    assert sub["provider_meta"]["db_id"] == prov["db_id"]
+    assert sub["provider_meta"]["process_id"] == prov["process_id"]
+    assert sub["exit_node"]
+
+    def make_parent(amount: float, unit: str) -> dict:
+        return {
+            "project": {
+                "name": "Linked Provider Scaling Test",
+                "functional_unit": {"node": "prod", "amount": amount, "unit": unit},
+                "method": "gwp100_ar6",
+            },
+            "nodes": [
+                {"id": "raw", "type": "source", "name": "Linked Input", "stage": "cradle", "sub_diagram": sub},
+                {"id": "step", "type": "process", "name": "Core Process", "stage": "gate"},
+                {"id": "prod", "type": "product", "name": "Final Product", "stage": "gate"},
+                {"id": "env", "type": "environment", "name": "Environment"},
+            ],
+            "edges": [
+                {"from": "raw", "to": "step", "flow": "raw_material", "kind": "material", "amount": amount, "unit": unit},
+                {"from": "step", "to": "prod", "flow": "finished_product", "kind": "material", "amount": amount, "unit": unit},
+            ],
+        }
+
+    p1 = make_parent(1.0, "kg")
+    p25 = make_parent(25.0, "kg")
+    p25_ton = make_parent(0.025, "t")
+
+    chk25 = client.post("/api/check", json=p25)
+    assert chk25.status_code == 200
+    assert chk25.json()["valid"] is True
+    assert not [i for i in chk25.json()["issues"] if i["severity"] in ("error", "warning")]
+
+    c1 = client.post("/api/calculate", json=p1).json()["result"]["solution"]["total_impact"]
+    c25 = client.post("/api/calculate", json=p25).json()["result"]["solution"]["total_impact"]
+    c25_t = client.post("/api/calculate", json=p25_ton).json()["result"]["solution"]["total_impact"]
+
+    assert c1 > 0.0
+    assert c25 == pytest.approx(25.0 * c1, rel=1e-6)
+    assert c25_t == pytest.approx(c25, rel=1e-6)

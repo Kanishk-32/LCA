@@ -38,7 +38,7 @@ process_heat,Process heat,energy,MJ,,scope_2,,Thermal energy from fuel combustio
 co2_fossil,CO2 (to air),emission,ton,1.96,,combustion_emission,Carbon dioxide emitted to air,Table 1
 co_emission,CO (to air),emission,ton,,,combustion_emission,Carbon monoxide emitted to air,Table 1
 ch4_fossil,Methane (to air),emission,ton,,,,Methane emitted to air,Table 1
-n2o,Nitrous oxide (to air),emission,kg,,,combustion_emission,Nitrous oxide emitted to air,IPCC AR6 / Indorama SR
+n2o,Nitrous oxide (to air),emission,kg,,,combustion_emission,Nitrous oxide emitted to air,IPCC AR6 / site measurements
 nh3_vent,NH3 (to air),emission,ton,,,,Ammonia emitted to air,Table 1
 nox,NOx (to air),emission,ton,,,combustion_emission,Nitrogen oxides emitted to air,Table 1
 pm,PM (to air),emission,ton,,,combustion_emission,Particulate matter emitted to air,Table 1

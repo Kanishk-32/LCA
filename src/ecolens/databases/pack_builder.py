@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from collections import deque
+import os
 from pathlib import Path
 import sqlite3
 from typing import Iterable, Optional
 
+from ecolens.config import ecospold_db_id
 from ecolens.databases.product_system import _pick_provider_from_cache
 from ecolens.databases.store import DatabaseStore, _SCHEMA_SQL
 
@@ -46,13 +48,22 @@ DEFAULT_METHODS = (
 )
 
 
+def _env_tuple(name: str, default: tuple[str, ...]) -> tuple[str, ...]:
+    """Read a comma-separated environment override, falling back to the default tuple."""
+    raw = os.environ.get(name)
+    if not raw:
+        return default
+    items = tuple(value.strip() for value in raw.split(",") if value.strip())
+    return items or default
+
+
 def build_compact_pack(
     store: DatabaseStore,
     output_path: Optional[Path] = None,
-    db_id: str = "bafu_2026",
-    seed_patterns: Iterable[str] = DEFAULT_SEED_PATTERNS,
-    target_geos: set[str] = DEFAULT_TARGET_GEOS,
-    method_names: Iterable[str] = DEFAULT_METHODS,
+    db_id: Optional[str] = None,
+    seed_patterns: Optional[Iterable[str]] = None,
+    target_geos: Optional[set[str]] = None,
+    method_names: Optional[Iterable[str]] = None,
     max_processes: int = 5500,
     max_depth: int = 20,
 ) -> Path:
@@ -63,10 +74,15 @@ def build_compact_pack(
     if out_path.exists():
         out_path.unlink()
 
+    db_id = db_id or ecospold_db_id()
     all_procs, by_name_unit = store.load_graph_cache(db_id)
+
+    seed_patterns = tuple(seed_patterns or _env_tuple("ECOLENS_PACK_SEEDS", DEFAULT_SEED_PATTERNS))
+    target_geos = set(target_geos or _env_tuple("ECOLENS_PACK_GEOS", tuple(sorted(DEFAULT_TARGET_GEOS))))
+    method_names = tuple(method_names or _env_tuple("ECOLENS_PACK_METHODS", DEFAULT_METHODS))
     patterns = tuple(p.lower() for p in seed_patterns)
 
-    # Seed with Indorama-relevant unit processes across target geographies.
+    # Seed with fertilizer/energy/chemical unit processes across target geographies.
     queue: deque[tuple[str, int]] = deque()
     selected: set[str] = set()
     seeds: set[str] = set()
@@ -178,7 +194,7 @@ def build_compact_pack(
                     out_path.name,
                     "pack",
                     len(selected_list),
-                    "Self-contained Indorama & fertilizer/energy/chemical subset pack for cloud deployment.",
+                    "Self-contained fertilizer/energy/chemical subset pack for cloud deployment.",
                 ),
             )
 

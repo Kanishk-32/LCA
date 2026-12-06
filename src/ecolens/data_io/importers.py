@@ -10,6 +10,7 @@ import zipfile
 
 from pydantic import BaseModel, Field
 
+from ecolens.config import default_method_id, default_scope_id, default_unit
 from ecolens.models import Edge, Node, ProjectDiagram
 
 
@@ -151,9 +152,9 @@ def parse_tabular_activity_bytes(
             {
                 "project": {
                     "name": Path(filename).stem if hasattr(__import__("pathlib"), "Path") else filename,
-                    "functional_unit": {"node": "final_product", "amount": 1.0, "unit": "kg"},
-                    "method": "gwp100_ar6",
-                    "scope": "cradle_to_gate",
+                    "functional_unit": {"node": "final_product", "amount": 1.0, "unit": default_unit()},
+                    "method": default_method_id(),
+                    "scope": default_scope_id(),
                     "description": f"Imported from {filename}",
                 },
                 "nodes": [],

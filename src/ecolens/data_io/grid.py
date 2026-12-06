@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import csv
-import os
 from pathlib import Path
 from typing import Optional
 
+from ecolens.config import default_grid_region
 from ecolens.data_io.paths import get_data_dir
 from ecolens.units import UnitError, convert
 
@@ -32,23 +32,30 @@ class GridFactor:
         self.license = license
 
 
+def _data_default_region(factors: dict[str, "GridFactor"]) -> str:
+    """Pick a default region from the loaded data instead of a magic literal."""
+    if not factors:
+        return "global_fossil"
+    if "global_fossil" in factors:
+        return "global_fossil"
+    return sorted(factors)[0]
+
+
 def get_grid_region() -> str:
-    """Return the active grid region id, from env, project settings, or the global default."""
-    env_region = os.environ.get("ECOLENS_GRID_REGION")
-    if env_region and env_region.strip():
-        return env_region.strip()
-    return "global_fossil"
+    """Return the active grid region id, from env, config, or the data default."""
+    env_region = default_grid_region()
+    if env_region:
+        return env_region
+    return _data_default_region(load_grid_factors())
 
 
 def get_grid_region_factor() -> GridFactor:
-    """Return the GridFactor for the active region, falling back to the global default."""
-    from ecolens.data_io.grid import grid_factor_for_region
-
+    """Return the GridFactor for the active region, falling back to the data default."""
     region = get_grid_region()
     try:
         return grid_factor_for_region(region)
     except UnknownRegionError:
-        return grid_factor_for_region("global_fossil")
+        return grid_factor_for_region(_data_default_region(load_grid_factors()))
 
 
 def get_available_grid_regions(data_dir: Optional[Path] = None) -> list[str]:
@@ -90,11 +97,11 @@ def grid_factor_for_region(region: str) -> GridFactor:
 
 
 def electricity_co2_per_mwh(region: str) -> float:
-    """Return kg CO2e per MWh for a grid region, falling back to the global default."""
+    """Return kg CO2e per MWh for a grid region, falling back to the data default."""
     try:
         return grid_factor_for_region(region).co2_per_mwh
     except UnknownRegionError:
-        default = grid_factor_for_region("global_fossil").co2_per_mwh
+        default = grid_factor_for_region(_data_default_region(load_grid_factors())).co2_per_mwh
         return default
 
 

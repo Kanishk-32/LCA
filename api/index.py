@@ -47,6 +47,7 @@ from ecolens.databases import (
     ProcessToDiagramRequest,
     ProductSystemRequest,
     ProductSystemResult,
+    build_provider_subdiagram,
     process_to_diagram,
     solve_database_process,
 )
@@ -358,6 +359,18 @@ def api_database_process_to_diagram(request: ProcessToDiagramRequest) -> Project
     store = _get_db_store()
     try:
         return process_to_diagram(store, request)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/databases/provider-subdiagram")
+def api_database_provider_subdiagram(request: ProcessToDiagramRequest) -> dict[str, Any]:
+    """Return a per-unit nested sub_diagram payload for linking a real DB provider onto a canvas node."""
+    store = _get_db_store()
+    try:
+        return build_provider_subdiagram(store, request)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:

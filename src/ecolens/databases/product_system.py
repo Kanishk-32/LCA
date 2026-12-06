@@ -4,6 +4,7 @@ from collections import defaultdict, deque
 import numpy as np
 from typing import Optional
 
+from ecolens.config import database_license, default_scope_id, geo_priority
 from ecolens.databases.schema import (
     DbExchange,
     DbProcessDetail,
@@ -211,11 +212,11 @@ def _pick_provider_from_cache(
     cands = by_name_unit.get((flow_name.lower(), unit)) or by_name_unit.get((flow_name.lower(), ""))
     if not cands:
         return None
-    geo_priority = [g for g in [location_hint, preferred_geo, "CH", "RER", "GLO", "DE"] if g]
+    geo_priority_list = [g for g in [location_hint, preferred_geo, *geo_priority()] if g]
     best = cands[0]
-    best_rank = len(geo_priority) + 1
+    best_rank = len(geo_priority_list) + 1
     for c in cands:
-        rank = geo_priority.index(c.geography) if c.geography in geo_priority else len(geo_priority)
+        rank = geo_priority_list.index(c.geography) if c.geography in geo_priority_list else len(geo_priority_list)
         if rank < best_rank:
             best = c
             best_rank = rank
@@ -599,7 +600,7 @@ def process_to_diagram(store: DatabaseStore, req: ProcessToDiagramRequest) -> Pr
                     "unit": ex_unit,
                     "source": f"{req.db_id} ({root.geography})",
                     "data_type": "generic",
-                    "license": "BAFU:2026 Terms of Use" if req.db_id == "bafu_2026" else None,
+                    "license": database_license(req.db_id),
                     "notes": f"Pedigree DQI: ({ex.pedigree})" if ex.pedigree else None,
                     "uncertainty": _unc_from_exchange(ex),
                 }
@@ -692,10 +693,55 @@ def process_to_diagram(store: DatabaseStore, req: ProcessToDiagramRequest) -> Pr
                     "name": f"{root.name} ({root.geography})" if root.geography else root.name,
                     "functional_unit": {"node": prod_node_id, "amount": req.amount, "unit": root_unit},
                     "method": req.method,
-                    "scope": "cradle_to_gate",
+                    "scope": default_scope_id(),
                     "description": f"Imported from {req.db_id} ({root.process_id}). {root.included_processes}".strip(),
                 },
                 "nodes": nodes,
                 "edges": edges,
             }
         )
+
+
+def build_provider_subdiagram(
+    store: DatabaseStore,
+    req: ProcessToDiagramRequest,
+) -> dict:
+    """Build a per-unit nested sub_diagram payload ready to embed inside a canvas node."""
+    unit_req = req.model_copy(update={"amount": 1.0})
+    diag = process_to_diagram(store, unit_req)
+    dumped = diag.model_dump(by_alias=True, exclude_none=True)
+
+    root_proc = store.get_process(req.db_id, req.process_id)
+    root_unit = _norm_db_unit(root_proc.unit) or "kg"
+
+    prod_ids = {n["id"] for n in dumped["nodes"] if n.get("type") == "product"}
+    root_node = next((n for n in dumped["nodes"] if n.get("type") == "process"), None)
+
+    kept_nodes = [n for n in dumped["nodes"] if n["id"] not in prod_ids]
+    kept_edges = [
+        e for e in dumped["edges"] if e.get("to") not in prod_ids and e.get("from") not in prod_ids
+    ]
+
+    if root_node is not None:
+        root_node["reference_amount"] = 1.0
+        root_node["reference_unit"] = root_unit
+        if not any(
+            e.get("to") == root_node["id"] and e.get("kind") != "emission" for e in kept_edges
+        ):
+            # Primary extraction/resource processes without upstream technosphere inputs act as sources
+            root_node["type"] = "source"
+            root_node["stage"] = "cradle"
+
+    return {
+        "nodes": kept_nodes,
+        "edges": kept_edges,
+        "entry_node": root_node["id"] if root_node else None,
+        "exit_node": root_node["id"] if root_node else None,
+        "provider_meta": {
+            "db_id": req.db_id,
+            "process_id": req.process_id,
+            "name": root_proc.name,
+            "geography": root_proc.geography,
+            "unit": root_unit,
+        },
+    }

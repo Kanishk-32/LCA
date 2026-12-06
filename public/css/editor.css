@@ -553,3 +553,44 @@
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
+
+.subdiagram-bar {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  z-index: 11;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 999px;
+  background: var(--glass-bg);
+  border: 1px solid var(--brand);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-md);
+}
+
+.subdiagram-path-text {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.node-sub-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  font-size: 0.68rem;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+:root[data-theme="light"] .node-sub-badge {
+  color: var(--brand-hover);
+}

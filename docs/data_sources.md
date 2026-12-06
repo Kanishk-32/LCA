@@ -14,10 +14,44 @@ EcoLens keeps all runtime factors external in CSV/JSON/database files and record
 | `grid_factors.csv` | Generic starter regional grids plus `*_bafu` regional grids solved from `BAFU-2026` | Open starter rows + BAFU:2026 Terms of Use (`Clause 2.1` study use; Clause 2.3 quotation included per row) |
 | `pedigree_matrix.csv` | DQI variance table mapping scores 1–5 to lognormal variance contributions | Weidema & Wesnaes (1996) / Frischknecht et al. (2007) Table 4.2 |
 
-## 2. Local LCA Databases (`data/databases/`, gitignored)
+## 2. Templates and Blueprints (`data/templates/`, `data/starter/blueprints/`)
+
+- **Blueprints** are structural starting skeletons. Their amounts are deliberate default placeholders so validation and mass balance can run; they are marked `data_quality: "generic"` and labelled "replace with measured data".
+- **Demo templates** (`ammonia_urea`, `bakery`, `packaging`, `urea_cradle_to_grave`) are illustrative examples built from generic/starter values. They are not site-specific inventories and must be replaced before external reporting.
+- **`granular_urea_boundaries`** is the exception: it is derived from a published source and is regression-tested against the published totals.
+
+## 3. Local LCA Databases (`data/databases/`, gitignored)
 
 Local archives dropped under `data/databases/` are indexed dynamically into SQLite (`data/databases/.index/ecolens_db.sqlite`) and excluded from Git/public redistribution per upstream licensing terms:
 
 - **BAFU-2026 EcoSpold v1 & Benchmarks:** Free for study/calculator execution under `BAFU:2026 Terms of Use` when not redistributed as a competing database (`data/packs/` is also gitignored locally).
 - **openLCA JSON-LD Methods:** Dynamically parsed (`lcia_methods/`, `lcia_categories/`, `flows/`, `unit_groups/`).
 - **Apache Derby `.zolca` Archives:** Inspected cleanly and reported with format status; export to openLCA JSON-LD `.zip` for full SQLite indexing.
+
+### Pack configuration
+
+The compact deployment pack and its build seeds are configurable, so no client/project name is baked into the code:
+
+| Environment variable | Purpose | Default |
+|---|---|---|
+| `ECOLENS_PACK_NAME` | Pack filename under `data/packs/` | `ecolens_pack.sqlite` |
+| `ECOLENS_PACK_PATH` | Absolute path to a pack `.sqlite` / `.sqlite.gz` | resolved from `ECOLENS_PACK_NAME` |
+| `ECOLENS_PACK_SEEDS` | Comma-separated unit-process name patterns | built-in fertilizer/energy/chemical set |
+| `ECOLENS_PACK_GEOS` | Comma-separated target geographies | built-in default set |
+| `ECOLENS_PACK_METHODS` | Comma-separated LCIA method names | built-in default method set |
+
+### Runtime defaults
+
+Calculation defaults are resolved from environment variables so deployments can change them without source edits:
+
+| Environment variable | Purpose | Default |
+|---|---|---|
+| `ECOLENS_DEFAULT_METHOD` | LCIA method for new/imported projects | `gwp100_ar6` |
+| `ECOLENS_DEFAULT_SCOPE` | Lifecycle boundary for new/imported projects | `cradle_to_gate` |
+| `ECOLENS_DEFAULT_UNIT` | Fallback functional-unit unit during import | `kg` |
+| `ECOLENS_GRID_REGION` | Active grid region | first region in `grid_factors.csv` |
+| `ECOLENS_GEO_PRIORITY` | Provider geography preference (comma-separated) | `CH,RER,GLO,DE` |
+| `ECOLENS_ECOSPOLD_DB_ID` | Canonical id assigned to indexed EcoSpold archives | `bafu_2026` |
+| `ECOLENS_DB_LICENSES` | License labels by database id (`id=Label;...`) | built-in map |
+
+The result provenance stamp hashes the contents of `data/starter/**/*.{csv,json}` to produce a `starter-<hash>` data version, so any factor edit changes the reported version automatically.

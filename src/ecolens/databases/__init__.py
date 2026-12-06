@@ -1,4 +1,8 @@
-from ecolens.databases.product_system import process_to_diagram, solve_database_process
+from ecolens.databases.product_system import (
+    build_provider_subdiagram,
+    process_to_diagram,
+    solve_database_process,
+)
 from ecolens.databases.schema import (
     DatabaseInfo,
     DbExchange,
@@ -29,6 +33,7 @@ __all__ = [
     "ProductSystemFlowResult",
     "ProductSystemRequest",
     "ProductSystemResult",
+    "build_provider_subdiagram",
     "process_to_diagram",
     "solve_database_process",
 ]

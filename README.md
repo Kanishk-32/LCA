@@ -922,7 +922,7 @@ Why cross-checking matters: published comparisons report that different LCA tool
 Notes:
 - This is an **independent implementation** of the standard LCA method. Do not copy code or databases from other tools without checking licenses.
 - Starter data is generic. Label results "generic data" unless site-specific data is entered.
-- The Indorama sustainability report can be used for context and sanity checks, but results must not be presented as Indorama's own.
+- Published sustainability reports can be used for context and sanity checks, but results must never be presented as any third party's own.
 
 ## 13. Local development
 

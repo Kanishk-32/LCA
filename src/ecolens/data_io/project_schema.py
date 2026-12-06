@@ -57,7 +57,7 @@ class CompareRequest(BaseModel):
 
     baseline: ProjectDiagram
     alternative: ProjectDiagram
-    grid_region: str = "global_fossil"
+    grid_region: Optional[str] = None
 
 
 class CalculateResponse(BaseModel):
@@ -66,7 +66,7 @@ class CalculateResponse(BaseModel):
     validation: ValidationReport
     result: CalculationResult
     data_notice: str
-    grid_region: str = "global_fossil"
+    grid_region: Optional[str] = None
     available_grid_regions: list[str] = Field(default_factory=list)
     stamp: Optional[ResultStamp] = None
 

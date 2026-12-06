@@ -25,11 +25,11 @@ export function createBlankDiagram(defaultMethodId = "", defaultUnit = "kg") {
       {
         from: "process_1",
         to: "product_1",
-        flow: "product",
+        flow: "finished_product",
         kind: "material",
-        amount: 1,
+        amount: 0,
         unit: defaultUnit,
-        source: "user entry",
+        source: "unset — enter a measured amount",
       },
     ],
   };
@@ -38,6 +38,7 @@ export function createBlankDiagram(defaultMethodId = "", defaultUnit = "kg") {
 class ProjectStore {
   constructor() {
     this.diagram = null;
+    this.subStack = [];
     this.apiOnline = true;
     this.baseline = this.loadBaselineFromStorage();
     this.library = {
@@ -78,9 +79,150 @@ class ProjectStore {
   }
 
   persist() {
-    if (this.diagram) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(this.diagram));
+    if (!this.diagram) return;
+    const rootSnapshot = this.getRootDiagramForSolve();
+    if (rootSnapshot) {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(rootSnapshot));
     }
+  }
+
+  isInSubDiagram() {
+    return this.subStack.length > 0;
+  }
+
+  _packSubDiagram(diag) {
+    const cleanNodes = deepClone(diag.nodes || []);
+    const cleanEdges = deepClone(diag.edges || []);
+    const packed = { nodes: cleanNodes, edges: cleanEdges };
+    if (diag._entryNode && cleanNodes.some((n) => n.id === diag._entryNode)) {
+      packed.entry_node = diag._entryNode;
+    }
+    if (diag._exitNode && cleanNodes.some((n) => n.id === diag._exitNode)) {
+      packed.exit_node = diag._exitNode;
+    }
+    if (diag._providerMeta) packed.provider_meta = deepClone(diag._providerMeta);
+    return packed;
+  }
+
+  getRootDiagramForSolve() {
+    if (!this.diagram) return null;
+    let current = deepClone(this.diagram);
+    for (let i = this.subStack.length - 1; i >= 0; i -= 1) {
+      const frame = this.subStack[i];
+      const parentCopy = deepClone(frame.parentDiagram);
+      const target = parentCopy.nodes.find((n) => n.id === frame.parentNodeId);
+      if (target) {
+        target.sub_diagram = this._packSubDiagram(current);
+      }
+      current = parentCopy;
+    }
+    return current;
+  }
+
+  enterSubDiagram(nodeId) {
+    if (!this.diagram) return false;
+    const node = this.diagram.nodes.find((n) => n.id === nodeId);
+    if (!node || !["process", "source", "transport"].includes(node.type)) return false;
+
+    const unit = node.reference_unit || this.diagram.project.functional_unit?.unit || "kg";
+    const existing = node.sub_diagram;
+    const subNodes = existing?.nodes?.length
+      ? deepClone(existing.nodes)
+      : [
+          {
+            id: "sub_prep",
+            type: "process",
+            name: "Prep / pre-step",
+            x: 120,
+            y: 140,
+            stage: node.stage || "gate",
+            data_quality: "site_specific",
+          },
+          {
+            id: "sub_main",
+            type: "process",
+            name: `${node.name} core`,
+            x: 420,
+            y: 140,
+            stage: node.stage || "gate",
+            data_quality: "site_specific",
+          },
+          {
+            id: "sub_env",
+            type: "environment",
+            name: "Environment",
+            x: 420,
+            y: 330,
+            stage: "gate",
+            data_quality: "generic",
+          },
+        ];
+    const subEdges = existing?.edges?.length
+      ? deepClone(existing.edges)
+      : [
+          {
+            from: "sub_prep",
+            to: "sub_main",
+            flow: "intermediate_material",
+            kind: "material",
+            amount: 0,
+            unit,
+            source: "unset — enter a measured amount",
+          },
+        ];
+
+    const fallbackExit =
+      existing?.exit_node || subNodes.find((n) => n.type === "process")?.id || subNodes[0].id;
+
+    this.subStack.push({
+      parentDiagram: deepClone(this.diagram),
+      parentNodeId: node.id,
+      parentNodeName: node.name,
+      parentUndoStack: this.undoStack,
+      parentRedoStack: this.redoStack,
+    });
+
+    this.undoStack = [];
+    this.redoStack = [];
+    this.selection = { type: null, id: null };
+    this.diagram = {
+      project: {
+        name: `${node.name} (Sub-Process)`,
+        functional_unit: { node: fallbackExit, amount: node.reference_amount || 1, unit },
+        method: this.diagram.project.method,
+        scope: null,
+        description: existing?.provider_meta?.name
+          ? `Linked database process: ${existing.provider_meta.name}`
+          : `Nested sub-process inside ${node.name}`,
+      },
+      nodes: subNodes,
+      edges: subEdges,
+      parameters: deepClone(this.diagram.parameters || []),
+      _entryNode: existing?.entry_node || null,
+      _exitNode: existing?.exit_node || null,
+      _providerMeta: existing?.provider_meta ? deepClone(existing.provider_meta) : null,
+    };
+    this.persist();
+    this.emit("diagram");
+    return true;
+  }
+
+  exitSubDiagram() {
+    if (!this.subStack.length || !this.diagram) return false;
+    const frame = this.subStack.pop();
+    const parent = deepClone(frame.parentDiagram);
+    const target = parent.nodes.find((n) => n.id === frame.parentNodeId);
+    if (target) {
+      target.sub_diagram = this._packSubDiagram(this.diagram);
+    }
+    this.undoStack = frame.parentUndoStack || [];
+    this.redoStack = frame.parentRedoStack || [];
+    this.selection = { type: "node", id: frame.parentNodeId };
+    this.diagram = parent;
+    this.calculation = null;
+    this.persist();
+    this.emit("diagram");
+    return true;
   }
 
   loadSavedDiagram() {
@@ -125,7 +267,10 @@ class ProjectStore {
     this.emit("library");
   }
 
-  setDiagram(diagram, { recordHistory = false, resetResults = true } = {}) {
+  setDiagram(diagram, { recordHistory = false, resetResults = true, clearSubStack = true } = {}) {
+    if (clearSubStack) {
+      this.subStack = [];
+    }
     if (recordHistory && this.diagram) {
       this.undoStack.push(deepClone(this.diagram));
       if (this.undoStack.length > MAX_HISTORY) this.undoStack.shift();

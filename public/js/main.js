@@ -92,6 +92,20 @@ function syncTopbar() {
     const labelMap = { clean: "Clean", full: "Full", minimal: "Minimal" };
     labelsBtn.textContent = `Labels: ${labelMap[store.labelMode] || "Clean"}`;
   }
+
+  const subBar = document.getElementById("subdiagram-breadcrumb");
+  const subText = document.getElementById("subdiagram-path-text");
+  if (subBar && subText) {
+    const inSub = store.isInSubDiagram();
+    subBar.classList.toggle("hidden", !inSub);
+    if (inSub) {
+      const names = [
+        ...store.subStack.map((f) => f.parentNodeName),
+        "Nested Canvas",
+      ];
+      subText.textContent = names.join(" ▸ ");
+    }
+  }
 }
 
 function renderReportTab(container) {
@@ -479,10 +493,18 @@ function renderResultsView() {
   }
 }
 
+function enterSubDiagram(nodeId) {
+  if (store.enterSubDiagram(nodeId)) {
+    store.setViewMode("editor");
+    canvas.fitToDiagram();
+    showToast("Opened sub-process canvas — click Back & Save when done.");
+  }
+}
+
 function renderAll(reason) {
   syncTopbar();
-  canvas.render();
-  renderPropertiesPanel();
+  canvas.render(enterSubDiagram);
+  renderPropertiesPanel({ onOpenSubDiagram: enterSubDiagram });
   if (reason === "library" || (reason === "selection" && getLibraryTab() === "flows")) {
     renderLibraryPanel(libraryHandlers);
   }
@@ -511,7 +533,8 @@ async function runCheckAction() {
 
 async function runCalculateAction() {
   try {
-    const response = await api.calculate(store.diagram);
+    const diag = store.getRootDiagramForSolve() || store.diagram;
+    const response = await api.calculate(diag);
     store.setValidation(response.validation);
     store.setCalculation(response);
     store.resultsTab = "hotspots";
@@ -578,6 +601,13 @@ function bindTopbarAndShortcuts() {
   document.getElementById("fu-pill")?.addEventListener("click", () => {
     store.setViewMode("editor");
     store.clearSelection();
+  });
+
+  document.getElementById("btn-exit-subdiagram")?.addEventListener("click", () => {
+    if (store.exitSubDiagram()) {
+      canvas.fitToDiagram();
+      showToast("Saved sub-process to parent node.");
+    }
   });
 
   document.getElementById("scope-select")?.addEventListener("change", (e) => {
@@ -914,27 +944,9 @@ const OFFLINE_STRUCTURAL_FLOWS = [
 ];
 
 function createInitialPlaceholderDiagram() {
-  return {
-    project: {
-      name: "Cradle-to-Gate Starting Structure",
-      functional_unit: { node: "final_product", amount: 1, unit: "kg" },
-      method: "gwp100_ar6",
-      scope: "cradle_to_gate",
-      description: "Generic cradle-to-gate starting skeleton. Replace placeholder values with measured data.",
-    },
-    nodes: [
-      { id: "raw_input", type: "source", name: "Raw material / feedstock", x: 80, y: 90, stage: "cradle", data_quality: "generic" },
-      { id: "energy_supply", type: "source", name: "Grid electricity", x: 80, y: 240, stage: "cradle", data_quality: "generic" },
-      { id: "core_process", type: "process", name: "Core production step", x: 380, y: 150, stage: "gate", data_quality: "site_specific" },
-      { id: "final_product", type: "product", name: "Delivered product (FU)", x: 680, y: 150, stage: "gate", data_quality: "site_specific" },
-      { id: "env", type: "environment", name: "Environment (direct emissions)", x: 380, y: 330, stage: "gate", data_quality: "generic" },
-    ],
-    edges: [
-      { from: "raw_input", to: "core_process", flow: "raw_material", kind: "material", amount: 1.0, unit: "kg", source: "starting structure placeholder" },
-      { from: "energy_supply", to: "core_process", flow: "electricity_grid", kind: "energy", amount: 1.0, unit: "kWh", source: "starting structure placeholder" },
-      { from: "core_process", to: "final_product", flow: "finished_product", kind: "material", amount: 1.0, unit: "kg", source: "starting structure placeholder" },
-    ],
-  };
+  // No fabricated quantities: start from the same empty scaffold as "New blank".
+  // The real cradle-to-gate blueprint replaces this as soon as the API loads.
+  return createBlankDiagram("gwp100_ar6", "kg");
 }
 
 function openDatabasesDialog() {
