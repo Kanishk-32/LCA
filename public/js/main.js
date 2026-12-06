@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { initChecksToggle, renderChecksDock, runChecksNow, scheduleLiveCheck } from "./checks.js";
+import { initCursorFlow } from "./cursor-flow.js";
 import { openDatabasesModal } from "./databases.js";
 import { FlowCanvas } from "./editor/canvas.js";
 import { autoLayoutDiagram } from "./editor/layout.js";
@@ -13,6 +14,7 @@ import { renderHotspots } from "./results/hotspots.js";
 import { renderLevel2View } from "./results/level2.js";
 import { renderSankey } from "./results/sankey.js";
 import { createBlankDiagram, store } from "./state.js";
+import { initThemeToggle } from "./theme.js";
 import { downloadTextFile, escapeHtml, formatNumber, showToast, slugifyId } from "./utils.js";
 import { openWizardModal } from "./wizard.js";
 
@@ -769,6 +771,11 @@ async function loadTemplateById(id) {
 }
 
 async function initApp() {
+  initThemeToggle(() => {
+    canvas.render();
+    renderResultsView();
+  });
+  initCursorFlow();
   initChecksToggle();
   bindTopbarAndShortcuts();
   store.subscribe((_, reason) => renderAll(reason));

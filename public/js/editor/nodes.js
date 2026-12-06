@@ -52,8 +52,10 @@ export function renderNodes({
   onCompleteConnect,
 }) {
   const layer = document.getElementById("canvas-nodes-layer");
+  const boundariesLayer = document.getElementById("canvas-boundaries-layer");
   if (!layer || !store.diagram) return;
   layer.innerHTML = "";
+  if (boundariesLayer) boundariesLayer.innerHTML = "";
 
   const fuNodeId = store.diagram.project.functional_unit?.node;
 
@@ -105,7 +107,7 @@ export function renderNodes({
         event.stopPropagation();
         store.select("node", node.id);
       });
-      layer.appendChild(el);
+      (boundariesLayer || layer).appendChild(el);
       continue;
     }
 

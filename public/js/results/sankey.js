@@ -1,18 +1,18 @@
 import { escapeHtml, formatNumber } from "../utils.js";
 
 const KIND_FILL = {
-  material: "#0ea5a4",
-  energy: "#f59e0b",
-  emission: "#e11d48",
+  material: "#2dd4bf",
+  energy: "#fbbf24",
+  emission: "#fb7185",
 };
 
 const NODE_FILL = {
-  source: "#0d9488",
-  process: "#334155",
-  transport: "#d97706",
-  product: "#2563eb",
-  environment: "#e11d48",
-  waste: "#9333ea",
+  source: "#14b8a6",
+  process: "#8b5cf6",
+  transport: "#f59e0b",
+  product: "#3b82f6",
+  environment: "#f43f5e",
+  waste: "#c084fc",
 };
 
 function computeNodeLayers(nodes, links) {
@@ -201,7 +201,7 @@ export function renderSankey(container, diagram, calculation) {
       return `
         <g class="sankey-node" data-sankey-node="${escapeHtml(node.id)}">
           <rect x="${x}" y="${y}" width="${nw}" height="${nh}" rx="4" fill="${fill}"></rect>
-          <text x="${textX}" y="${y + nh / 2 + 4}" text-anchor="${anchor}" font-size="12" font-weight="600" fill="#0f172a">
+          <text x="${textX}" y="${y + nh / 2 + 4}" text-anchor="${anchor}" font-size="12" font-weight="600" fill="currentColor">
             ${escapeHtml(node.name)}
           </text>
         </g>
@@ -217,7 +217,7 @@ export function renderSankey(container, diagram, calculation) {
       </div>
     </div>
     <div style="overflow-x: auto;">
-      <svg viewBox="0 0 ${width} ${height}" style="width: 100%; max-height: 400px; display: block;">
+      <svg viewBox="0 0 ${width} ${height}" style="width: 100%; max-height: 400px; display: block; color: var(--text-primary);">
         ${ribbonPaths}
         ${nodeElements}
       </svg>

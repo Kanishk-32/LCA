@@ -52,28 +52,30 @@ export async function openGlossaryModal() {
   try {
     const terms = await api.getGlossary();
     bodyEl.innerHTML = `
-      <table class="db-table">
-        <thead>
-          <tr>
-            <th>Term</th>
-            <th>Meaning</th>
-            <th>EcoLens Mapping</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${terms
-            .map(
-              (t) => `
+      <div class="db-table-wrap">
+        <table class="db-table">
+          <thead>
             <tr>
-              <td><strong>${escapeHtml(t.term)}</strong></td>
-              <td>${escapeHtml(t.meaning)}</td>
-              <td style="color:var(--text-secondary);">${escapeHtml(t.mapping)}</td>
+              <th>Term</th>
+              <th>Meaning</th>
+              <th>EcoLens Mapping</th>
             </tr>
-          `
-            )
-            .join("")}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            ${terms
+              .map(
+                (t) => `
+              <tr>
+                <td><strong>${escapeHtml(t.term)}</strong></td>
+                <td>${escapeHtml(t.meaning)}</td>
+                <td style="color:var(--text-secondary);">${escapeHtml(t.mapping)}</td>
+              </tr>
+            `
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
     `;
   } catch (err) {
     bodyEl.innerHTML = `<div style="color:var(--err);">${escapeHtml(err.message)}</div>`;

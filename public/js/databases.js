@@ -71,8 +71,8 @@ export async function openDatabasesModal({ onImportDiagram }) {
           </div>
         </section>
 
-        <section class="db-detail-pane">
-          <div id="db-process-detail" class="db-detail-scroll">
+        <section class="db-detail-pane" id="db-detail-pane">
+          <div class="db-detail-scroll">
             <div style="padding:18px;color:var(--text-secondary);font-size:0.86rem;">
               Select a unit process on the left to inspect its exchanges, pre-computed benchmarks, solve its full upstream product system (<code>s = A⁻¹f</code>), or import it onto the flow canvas.
             </div>
@@ -97,7 +97,7 @@ export async function openDatabasesModal({ onImportDiagram }) {
   const searchBtn = backdrop.querySelector("#db-search-btn");
   const listEl = backdrop.querySelector("#db-process-list");
   const countEl = backdrop.querySelector("#db-list-count");
-  const detailEl = backdrop.querySelector("#db-process-detail");
+  const detailEl = backdrop.querySelector("#db-detail-pane");
 
   const state = {
     methods: [],
@@ -163,12 +163,12 @@ export async function openDatabasesModal({ onImportDiagram }) {
     listEl.querySelectorAll(".db-proc-row").forEach((el) => {
       el.classList.toggle("is-selected", el.dataset.dbId === dbId && el.dataset.procId === processId);
     });
-    detailEl.innerHTML = `<div style="padding:16px;color:var(--text-secondary);font-size:0.84rem;">Loading process exchanges...</div>`;
+    detailEl.innerHTML = `<div class="db-detail-scroll"><div style="padding:16px;color:var(--text-secondary);font-size:0.84rem;">Loading process exchanges...</div></div>`;
     try {
       state.selectedDetail = await api.getDatabaseProcess(dbId, processId);
       renderDetail();
     } catch (err) {
-      detailEl.innerHTML = `<div style="padding:16px;color:var(--err);font-size:0.84rem;">${escapeHtml(err.message)}</div>`;
+      detailEl.innerHTML = `<div class="db-detail-scroll"><div style="padding:16px;color:var(--err);font-size:0.84rem;">${escapeHtml(err.message)}</div></div>`;
     }
   }
 
@@ -177,32 +177,34 @@ export async function openDatabasesModal({ onImportDiagram }) {
       return `<p style="font-size:0.8rem;color:var(--text-secondary);margin:6px 0 12px;">${escapeHtml(emptyMsg)}</p>`;
     }
     return `
-      <table class="db-table" style="margin-bottom:14px;">
-        <thead>
-          <tr>
-            <th>Flow</th>
-            <th>Category</th>
-            <th style="text-align:right;">Amount</th>
-            <th>Unit</th>
-            <th>Loc</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rows
-            .map(
-              (r) => `
-              <tr>
-                <td>${escapeHtml(r.flow_name)}</td>
-                <td style="color:var(--text-secondary);">${escapeHtml([r.category, r.sub_category].filter(Boolean).join(" / ") || "—")}</td>
-                <td class="mono" style="text-align:right;">${formatNumber(r.amount)}</td>
-                <td class="mono">${escapeHtml(r.unit)}</td>
-                <td>${escapeHtml(r.location || "—")}</td>
-              </tr>
-            `
-            )
-            .join("")}
-        </tbody>
-      </table>
+      <div class="db-table-wrap">
+        <table class="db-table">
+          <thead>
+            <tr>
+              <th>Flow</th>
+              <th>Category</th>
+              <th style="text-align:right;">Amount</th>
+              <th>Unit</th>
+              <th>Loc</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows
+              .map(
+                (r) => `
+                <tr>
+                  <td>${escapeHtml(r.flow_name)}</td>
+                  <td style="color:var(--text-secondary);">${escapeHtml([r.category, r.sub_category].filter(Boolean).join(" / ") || "—")}</td>
+                  <td class="mono" style="text-align:right;white-space:nowrap;">${formatNumber(r.amount)}</td>
+                  <td class="mono" style="white-space:nowrap;">${escapeHtml(r.unit)}</td>
+                  <td>${escapeHtml(r.location || "—")}</td>
+                </tr>
+              `
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
     `;
   }
 
@@ -239,84 +241,90 @@ export async function openDatabasesModal({ onImportDiagram }) {
       </div>
 
       <h4 style="margin:12px 0 6px;font-size:0.84rem;">Impact Categories (${solve.category_scores.length})</h4>
-      <table class="db-table" style="margin-bottom:14px;">
-        <thead>
-          <tr>
-            <th>Category</th>
-            <th style="text-align:right;">Calculated</th>
-            <th>Unit</th>
-            <th style="text-align:right;">BAFU Benchmark</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${solve.category_scores
-            .map(
-              (c) => `
-              <tr>
-                <td style="font-weight:${c.category_name === solve.primary_category ? "700" : "500"};">${escapeHtml(c.category_name)}</td>
-                <td class="mono" style="text-align:right;">${formatNumber(c.total_impact)}</td>
-                <td class="mono">${escapeHtml(c.unit)}</td>
-                <td class="mono" style="text-align:right;color:var(--text-secondary);">${c.benchmark_impact != null ? formatNumber(c.benchmark_impact) : "—"}</td>
-              </tr>
-            `
-            )
-            .join("")}
-        </tbody>
-      </table>
+      <div class="db-table-wrap">
+        <table class="db-table">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th style="text-align:right;">Calculated</th>
+              <th>Unit</th>
+              <th style="text-align:right;">BAFU Benchmark</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${solve.category_scores
+              .map(
+                (c) => `
+                <tr>
+                  <td style="font-weight:${c.category_name === solve.primary_category ? "700" : "500"};">${escapeHtml(c.category_name)}</td>
+                  <td class="mono" style="text-align:right;white-space:nowrap;">${formatNumber(c.total_impact)}</td>
+                  <td class="mono">${escapeHtml(c.unit)}</td>
+                  <td class="mono" style="text-align:right;white-space:nowrap;color:var(--text-secondary);">${c.benchmark_impact != null ? formatNumber(c.benchmark_impact) : "—"}</td>
+                </tr>
+              `
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
 
       <h4 style="margin:12px 0 6px;font-size:0.84rem;">Top Upstream Process Contributors</h4>
-      <table class="db-table" style="margin-bottom:14px;">
-        <thead>
-          <tr>
-            <th>Process</th>
-            <th>Geo</th>
-            <th style="text-align:right;">Scaling</th>
-            <th style="text-align:right;">Impact</th>
-            <th style="text-align:right;">Share</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${(solve.top_processes || [])
-            .map(
-              (tp) => `
-              <tr>
-                <td>${escapeHtml(tp.name)}</td>
-                <td>${escapeHtml(tp.geography || "—")}</td>
-                <td class="mono" style="text-align:right;">${formatNumber(tp.scaling_factor)} ${escapeHtml(tp.unit)}</td>
-                <td class="mono" style="text-align:right;">${formatNumber(tp.impact)}</td>
-                <td class="mono" style="text-align:right;">${tp.share_pct.toFixed(1)}%</td>
-              </tr>
-            `
-            )
-            .join("")}
-        </tbody>
-      </table>
+      <div class="db-table-wrap">
+        <table class="db-table">
+          <thead>
+            <tr>
+              <th>Process</th>
+              <th>Geo</th>
+              <th style="text-align:right;">Scaling</th>
+              <th style="text-align:right;">Impact</th>
+              <th style="text-align:right;">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(solve.top_processes || [])
+              .map(
+                (tp) => `
+                <tr>
+                  <td>${escapeHtml(tp.name)}</td>
+                  <td>${escapeHtml(tp.geography || "—")}</td>
+                  <td class="mono" style="text-align:right;white-space:nowrap;">${formatNumber(tp.scaling_factor)} ${escapeHtml(tp.unit)}</td>
+                  <td class="mono" style="text-align:right;white-space:nowrap;">${formatNumber(tp.impact)}</td>
+                  <td class="mono" style="text-align:right;white-space:nowrap;">${tp.share_pct.toFixed(1)}%</td>
+                </tr>
+              `
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
 
       <h4 style="margin:12px 0 6px;font-size:0.84rem;">Top Contributing Elementary Flows</h4>
-      <table class="db-table">
-        <thead>
-          <tr>
-            <th>Elementary Flow</th>
-            <th>Compartment</th>
-            <th style="text-align:right;">Inventory Amount</th>
-            <th style="text-align:right;">Impact</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${(solve.top_elementary_flows || [])
-            .map(
-              (ef) => `
-              <tr>
-                <td>${escapeHtml(ef.flow_name)}</td>
-                <td style="color:var(--text-secondary);">${escapeHtml(ef.compartment || "—")}</td>
-                <td class="mono" style="text-align:right;">${formatNumber(ef.amount)} ${escapeHtml(ef.unit)}</td>
-                <td class="mono" style="text-align:right;">${formatNumber(ef.impact)}</td>
-              </tr>
-            `
-            )
-            .join("")}
-        </tbody>
-      </table>
+      <div class="db-table-wrap">
+        <table class="db-table">
+          <thead>
+            <tr>
+              <th>Elementary Flow</th>
+              <th>Compartment</th>
+              <th style="text-align:right;">Inventory Amount</th>
+              <th style="text-align:right;">Impact</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(solve.top_elementary_flows || [])
+              .map(
+                (ef) => `
+                <tr>
+                  <td>${escapeHtml(ef.flow_name)}</td>
+                  <td style="color:var(--text-secondary);">${escapeHtml(ef.compartment || "—")}</td>
+                  <td class="mono" style="text-align:right;white-space:nowrap;">${formatNumber(ef.amount)} ${escapeHtml(ef.unit)}</td>
+                  <td class="mono" style="text-align:right;white-space:nowrap;">${formatNumber(ef.impact)}</td>
+                </tr>
+              `
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
     `;
   }
 
@@ -364,29 +372,29 @@ export async function openDatabasesModal({ onImportDiagram }) {
         <h4 style="margin:8px 0 6px;font-size:0.84rem;">Pre-Computed Database Benchmarks (${bmEntries.length})</h4>
         ${
           bmEntries.length
-            ? `<table class="db-table"><thead><tr><th>Metric</th><th style="text-align:right;">Value</th></tr></thead><tbody>${bmEntries
-                .map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td class="mono" style="text-align:right;">${formatNumber(v)}</td></tr>`)
-                .join("")}</tbody></table>`
+            ? `<div class="db-table-wrap"><table class="db-table"><thead><tr><th>Metric</th><th style="text-align:right;">Value</th></tr></thead><tbody>${bmEntries
+                .map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td class="mono" style="text-align:right;white-space:nowrap;">${formatNumber(v)}</td></tr>`)
+                .join("")}</tbody></table></div>`
             : `<p style="font-size:0.8rem;color:var(--text-secondary);">No external benchmark row matched this process/geography.</p>`
         }
       `;
     }
 
     detailEl.innerHTML = `
-      <div style="padding:12px 14px;border-bottom:1px solid var(--border);background:var(--bg-subtle);margin:-10px -10px 0 -10px;">
+      <div class="db-detail-header">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
-          <div>
+          <div style="min-width:0;flex:1 1 260px;">
             <div style="font-size:0.75rem;color:var(--text-secondary);">${escapeHtml([p.category, p.sub_category].filter(Boolean).join(" / ") || "Unit Process")}</div>
-            <h3 style="margin:2px 0 4px;font-size:1rem;">${escapeHtml(p.name)}</h3>
-            <div style="display:flex;gap:8px;align-items:center;font-size:0.78rem;color:var(--text-secondary);">
+            <h3 style="margin:2px 0 4px;font-size:1rem;line-height:1.3;word-break:break-word;">${escapeHtml(p.name)}</h3>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:0.78rem;color:var(--text-secondary);">
               <span class="badge">${escapeHtml(p.geography || "GLO")}</span>
               <span class="mono">Ref: ${formatNumber(p.amount)} ${escapeHtml(p.unit)}</span>
             </div>
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <input id="db-calc-amount" class="input mono" type="number" step="any" min="0.0001" value="1" style="width:78px;height:30px;padding:4px 8px;" title="Functional unit amount" />
+            <input id="db-calc-amount" class="input mono" type="number" step="any" min="0.0001" value="1" style="width:76px;height:30px;padding:4px 8px;" title="Functional unit amount" />
             <span class="mono" style="font-size:0.78rem;">${escapeHtml(p.unit)}</span>
-            <select id="db-calc-method" class="select" style="max-width:210px;height:30px;padding:2px 8px;font-size:0.78rem;" aria-label="LCIA Method">
+            <select id="db-calc-method" class="select" style="width:auto;max-width:210px;height:30px;padding:2px 8px;font-size:0.78rem;" aria-label="LCIA Method">
               ${methodOptions || `<option value="">No LCIA methods indexed</option>`}
             </select>
             <button id="db-btn-solve" class="btn btn-sm btn-primary" type="button">Solve Product System</button>
@@ -399,13 +407,13 @@ export async function openDatabasesModal({ onImportDiagram }) {
         </div>
       </div>
 
-      <div class="db-tabs" style="margin:0 -10px 10px -10px;">
+      <div class="db-tabs">
         <button type="button" class="btn btn-sm ${state.activeTab === "io" ? "btn-primary" : "btn-ghost"}" data-db-tab="io">Inputs &amp; Outputs</button>
         <button type="button" class="btn btn-sm ${state.activeTab === "lcia" ? "btn-primary" : "btn-ghost"}" data-db-tab="lcia">LCIA Results${state.lastSolve ? " ●" : ""}</button>
         <button type="button" class="btn btn-sm ${state.activeTab === "meta" ? "btn-primary" : "btn-ghost"}" data-db-tab="meta">Benchmarks &amp; Notes</button>
       </div>
 
-      <div>${tabBody}</div>
+      <div class="db-detail-scroll">${tabBody}</div>
     `;
 
     detailEl.querySelectorAll("[data-db-tab]").forEach((btn) => {
