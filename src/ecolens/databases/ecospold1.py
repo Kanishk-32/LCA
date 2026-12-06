@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
-from typing import Iterator
+from typing import Iterator, Optional
 import xml.etree.ElementTree as ET
 import zipfile
 
+from ecolens.config import ecospold_db_id
 from ecolens.databases.schema import DbExchange, DbProcessDetail
 
 _PEDIGREE_RE = re.compile(r"\((\d,\d,\d,\d,\d)")
@@ -20,7 +21,7 @@ def _parse_float(raw: str | None, default: float = 0.0) -> float:
         return default
 
 
-def parse_ecospold1_xml(raw_xml: bytes, fallback_id: str) -> DbProcessDetail | None:
+def parse_ecospold1_xml(raw_xml: bytes, fallback_id: str, db_id: Optional[str] = None) -> DbProcessDetail | None:
     """Parse a single EcoSpold v1 XML dataset into DbProcessDetail."""
     root = ET.fromstring(raw_xml)
     dataset = root.find(".//{*}dataset") or root
@@ -105,7 +106,7 @@ def parse_ecospold1_xml(raw_xml: bytes, fallback_id: str) -> DbProcessDetail | N
         )
 
     return DbProcessDetail(
-        db_id="bafu_2026",
+        db_id=db_id or ecospold_db_id(),
         process_id=process_id,
         name=name,
         geography=geography,
@@ -121,7 +122,7 @@ def parse_ecospold1_xml(raw_xml: bytes, fallback_id: str) -> DbProcessDetail | N
     )
 
 
-def iter_ecospold1_zip(zip_path: Path) -> Iterator[DbProcessDetail]:
+def iter_ecospold1_zip(zip_path: Path, db_id: Optional[str] = None) -> Iterator[DbProcessDetail]:
     """Stream-parse all EcoSpold v1 XML files inside a zip archive."""
     with zipfile.ZipFile(zip_path) as archive:
         for entry in archive.namelist():
@@ -130,6 +131,6 @@ def iter_ecospold1_zip(zip_path: Path) -> Iterator[DbProcessDetail]:
             stem = Path(entry).stem
             proc_id = stem[len("process_") :] if stem.startswith("process_") else stem
             raw = archive.read(entry)
-            parsed = parse_ecospold1_xml(raw, fallback_id=proc_id)
+            parsed = parse_ecospold1_xml(raw, fallback_id=proc_id, db_id=db_id)
             if parsed is not None:
                 yield parsed

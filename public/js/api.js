@@ -107,6 +107,12 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
+  buildProviderSubdiagram(payload) {
+    return requestJson("/api/databases/provider-subdiagram", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
   runSensitivity(diagram, paramNames = null, steps = 7) {
     return requestJson("/api/sensitivity", {
       method: "POST",

@@ -254,13 +254,14 @@ export class FlowCanvas {
       : "Click a source box, then a target box to connect (Esc to cancel)";
   }
 
-  render() {
+  render(onEnterSubDiagram = null) {
     this.updateHint();
     renderNodes({
       getScale: () => this.scale,
       onMoveLive: () => renderEdges(),
       onStartPortDrag: (nodeId) => this.startPortDrag(nodeId),
       onCompleteConnect: (fromId, toId) => this.completeConnect(fromId, toId),
+      onEnterSubDiagram,
     });
     renderEdges();
   }

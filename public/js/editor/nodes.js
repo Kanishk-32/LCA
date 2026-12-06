@@ -50,6 +50,7 @@ export function renderNodes({
   onMoveLive,
   onStartPortDrag,
   onCompleteConnect,
+  onEnterSubDiagram,
 }) {
   const layer = document.getElementById("canvas-nodes-layer");
   const boundariesLayer = document.getElementById("canvas-boundaries-layer");
@@ -122,6 +123,8 @@ export function renderNodes({
       el.style.background = heat.bg;
       if (!isSelected && !severity) el.style.borderColor = heat.border;
     }
+    const subNodesCount = node.sub_diagram?.nodes?.length || 0;
+    const providerMeta = node.sub_diagram?.provider_meta || null;
 
     el.innerHTML = `
       <div class="flow-node-accent"></div>
@@ -140,6 +143,15 @@ export function renderNodes({
           <span>${isFu ? "FU" : escapeHtml(node.data_quality === "site_specific" ? "Site" : "Generic")}</span>
         </div>
         <div class="flow-node-name">${escapeHtml(node.name)}</div>
+        ${
+          subNodesCount || providerMeta
+            ? `<div class="node-sub-badge" title="Double-click step to inspect or edit nested flow">${
+                providerMeta
+                  ? `⊞ ${escapeHtml(providerMeta.geography || providerMeta.db_id)} · ${subNodesCount} nested`
+                  : `⊞ ${subNodesCount} nested step${subNodesCount === 1 ? "" : "s"}`
+              }</div>`
+            : ""
+        }
         <div class="flow-node-sub">
           <span>${escapeHtml(node.stage || DEFAULT_STAGE_BY_TYPE[node.type] || "gate")}</span>
           <span>${inScope ? `In: ${inCount} • Out: ${outCount}` : "Outside scope"}</span>
@@ -153,6 +165,14 @@ export function renderNodes({
       <div class="port port-in" data-port="in" title="Drop connection here"></div>
       <div class="port port-out" data-port="out" title="Drag to connect"></div>
     `;
+
+    el.addEventListener("dblclick", (event) => {
+      if (event.target.closest("[data-action]") || event.target.closest(".port")) return;
+      if ((node.type === "process" || subNodesCount > 0) && onEnterSubDiagram) {
+        event.stopPropagation();
+        onEnterSubDiagram(node.id);
+      }
+    });
 
     el.addEventListener("mousedown", (event) => {
       if (event.target.closest("[data-action]")) return;

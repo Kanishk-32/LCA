@@ -4,7 +4,7 @@
     "functional_unit": { "node": "urea_product", "amount": 1, "unit": "t" },
     "method": "gwp100_ar6",
     "scope": "cradle_to_grave",
-    "description": "Full Scope 1, Scope 2, and Scope 3 (upstream fuel, field use-phase, and end-of-life packaging) illustration for 1 t granular urea."
+    "description": "Illustrative worked example (Scope 1/2/3) for 1 t granular urea. Values are generic/illustrative; replace with site-specific data before reporting."
   },
   "nodes": [
     { "id": "gas_supply", "type": "source", "name": "Natural gas supply", "x": 60, "y": 100, "stage": "cradle", "data_quality": "generic" },
@@ -17,7 +17,7 @@
     { "id": "env", "type": "environment", "name": "Environment", "x": 620, "y": 380, "stage": "gate", "data_quality": "generic" }
   ],
   "edges": [
-    { "from": "gas_supply", "to": "ammonia_plant", "flow": "natural_gas", "kind": "material", "amount": 680.0, "unit": "m3", "source": "Indorama blueprint / starter LCI" },
+    { "from": "gas_supply", "to": "ammonia_plant", "flow": "natural_gas", "kind": "material", "amount": 680.0, "unit": "m3", "source": "Worked example / starter LCI" },
     { "from": "grid", "to": "ammonia_plant", "flow": "electricity_grid", "kind": "energy", "amount": 165.0, "unit": "kWh", "source": "Table 1 scaled per t" },
     { "from": "grid", "to": "urea_plant", "flow": "electricity_grid", "kind": "energy", "amount": 75.0, "unit": "kWh", "source": "Table 1 scaled per t" },
     { "from": "ammonia_plant", "to": "urea_plant", "flow": "ammonia", "kind": "material", "amount": 0.57, "unit": "t", "source": "Stoichiometric feed" },

@@ -6,16 +6,17 @@ let drawerOpen = false;
 let checkSeq = 0;
 
 export async function runChecksNow() {
-  if (!store.diagram) return null;
+  const diag = store.getRootDiagramForSolve?.() || store.diagram;
+  if (!diag) return null;
   const seq = ++checkSeq;
   try {
-    const report = await api.checkDiagram(store.diagram);
+    const report = await api.checkDiagram(diag);
     if (seq !== checkSeq) return report;
     store.setValidation(report);
 
-    if (report.valid && store.diagram.project?.method) {
+    if (report.valid && diag.project?.method) {
       try {
-        const calc = await api.calculate(store.diagram);
+        const calc = await api.calculate(diag);
         if (seq === checkSeq) {
           store.setCalculation(calc);
         }

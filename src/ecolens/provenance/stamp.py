@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import hashlib
 import importlib.metadata
 import json
+from pathlib import Path
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -38,6 +39,47 @@ def _package_version() -> str:
         return "0.1.0"
 
 
+def _find_starter_data_dir() -> Optional[Path]:
+    """Locate the bundled data/starter directory without importing the data_io package."""
+    candidates: list[Path] = []
+    for parent in Path(__file__).resolve().parents:
+        candidates.append(parent / "data" / "starter")
+    cwd = Path.cwd().resolve()
+    for parent in (cwd, *cwd.parents):
+        candidates.append(parent / "data" / "starter")
+    for candidate in candidates:
+        if candidate.is_dir():
+            return candidate
+    return None
+
+
+def compute_data_version() -> str:
+    """Return a stable content hash of the bundled starter CSV/JSON data files.
+
+    Deriving the version from file contents means any factor edit produces a new
+    stamp automatically, instead of relying on a manually bumped string.
+    """
+    starter_dir = _find_starter_data_dir()
+    if starter_dir is None:
+        return "starter-unavailable"
+
+    digest = hashlib.sha256()
+    hashed_any = False
+    for path in sorted(
+        p for p in starter_dir.rglob("*") if p.is_file() and p.suffix.lower() in {".csv", ".json"}
+    ):
+        try:
+            digest.update(path.relative_to(starter_dir).as_posix().encode("utf-8"))
+            digest.update(path.read_bytes())
+        except OSError:
+            continue
+        hashed_any = True
+
+    if not hashed_any:
+        return "starter-unavailable"
+    return f"starter-{digest.hexdigest()[:12]}"
+
+
 def compute_project_hash(diagram: ProjectDiagram) -> str:
     """Return a deterministic SHA-256 digest of the canonical project JSON."""
     payload = diagram.model_dump(by_alias=True, exclude_none=True)
@@ -50,7 +92,7 @@ def stamp_calculation(
     method: ImpactMethod,
     grid_region: Optional[str] = None,
     grid_source: Optional[str] = None,
-    data_version: str = "starter-csv-v1",
+    data_version: Optional[str] = None,
 ) -> ResultStamp:
     """Generate a full reproducibility and provenance stamp for an EcoLens run."""
     counts: Counter[str] = Counter()
@@ -72,7 +114,7 @@ def stamp_calculation(
         method_id=method.id,
         method_name=method.name,
         method_source=method_source_str,
-        data_version=data_version,
+        data_version=data_version or compute_data_version(),
         grid_region=grid_region,
         grid_source=grid_source,
         project_hash=compute_project_hash(diagram),

@@ -179,6 +179,8 @@ function renderProjectProperties(panel, titleEl, clearBtn) {
   });
 }
 
+let lastPropHandlers = {};
+
 function renderNodeProperties(panel, titleEl, clearBtn, nodeId) {
   const node = store.diagram.nodes.find((n) => n.id === nodeId);
   if (!node) {
@@ -236,6 +238,54 @@ function renderNodeProperties(panel, titleEl, clearBtn, nodeId) {
           <input id="prop-node-height" class="input mono" type="number" min="100" step="20" value="${node.height || 260}" />
         </div>
       </div>
+    `
+        : ""
+    }
+
+    ${
+      node.type === "process" || node.sub_diagram?.nodes?.length
+        ? `
+      <div style="margin: 8px 0; display: flex; gap: 6px;">
+        <button id="prop-open-subdiagram" class="btn btn-sm" type="button" style="flex: 1;">
+          ⊞ ${node.sub_diagram?.nodes?.length ? `Edit Nested Sub-Process (${node.sub_diagram.nodes.length})` : "Open Sub-Process Canvas →"}
+        </button>
+      </div>
+    `
+        : ""
+    }
+
+    ${
+      ["source", "transport", "process"].includes(node.type)
+        ? `
+      <details ${node.type === "source" || node.sub_diagram?.provider_meta ? "open" : ""} style="margin: 8px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--bg-subtle);">
+        <summary style="cursor: pointer; font-size: 0.78rem; font-weight: 650;">
+          ${node.sub_diagram?.provider_meta ? "Linked Database Provider ✔" : "Link Database Provider (BAFU / openLCA)"}
+        </summary>
+        <div style="display: grid; gap: 7px; margin-top: 8px;">
+          ${
+            node.sub_diagram?.provider_meta
+              ? `
+            <div style="padding: 7px 9px; border-radius: var(--radius-sm); border: 1px solid var(--brand); background: var(--brand-soft); font-size: 0.76rem; display: grid; gap: 4px;">
+              <strong>${escapeHtml(node.sub_diagram.provider_meta.name)}</strong>
+              <span style="color: var(--text-secondary);">
+                ${escapeHtml(node.sub_diagram.provider_meta.db_id)} · ${escapeHtml(node.sub_diagram.provider_meta.geography || "GLO")} · Ref: 1 ${escapeHtml(node.sub_diagram.provider_meta.unit || "kg")}
+              </span>
+              <div style="display: flex; gap: 6px; margin-top: 2px;">
+                <button id="prop-db-unlink" class="btn btn-sm btn-ghost" type="button">Unlink Provider</button>
+              </div>
+            </div>
+          `
+              : ""
+          }
+          <div style="display: flex; gap: 5px;">
+            <input id="prop-db-query" class="input" type="search" value="${escapeHtml(node.name)}" placeholder="Search indexed database processes..." style="font-size: 0.78rem; padding: 5px 8px;" />
+            <button id="prop-db-search-btn" class="btn btn-sm btn-primary" type="button">Search</button>
+          </div>
+          <div id="prop-db-results" style="display: grid; gap: 5px; max-height: 185px; overflow-y: auto;">
+            <div style="font-size: 0.73rem; color: var(--text-muted);">Search real unit processes to attach upstream LCI per reference unit.</div>
+          </div>
+        </div>
+      </details>
     `
         : ""
     }
@@ -429,6 +479,89 @@ function renderNodeProperties(panel, titleEl, clearBtn, nodeId) {
       });
     }
   });
+  panel.querySelector("#prop-open-subdiagram")?.addEventListener("click", () => {
+    if (lastPropHandlers.onOpenSubDiagram) lastPropHandlers.onOpenSubDiagram(node.id);
+  });
+
+  panel.querySelector("#prop-db-unlink")?.addEventListener("click", () => {
+    store.mutate((d) => {
+      const n = d.nodes.find((x) => x.id === node.id);
+      if (n) {
+        n.sub_diagram = null;
+        n.source = null;
+      }
+    });
+    showToast("Unlinked database provider.");
+  });
+
+  const dbQueryInput = panel.querySelector("#prop-db-query");
+  const dbResultsEl = panel.querySelector("#prop-db-results");
+  const runInlineProviderSearch = async () => {
+    if (!dbQueryInput || !dbResultsEl) return;
+    const q = dbQueryInput.value.trim();
+    dbResultsEl.innerHTML = `<div style="font-size:0.74rem;color:var(--text-secondary);">Searching indexed databases...</div>`;
+    try {
+      const hits = await api.searchDatabaseProcesses({ q, limit: 8 });
+      if (!hits.length) {
+        dbResultsEl.innerHTML = `<div style="font-size:0.74rem;color:var(--text-muted);">No matching processes found. Try a shorter keyword.</div>`;
+        return;
+      }
+      dbResultsEl.innerHTML = hits
+        .map(
+          (h) => `
+          <div style="padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-surface);display:grid;gap:4px;">
+            <div style="font-size:0.76rem;font-weight:650;line-height:1.25;">${escapeHtml(h.name)}</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:0.7rem;color:var(--text-secondary);">
+              <span>${escapeHtml(h.db_id)} · ${escapeHtml(h.geography || "GLO")} · ${escapeHtml(h.unit)}</span>
+              <button class="btn btn-sm btn-primary" data-link-db="${escapeHtml(h.db_id)}" data-link-proc="${escapeHtml(h.process_id)}" data-link-name="${escapeHtml(h.name)}" type="button" style="height:24px;padding:0 8px;font-size:0.72rem;">Link</button>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+
+      dbResultsEl.querySelectorAll("[data-link-proc]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const dbId = btn.dataset.linkDb;
+          const procId = btn.dataset.linkProc;
+          const procName = btn.dataset.linkName;
+          btn.disabled = true;
+          btn.textContent = "Linking...";
+          try {
+            const sub = await api.buildProviderSubdiagram({
+              db_id: dbId,
+              process_id: procId,
+              amount: 1.0,
+              upstream_depth: 1,
+            });
+            store.mutate((d) => {
+              const target = d.nodes.find((x) => x.id === node.id);
+              if (!target) return;
+              target.sub_diagram = sub;
+              target.source = `${dbId}: ${procName}`;
+              target.data_quality = "generic";
+            });
+            showToast(`Linked "${procName}" (${sub.edges?.length || 0} database exchanges).`);
+          } catch (err) {
+            showToast(err.message || "Failed to link provider.");
+            btn.disabled = false;
+            btn.textContent = "Link";
+          }
+        });
+      });
+    } catch (err) {
+      dbResultsEl.innerHTML = `<div style="font-size:0.74rem;color:var(--err);">${escapeHtml(err.message)}</div>`;
+    }
+  };
+
+  panel.querySelector("#prop-db-search-btn")?.addEventListener("click", runInlineProviderSearch);
+  dbQueryInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      runInlineProviderSearch();
+    }
+  });
+
   panel.querySelector("#prop-node-connect")?.addEventListener("click", () => {
     store.setConnectMode(true, node.id);
   });
@@ -754,7 +887,8 @@ function renderEdgeGroupProperties(panel, titleEl, clearBtn, groupKey) {
   });
 }
 
-export function renderPropertiesPanel() {
+export function renderPropertiesPanel(handlers = {}) {
+  lastPropHandlers = handlers;
   const panel = document.getElementById("properties-panel");
   const titleEl = document.getElementById("properties-title");
   const clearBtn = document.getElementById("btn-clear-selection");
