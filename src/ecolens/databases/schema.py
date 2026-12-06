@@ -31,6 +31,9 @@ class DbExchange(BaseModel):
     is_input: bool
     is_elementary: bool
     location: Optional[str] = None
+    uncertainty_type: Optional[int] = None
+    sd95: Optional[float] = None
+    pedigree: Optional[str] = None
 
 
 class DbProcessSummary(BaseModel):

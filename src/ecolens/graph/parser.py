@@ -123,3 +123,118 @@ def parse_diagram(diagram: ProjectDiagram) -> ParsedGraph:
             graph.technosphere_edges.append(edge)
 
     return graph
+
+
+def expand_sub_diagrams(diagram: ProjectDiagram, _depth: int = 0) -> ProjectDiagram:
+    """Flatten nested node.sub_diagram models into standard nodes and edges for solving."""
+    if _depth > 4 or not any(getattr(n, "sub_diagram", None) for n in diagram.nodes):
+        return diagram
+
+    new_nodes: list[Node] = []
+    new_edges: list[Edge] = list(diagram.edges)
+    extra_params = list(diagram.parameters)
+    parent_env_id = next((n.id for n in diagram.nodes if n.type == "environment"), None)
+    parent_fu_node = diagram.project.functional_unit.node
+
+    # Re-wire map for edges entering or leaving expanded container nodes
+    entry_map: dict[str, str] = {}
+    exit_map: dict[str, str] = {}
+    fu_replacement: dict[str, str] = {}
+
+    for node in diagram.nodes:
+        sub = node.sub_diagram
+        if not sub or not isinstance(sub, dict) or not sub.get("nodes"):
+            new_nodes.append(node)
+            continue
+
+        sub_nodes_raw = [Node.model_validate(sn) for sn in sub.get("nodes", [])]
+        sub_edges_raw = [Edge.model_validate(se) for se in sub.get("edges", [])]
+        sub_id_map: dict[str, str] = {}
+        active_sub_nodes: list[Node] = []
+
+        # Skip dummy sink/product shells in sub-diagram when wiring into parent
+        sub_prod_ids = {sn.id for sn in sub_nodes_raw if sn.type == "product"}
+        sub_env_ids = {sn.id for sn in sub_nodes_raw if sn.type == "environment"}
+
+        for sn in sub_nodes_raw:
+            if sn.type in {"product", "environment", "boundary"}:
+                if sn.type == "environment" and parent_env_id:
+                    sub_id_map[sn.id] = parent_env_id
+                elif sn.type == "environment":
+                    env_pid = f"{node.id}__{sn.id}"
+                    sub_id_map[sn.id] = env_pid
+                    parent_env_id = env_pid
+                    active_sub_nodes.append(sn.model_copy(update={"id": env_pid}))
+                continue
+            prefixed = f"{node.id}__{sn.id}"
+            sub_id_map[sn.id] = prefixed
+            updates = {"id": prefixed}
+            if sn.stage is None and node.stage is not None:
+                updates["stage"] = node.stage
+            if sn.ghg_scope is None and node.ghg_scope is not None:
+                updates["ghg_scope"] = node.ghg_scope
+            active_sub_nodes.append(sn.model_copy(update=updates))
+
+        # Determine entry & exit sub-nodes cleanly
+        sub_tech = [sn for sn in sub_nodes_raw if sn.id in sub_id_map and sn.type in {"source", "process", "transport"}]
+        in_counts = {sn.id: 0 for sn in sub_tech}
+        out_to_prod = None
+        for se in sub_edges_raw:
+            if se.target_node in in_counts and se.source_node in sub_id_map:
+                in_counts[se.target_node] += 1
+            if se.target_node in sub_prod_ids and se.source_node in in_counts:
+                out_to_prod = se.source_node
+
+        explicit_entry = sub.get("entry_node")
+        explicit_exit = sub.get("exit_node")
+        entry_orig = explicit_entry if explicit_entry in in_counts else (
+            min(in_counts, key=lambda k: in_counts[k]) if in_counts else None
+        )
+        exit_orig = explicit_exit if explicit_exit in in_counts else (
+            out_to_prod or (sub_tech[-1].id if sub_tech else None)
+        )
+
+        if entry_orig:
+            entry_map[node.id] = sub_id_map[entry_orig]
+        if exit_orig:
+            exit_map[node.id] = sub_id_map[exit_orig]
+            if parent_fu_node == node.id:
+                fu_replacement[node.id] = sub_id_map[exit_orig]
+
+        # Re-map internal edges (dropping internal links to stripped sub-product nodes)
+        for se in sub_edges_raw:
+            if se.target_node in sub_prod_ids:
+                continue
+            if se.source_node in sub_id_map and se.target_node in sub_id_map:
+                new_edges.append(
+                    se.model_copy(
+                        update={
+                            "source_node": sub_id_map[se.source_node],
+                            "target_node": sub_id_map[se.target_node],
+                        }
+                    )
+                )
+
+        new_nodes.extend(active_sub_nodes)
+
+    rewired_edges = []
+    for e in new_edges:
+        src = exit_map.get(e.source_node, e.source_node)
+        dst = entry_map.get(e.target_node, e.target_node)
+        rewired_edges.append(
+            e.model_copy(update={"source_node": src, "target_node": dst})
+            if (src != e.source_node or dst != e.target_node)
+            else e
+        )
+
+    project_copy = diagram.project.model_copy(
+        update={
+            "functional_unit": diagram.project.functional_unit.model_copy(
+                update={"node": fu_replacement.get(parent_fu_node, parent_fu_node)}
+            )
+        }
+    )
+    flattened = diagram.model_copy(
+        update={"project": project_copy, "nodes": new_nodes, "edges": rewired_edges, "parameters": extra_params}
+    )
+    return expand_sub_diagrams(flattened, _depth=_depth + 1)

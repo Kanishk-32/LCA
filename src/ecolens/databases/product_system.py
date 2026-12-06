@@ -566,6 +566,19 @@ def process_to_diagram(store: DatabaseStore, req: ProcessToDiagramRequest) -> Pr
         }
     )
 
+    def _unc_from_exchange(ex_obj: DbExchange) -> Optional[dict]:
+        if not ex_obj.sd95 or ex_obj.sd95 <= 1.0:
+            return None
+        import math
+
+        # EcoSpold standardDeviation95 is GSD^2 -> sigma_ln = ln(sd95)/2 -> rel CV
+        sigma_ln = math.log(ex_obj.sd95) / 2.0
+        sd_pct = min(200.0, round(math.sqrt(max(0.0, math.exp(sigma_ln * sigma_ln) - 1.0)) * 100.0, 2))
+        dist = {1: "lognormal", 2: "normal", 3: "triangular", 4: "uniform"}.get(
+            ex_obj.uncertainty_type or 1, "lognormal"
+        )
+        return {"distribution": dist, "sd_pct": sd_pct}
+
     # Add direct elementary emissions of root process
     for ex in root.exchanges:
         if ex.is_elementary and not ex.is_input and ex.amount > 0:
@@ -585,6 +598,10 @@ def process_to_diagram(store: DatabaseStore, req: ProcessToDiagramRequest) -> Pr
                     "amount": ex.amount * scale,
                     "unit": ex_unit,
                     "source": f"{req.db_id} ({root.geography})",
+                    "data_type": "generic",
+                    "license": "BAFU:2026 Terms of Use" if req.db_id == "bafu_2026" else None,
+                    "notes": f"Pedigree DQI: ({ex.pedigree})" if ex.pedigree else None,
+                    "uncertainty": _unc_from_exchange(ex),
                 }
             )
 

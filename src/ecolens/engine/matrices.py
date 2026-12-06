@@ -7,7 +7,7 @@ from typing import Optional
 import numpy as np
 
 from ecolens.engine.parameters import ParameterFormulaError, resolve_diagram_parameters
-from ecolens.graph import ParsedGraph, is_waste_treatment_edge, parse_diagram
+from ecolens.graph import ParsedGraph, expand_sub_diagrams, is_waste_treatment_edge, parse_diagram
 from ecolens.models import BackgroundLciFactor, Edge, ImpactMethod, Node, ProjectDiagram
 from ecolens.units import UnitError, are_compatible, convert, get_dimension_label
 
@@ -393,6 +393,7 @@ def build_matrices(
     region: Optional[str] = None,
 ) -> LcaMatrices:
     """Convert a validated ProjectDiagram and ImpactMethod into A, B, C, and f."""
+    diagram = expand_sub_diagrams(diagram)
     try:
         diagram = resolve_diagram_parameters(diagram)
     except ParameterFormulaError as exc:

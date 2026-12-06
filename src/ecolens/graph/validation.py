@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from ecolens.engine.parameters import ParameterFormulaError, resolve_diagram_parameters
 from ecolens.graph.balance import ProcessBalance, check_mass_balance
-from ecolens.graph.parser import ParsedGraph, is_biosphere_edge, parse_diagram
+from ecolens.graph.parser import ParsedGraph, expand_sub_diagrams, is_biosphere_edge, parse_diagram
 from ecolens.models import ImpactMethod, ProjectDiagram
 from ecolens.units import UnitError, are_compatible, parse_unit
 
@@ -333,6 +333,7 @@ def validate_diagram(
 ) -> ValidationReport:
     """Validate diagram structure, units, connectivity, cycles, and mass balances."""
     issues: list[ValidationIssue] = []
+    diagram = expand_sub_diagrams(diagram)
     try:
         diagram = resolve_diagram_parameters(diagram)
     except ParameterFormulaError as exc:

@@ -1,3 +1,4 @@
+from ecolens.data_io.exporters import export_diagram_jsonld, export_results_csv
 from ecolens.data_io.grid import (
     GridFactor,
     UnknownRegionError,
@@ -47,6 +48,8 @@ __all__ = [
     "TemplateEntry",
     "UnitItem",
     "data_notice_for_diagram",
+    "export_diagram_jsonld",
+    "export_results_csv",
     "get_data_dir",
     "get_method",
     "get_scope",

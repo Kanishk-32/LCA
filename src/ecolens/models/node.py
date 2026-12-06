@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -38,3 +38,4 @@ class Node(BaseModel):
     reference_unit: Optional[str] = None
     data_quality: DataQuality = "generic"
     allocation_method: AllocationMethod = "none"
+    sub_diagram: Optional[dict[str, Any]] = None

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from ecolens.engine import CalculationResult
 from ecolens.graph import ValidationReport
 from ecolens.models import LifecycleStage, NodeType, ProjectDiagram
+from ecolens.provenance import ResultStamp
 
 
 class LibraryProcessItem(BaseModel):
@@ -67,6 +68,7 @@ class CalculateResponse(BaseModel):
     data_notice: str
     grid_region: str = "global_fossil"
     available_grid_regions: list[str] = Field(default_factory=list)
+    stamp: Optional[ResultStamp] = None
 
 
 def load_project_json(path: Path) -> ProjectDiagram:

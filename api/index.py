@@ -22,6 +22,8 @@ from ecolens.data_io import (
     ImportActivityResult,
     TemplateEntry,
     data_notice_for_diagram,
+    export_diagram_jsonld,
+    export_results_csv,
     get_available_grid_regions,
     get_grid_region,
     get_method,
@@ -56,8 +58,16 @@ from ecolens.engine import (
     run_montecarlo,
     run_sensitivity,
 )
+from ecolens.explain import ExplainResult, MissingFactorsReport, explain_diagram, report_missing_factors
 from ecolens.graph import ValidationReport, apply_boundary_scope, validate_diagram
 from ecolens.models import ProjectDiagram
+from ecolens.provenance import stamp_calculation
+from ecolens.quality import (
+    QualityAssessmentRequest,
+    QualityAssessmentResponse,
+    compute_pedigree_uncertainty,
+    load_pedigree_matrix,
+)
 from ecolens.scenarios import ScenarioComparison, compare_scenarios
 
 app = FastAPI(
@@ -185,12 +195,22 @@ def calculate_diagram(diagram: ProjectDiagram) -> CalculateResponse:
     except (MatrixBuildError, SolverError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    grid_map = load_grid_factors()
+    grid_source = grid_map[region].source if region in grid_map else None
+    stamp = stamp_calculation(
+        scoped,
+        method,
+        grid_region=region,
+        grid_source=grid_source,
+    )
+
     return CalculateResponse(
         validation=report,
         result=result,
         data_notice=data_notice_for_diagram(scoped),
         grid_region=region,
         available_grid_regions=get_available_grid_regions(),
+        stamp=stamp,
     )
 
 
@@ -399,6 +419,143 @@ def api_import_activity_table(request: TabularImportRequest) -> ImportActivityRe
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/explain", response_model=ExplainResult)
+def api_explain_diagram(diagram: ProjectDiagram) -> ExplainResult:
+    """Return full A, B, C, f matrices, scaling vector s, and per-box impact derivation."""
+    try:
+        scoped = _resolve_scoped_diagram(diagram)
+        methods = load_methods()
+        method = methods[scoped.project.method]
+        return explain_diagram(
+            scoped,
+            method,
+            region=scoped.project.grid_region or get_grid_region(),
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (MatrixBuildError, SolverError, ParameterFormulaError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/missing-factors", response_model=MissingFactorsReport)
+def api_missing_factors(diagram: ProjectDiagram) -> MissingFactorsReport:
+    """Return completeness metrics and every biosphere flow lacking a characterization factor."""
+    try:
+        scoped = _resolve_scoped_diagram(diagram)
+        methods = load_methods()
+        method = methods[scoped.project.method]
+        return report_missing_factors(
+            scoped,
+            method,
+            region=scoped.project.grid_region or get_grid_region(),
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (MatrixBuildError, SolverError, ParameterFormulaError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/quality", response_model=QualityAssessmentResponse)
+def api_assess_quality(request: QualityAssessmentRequest) -> QualityAssessmentResponse:
+    """Evaluate 5-indicator DQI scores against the pedigree variance table CSV."""
+    try:
+        table = list(load_pedigree_matrix().values())
+        results = [compute_pedigree_uncertainty(s) for s in request.scores]
+        return QualityAssessmentResponse(results=results, pedigree_table=table)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/export/jsonld")
+def api_export_jsonld(diagram: ProjectDiagram) -> dict[str, Any]:
+    """Export an EcoLens ProjectDiagram as openLCA olca-schema JSON-LD."""
+    return export_diagram_jsonld(diagram)
+
+
+class CsvExportRequest(BaseModel):
+    diagram: ProjectDiagram
+    calculation: dict[str, Any]
+
+
+@app.post("/api/export/csv")
+def api_export_csv(request: CsvExportRequest) -> dict[str, str]:
+    """Export solved LCA hotspots, scopes, inventory, and scaled flows as CSV."""
+    slug = "".join(c.lower() if c.isalnum() else "_" for c in request.diagram.project.name).strip("_") or "ecolens"
+    return {
+        "filename": f"{slug}_results.csv",
+        "csv": export_results_csv(request.diagram, request.calculation),
+    }
+
+
+@app.post("/api/report")
+def api_generate_report(diagram: ProjectDiagram) -> dict[str, Any]:
+    """Generate structured goal-and-scope report, math summary, missing factors, and ISO checklist."""
+    calc_resp = calculate_diagram(diagram)
+    scoped = _resolve_scoped_diagram(diagram)
+    method = load_methods()[scoped.project.method]
+    region = scoped.project.grid_region or get_grid_region()
+    missing = report_missing_factors(scoped, method, region=region)
+    top_boxes = calc_resp.result.contributions.by_box[:5]
+    checklist = [
+        {
+            "id": "significant_issues",
+            "title": "Significant issues identified",
+            "status": bool(top_boxes),
+            "detail": (
+                f"Top hotspot: {top_boxes[0].node_name} ({top_boxes[0].share_pct:.1f}%)"
+                if top_boxes
+                else "No hotspots available."
+            ),
+        },
+        {
+            "id": "completeness",
+            "title": "Characterization completeness",
+            "status": missing.missing_count == 0,
+            "detail": f"{missing.characterized_count}/{missing.total_biosphere_flows} biosphere flows characterized ({missing.completeness_pct}%).",
+        },
+        {
+            "id": "consistency",
+            "title": "Mass balance & validation checks",
+            "status": not calc_resp.validation.warnings and calc_resp.validation.valid,
+            "detail": (
+                "All validation and mass-balance tolerances passed."
+                if not calc_resp.validation.warnings
+                else f"{len(calc_resp.validation.warnings)} balance/model warning(s) flagged."
+            ),
+        },
+        {
+            "id": "sensitivity_uncertainty",
+            "title": "Sensitivity & uncertainty readiness",
+            "status": bool(diagram.parameters) or any(e.uncertainty is not None for e in diagram.edges),
+            "detail": (
+                f"{len(diagram.parameters)} model parameter(s) declared; Monte Carlo available."
+            ),
+        },
+    ]
+    return {
+        "calculation": calc_resp.model_dump(),
+        "missing_factors": missing.model_dump(),
+        "interpretation_checklist": checklist,
+    }
+
+
+@app.get("/api/docs/glossary")
+def api_get_glossary() -> list[dict[str, str]]:
+    """Return LCA glossary terms parsed directly from docs/glossary.md."""
+    glossary_path = Path(__file__).resolve().parent.parent / "docs" / "glossary.md"
+    if not glossary_path.exists():
+        return []
+    entries: list[dict[str, str]] = []
+    for raw_line in glossary_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line.startswith("|") or line.startswith("| Term") or line.startswith("|---"):
+            continue
+        cells = [c.strip().strip("*") for c in line.strip("|").split("|")]
+        if len(cells) >= 3 and cells[0]:
+            entries.append({"term": cells[0], "meaning": cells[1], "mapping": cells[2]})
+    return entries
 
 
 _PUBLIC_DIR = Path(__file__).resolve().parent.parent / "public"

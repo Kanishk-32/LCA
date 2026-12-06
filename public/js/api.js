@@ -105,4 +105,43 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
+  explainDiagram(diagram) {
+    return requestJson("/api/explain", {
+      method: "POST",
+      body: JSON.stringify(diagram),
+    });
+  },
+  missingFactors(diagram) {
+    return requestJson("/api/missing-factors", {
+      method: "POST",
+      body: JSON.stringify(diagram),
+    });
+  },
+  assessQuality(scores) {
+    return requestJson("/api/quality", {
+      method: "POST",
+      body: JSON.stringify({ scores }),
+    });
+  },
+  exportJsonLd(diagram) {
+    return requestJson("/api/export/jsonld", {
+      method: "POST",
+      body: JSON.stringify(diagram),
+    });
+  },
+  exportCsv(diagram, calculation) {
+    return requestJson("/api/export/csv", {
+      method: "POST",
+      body: JSON.stringify({ diagram, calculation }),
+    });
+  },
+  generateReport(diagram) {
+    return requestJson("/api/report", {
+      method: "POST",
+      body: JSON.stringify(diagram),
+    });
+  },
+  getGlossary() {
+    return requestJson("/api/docs/glossary");
+  },
 };
