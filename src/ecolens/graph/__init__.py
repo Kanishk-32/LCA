@@ -1,4 +1,9 @@
-from ecolens.graph.balance import ProcessBalance, check_mass_balance
+from ecolens.graph.balance import (
+    EnergyBalance,
+    ProcessBalance,
+    check_energy_balance,
+    check_mass_balance,
+)
 from ecolens.graph.parser import (
     ParsedGraph,
     expand_sub_diagrams,
@@ -15,12 +20,14 @@ from ecolens.graph.validation import (
 )
 
 __all__ = [
+    "EnergyBalance",
     "IssueSeverity",
     "ParsedGraph",
     "ProcessBalance",
     "ValidationIssue",
     "ValidationReport",
     "apply_boundary_scope",
+    "check_energy_balance",
     "check_mass_balance",
     "effective_node_stage",
     "expand_sub_diagrams",

@@ -1,15 +1,23 @@
 symbol,name,dimension,base_unit
 kg,Kilogram,mass,kg
 g,Gram,mass,kg
+mg,Milligram,mass,kg
+ug,Microgram,mass,kg
 t,Tonne,mass,kg
 ton,Metric ton,mass,kg
 kWh,Kilowatt-hour,energy,kWh
+Wh,Watt-hour,energy,kWh
 MWh,Megawatt-hour,energy,kWh
+kJ,Kilojoule,energy,kWh
 MJ,Megajoule,energy,kWh
 GJ,Gigajoule,energy,kWh
 m3,Cubic meter,volume,m3
 Nm3,Normal cubic meter,volume,m3
 L,Liter,volume,m3
+mL,Milliliter,volume,m3
 km,Kilometer,distance,km
 tkm,Tonne-kilometer,transport,tkm
+h,Hour,time,h
+min,Minute,time,h
+s,Second,time,h
 item,Item / unit,count,item

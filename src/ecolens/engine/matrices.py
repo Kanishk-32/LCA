@@ -40,6 +40,13 @@ def _convert_edge_amount(edge: Edge, target_unit: str, context: str) -> float:
         raise MatrixBuildError(f"{context}: {exc}") from exc
 
 
+def _safe_compatible(unit_a: str, unit_b: str, context: str) -> bool:
+    try:
+        return are_compatible(unit_a, unit_b)
+    except UnitError as exc:
+        raise MatrixBuildError(f"{context}: {exc}") from exc
+
+
 def _resolve_process_unit(
     node: Node,
     supply_outputs: list[Edge],
@@ -66,6 +73,34 @@ def _resolve_process_unit(
     )
 
 
+def _allocation_weight(
+    node: Node,
+    edge: Edge,
+    econ_base_unit: Optional[str],
+    densities: dict[str, float],
+) -> float:
+    """Compute a consistent physical or economic allocation weight for one output edge."""
+    if node.allocation_method == "economic":
+        price = edge.economic_value if edge.economic_value is not None else 1.0
+        qty = edge.amount
+        if econ_base_unit and _safe_compatible(edge.unit, econ_base_unit, f"Allocation on '{node.name}'"):
+            qty = convert(edge.amount, edge.unit, econ_base_unit)
+        return max(0.0, qty * price)
+    if node.allocation_method == "energy":
+        try:
+            return max(0.0, convert(edge.amount, edge.unit, "MJ"))
+        except UnitError as exc:
+            raise MatrixBuildError(f"Energy allocation on '{node.name}' requires energy units: {exc}") from exc
+    # Mass allocation (with density conversion for volumetric flows)
+    try:
+        return max(0.0, convert(edge.amount, edge.unit, "kg"))
+    except UnitError as exc:
+        density = densities.get(edge.flow)
+        if density and _safe_compatible(edge.unit, "m3", f"Mass allocation on '{node.name}'"):
+            return max(0.0, convert(edge.amount, edge.unit, "m3") * density)
+        raise MatrixBuildError(f"Mass allocation on '{node.name}' requires mass units: {exc}") from exc
+
+
 def _compute_allocation_shares(node: Node, out_edges: list[Edge]) -> Optional[dict[int, float]]:
     """Return {id(edge): allocation_share} when allocation is active on a process node."""
     if not out_edges:
@@ -77,24 +112,37 @@ def _compute_allocation_shares(node: Node, out_edges: list[Edge]) -> Optional[di
     if len(out_edges) == 1 and out_edges[0].allocation_factor is not None:
         return {id(out_edges[0]): float(out_edges[0].allocation_factor)}
 
+    from ecolens.data_io.library import load_flow_densities
+
+    densities = load_flow_densities()
+    econ_base_unit = out_edges[0].unit if node.allocation_method == "economic" and all(
+        _safe_compatible(e.unit, out_edges[0].unit, f"Allocation on '{node.name}'") for e in out_edges
+    ) else None
+
+    if has_explicit and not all(e.allocation_factor is not None for e in out_edges):
+        explicit_map = {id(e): max(0.0, float(e.allocation_factor)) for e in out_edges if e.allocation_factor is not None}
+        explicit_sum = sum(explicit_map.values())
+        remaining = max(0.0, 1.0 - explicit_sum)
+        rem_edges = [e for e in out_edges if e.allocation_factor is None]
+        rem_weights = [_allocation_weight(node, e, econ_base_unit, densities) for e in rem_edges]
+        rem_total = sum(rem_weights)
+        shares: dict[int, float] = dict(explicit_map)
+        for edge, rw in zip(rem_edges, rem_weights):
+            shares[id(edge)] = (remaining * (rw / rem_total)) if rem_total > 0.0 else (remaining / len(rem_edges))
+        total_share = sum(shares.values())
+        if total_share <= 0.0:
+            raise MatrixBuildError(f"Allocation weights on '{node.name}' sum to zero.")
+        if explicit_sum > 1.0:
+            return {k: v / total_share for k, v in shares.items()}
+        return shares
+
     weights: list[float] = []
     for edge in out_edges:
         if edge.allocation_factor is not None:
-            w = float(edge.allocation_factor)
-        elif node.allocation_method == "economic":
-            price = edge.economic_value if edge.economic_value is not None else 1.0
-            w = edge.amount * price
-        elif node.allocation_method == "energy":
-            try:
-                w = convert(edge.amount, edge.unit, "MJ")
-            except UnitError:
-                w = edge.amount
-        else:  # mass (or fallback when explicit + mixed)
-            try:
-                w = convert(edge.amount, edge.unit, "kg")
-            except UnitError:
-                w = edge.amount
-        weights.append(max(0.0, w))
+            w = max(0.0, float(edge.allocation_factor))
+        else:
+            w = _allocation_weight(node, edge, econ_base_unit, densities)
+        weights.append(w)
 
     total_w = sum(weights)
     if total_w <= 0.0:
@@ -193,62 +241,61 @@ def _build_demand_vector(
             f[idx] = convert(fu.amount, fu.unit, process_units[idx])
         except UnitError as exc:
             raise MatrixBuildError(f"Functional unit error: {exc}") from exc
-        return f
+    else:
+        target = parsed.nodes_by_id.get(fu.node)
+        if target is None:
+            raise MatrixBuildError(f"Functional unit references unknown node '{fu.node}'.")
 
-    target = parsed.nodes_by_id.get(fu.node)
-    if target is None:
-        raise MatrixBuildError(f"Functional unit references unknown node '{fu.node}'.")
+        suppliers = [
+            edge for edge in parsed.inputs_of(fu.node) if edge.source_node in node_index
+        ]
+        if not suppliers:
+            raise MatrixBuildError(
+                f"Final product '{target.name}' has no incoming flow from any process step."
+            )
 
-    suppliers = [
-        edge for edge in parsed.inputs_of(fu.node) if edge.source_node in node_index
-    ]
-    if not suppliers:
-        raise MatrixBuildError(
-            f"Final product '{target.name}' has no incoming flow from any process step."
-        )
+        converted_shares: list[tuple[int, float]] = []
+        for edge in suppliers:
+            converted = _convert_edge_amount(
+                edge,
+                fu.unit,
+                f"Flow '{edge.flow}' into '{target.name}'",
+            )
+            converted_shares.append((node_index[edge.source_node], converted))
 
-    converted_shares: list[tuple[int, float]] = []
-    for edge in suppliers:
-        converted = _convert_edge_amount(
-            edge,
-            fu.unit,
-            f"Flow '{edge.flow}' into '{target.name}'",
-        )
-        converted_shares.append((node_index[edge.source_node], converted))
-
-    total_supplied = sum(amount for _, amount in converted_shares)
-    if total_supplied == 0.0:
-        if len(converted_shares) == 1:
-            sup_idx = converted_shares[0][0]
-            sup_edge = suppliers[0]
-            sup_shares = (alloc_by_node or {}).get(sup_edge.source_node)
-            if sup_shares is not None:
-                f[sup_idx] = sup_shares[id(sup_edge)]
-                return f
-            try:
-                f[sup_idx] = convert(fu.amount, fu.unit, process_units[sup_idx])
-            except UnitError as exc:
-                raise MatrixBuildError(f"Functional unit error: {exc}") from exc
-            return f
-        raise MatrixBuildError(
-            f"Incoming flows to '{target.name}' sum to zero, so demand cannot be allocated."
-        )
-
-    for sup_edge, (sup_idx, share_amount) in zip(suppliers, converted_shares):
-        allocated_in_fu_unit = fu.amount * (share_amount / total_supplied)
-        sup_shares = (alloc_by_node or {}).get(sup_edge.source_node)
-        if sup_shares is not None:
-            try:
-                demanded_edge_amt = convert(allocated_in_fu_unit, fu.unit, sup_edge.unit)
-            except UnitError as exc:
-                raise MatrixBuildError(f"Functional unit error: {exc}") from exc
-            ratio = demanded_edge_amt / (sup_edge.amount or 1.0)
-            f[sup_idx] += ratio * sup_shares[id(sup_edge)]
-            continue
-        try:
-            f[sup_idx] += convert(allocated_in_fu_unit, fu.unit, process_units[sup_idx])
-        except UnitError as exc:
-            raise MatrixBuildError(f"Functional unit error: {exc}") from exc
+        total_supplied = sum(amount for _, amount in converted_shares)
+        if total_supplied == 0.0:
+            if len(converted_shares) == 1:
+                sup_idx = converted_shares[0][0]
+                sup_edge = suppliers[0]
+                sup_shares = (alloc_by_node or {}).get(sup_edge.source_node)
+                if sup_shares is not None:
+                    f[sup_idx] = sup_shares[id(sup_edge)]
+                else:
+                    try:
+                        f[sup_idx] = convert(fu.amount, fu.unit, process_units[sup_idx])
+                    except UnitError as exc:
+                        raise MatrixBuildError(f"Functional unit error: {exc}") from exc
+            else:
+                raise MatrixBuildError(
+                    f"Incoming flows to '{target.name}' sum to zero, so demand cannot be allocated."
+                )
+        else:
+            for sup_edge, (sup_idx, share_amount) in zip(suppliers, converted_shares):
+                allocated_in_fu_unit = fu.amount * (share_amount / total_supplied)
+                sup_shares = (alloc_by_node or {}).get(sup_edge.source_node)
+                if sup_shares is not None:
+                    try:
+                        demanded_edge_amt = convert(allocated_in_fu_unit, fu.unit, sup_edge.unit)
+                    except UnitError as exc:
+                        raise MatrixBuildError(f"Functional unit error: {exc}") from exc
+                    ratio = demanded_edge_amt / (sup_edge.amount or 1.0)
+                    f[sup_idx] += ratio * sup_shares[id(sup_edge)]
+                    continue
+                try:
+                    f[sup_idx] += convert(allocated_in_fu_unit, fu.unit, process_units[sup_idx])
+                except UnitError as exc:
+                    raise MatrixBuildError(f"Functional unit error: {exc}") from exc
 
     _add_downstream_demand(
         parsed,
@@ -314,6 +361,7 @@ def _generate_background_emissions(
     supply_out_by_node: dict[str, list[Edge]],
     background_lci: dict[str, list[BackgroundLciFactor]],
     region: Optional[str] = None,
+    node_ref_scale_by_id: Optional[dict[str, float]] = None,
 ) -> list[Edge]:
     """Calculate cradle biosphere exchanges for source nodes without explicit emission edges.
 
@@ -341,6 +389,7 @@ def _generate_background_emissions(
         if parsed.emissions_of(node.id):
             continue
 
+        scale_adj = (node_ref_scale_by_id or {}).get(node.id, 1.0)
         for edge in supply_out_by_node.get(node.id, []):
             factors = background_lci.get(edge.flow)
             if not factors:
@@ -350,10 +399,11 @@ def _generate_background_emissions(
                     qty = convert(edge.amount, edge.unit, bf.flow_unit)
                 except UnitError as exc:
                     density = densities.get(edge.flow)
-                    if density and are_compatible(edge.unit, "kg") and are_compatible(bf.flow_unit, "m3"):
+                    ctx = f"Flow '{edge.flow}' from '{node.name}'"
+                    if density and _safe_compatible(edge.unit, "kg", ctx) and _safe_compatible(bf.flow_unit, "m3", ctx):
                         mass_kg = convert(edge.amount, edge.unit, "kg")
                         qty = convert(mass_kg / density, "m3", bf.flow_unit)
-                    elif density and are_compatible(edge.unit, "m3") and are_compatible(bf.flow_unit, "kg"):
+                    elif density and _safe_compatible(edge.unit, "m3", ctx) and _safe_compatible(bf.flow_unit, "kg", ctx):
                         vol_m3 = convert(edge.amount, edge.unit, "m3")
                         qty = convert(vol_m3 * density, "kg", bf.flow_unit)
                     else:
@@ -362,10 +412,10 @@ def _generate_background_emissions(
                         ) from exc
 
                 if edge.flow == "electricity_grid" and bf.emission_flow == "co2_fossil":
-                    emission_amt = qty * grid_co2_per_mwh
+                    emission_amt = qty * grid_co2_per_mwh * scale_adj
                     source = f"{bf.source or 'grid LCI'} (grid region: {grid_region})"
                 else:
-                    emission_amt = qty * bf.factor
+                    emission_amt = qty * bf.factor * scale_adj
                     source = bf.source or "calculated background LCI"
 
                 if emission_amt == 0.0:
@@ -491,7 +541,7 @@ def build_matrices(
                 and parsed.nodes_by_id[e.source_node].type == "product"
             ]
             ref_edges = product_in if product_in else [
-                e for e in s_in if are_compatible(e.unit, process_units[idx])
+                e for e in s_in if _safe_compatible(e.unit, process_units[idx], f"Incoming flow '{e.flow}' into '{node.name}'")
             ]
             for edge in ref_edges:
                 A[idx, idx] += _convert_edge_amount(
@@ -518,23 +568,48 @@ def build_matrices(
     else:
         bg_lci = background_lci
     active_region = region or diagram.project.grid_region
+    node_ref_scale_by_id: dict[str, float] = {}
+    for idx, node in enumerate(tech_nodes):
+        if node.type == "source" and node.reference_amount is not None:
+            outs = supply_out_by_node.get(node.id, [])
+            if outs and _safe_compatible(outs[0].unit, process_units[idx], f"Output flow on '{node.name}'"):
+                total_out = sum(
+                    _convert_edge_amount(e, process_units[idx], f"Output flow '{e.flow}' on '{node.name}'")
+                    for e in outs
+                    if _safe_compatible(e.unit, process_units[idx], f"Output flow on '{node.name}'")
+                )
+                if total_out > 0.0 and A[idx, idx] > 0.0:
+                    node_ref_scale_by_id[node.id] = float(A[idx, idx] / total_out)
+
     auto_bg_edges = _generate_background_emissions(
-        parsed, supply_out_by_node, bg_lci, region=active_region
+        parsed,
+        supply_out_by_node,
+        bg_lci,
+        region=active_region,
+        node_ref_scale_by_id=node_ref_scale_by_id,
     )
     all_biosphere_edges = list(parsed.biosphere_edges) + auto_bg_edges
 
     biosphere_flows: list[str] = []
     biosphere_units: list[str] = []
     bio_index: dict[str, int] = {}
+    bio_compatible: dict[str, bool] = {}
 
     for edge in all_biosphere_edges:
         if edge.flow not in bio_index:
             bio_index[edge.flow] = len(biosphere_flows)
             biosphere_flows.append(edge.flow)
             declared_unit = method.get_factor_unit(edge.flow)
-            if declared_unit and are_compatible(edge.unit, declared_unit):
-                biosphere_units.append(declared_unit)
+            if declared_unit:
+                compat = _safe_compatible(
+                    edge.unit,
+                    declared_unit,
+                    f"Emission '{edge.flow}' from '{edge.source_node}'",
+                )
+                bio_compatible[edge.flow] = compat
+                biosphere_units.append(declared_unit if compat else edge.unit)
             else:
+                bio_compatible[edge.flow] = True
                 biosphere_units.append(edge.unit)
 
     m = len(biosphere_flows)
@@ -550,7 +625,13 @@ def build_matrices(
             f"Emission '{edge.flow}' from '{edge.source_node}'",
         )
 
-    C = np.array([method.get_factor(flow_id) for flow_id in biosphere_flows], dtype=float)
+    C = np.array(
+        [
+            method.get_factor(flow_id) if bio_compatible.get(flow_id, True) else 0.0
+            for flow_id in biosphere_flows
+        ],
+        dtype=float,
+    )
 
     return LcaMatrices(
         process_ids=process_ids,

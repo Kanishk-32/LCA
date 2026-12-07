@@ -1,4 +1,4 @@
-import { uniqueId } from "./utils.js?v=20261206";
+import { isValidDiagramShape, uniqueId } from "./utils.js?v=20261206";
 
 const STORAGE_KEY = "ecolens_active_project_v1";
 const BASELINE_KEY = "ecolens_baseline_project_v1";
@@ -8,12 +8,13 @@ function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
-export function createBlankDiagram(defaultMethodId = "", defaultUnit = "kg") {
+export function createBlankDiagram(defaultMethodId = "gwp100_ar6", defaultUnit = "kg") {
+  const cleanMethod = defaultMethodId || "gwp100_ar6";
   return {
     project: {
       name: "New Product Footprint",
       functional_unit: { node: "product_1", amount: 1, unit: defaultUnit },
-      method: defaultMethodId,
+      method: cleanMethod,
       description: "",
     },
     nodes: [
@@ -97,11 +98,19 @@ class ProjectStore {
     if (diag._entryNode && cleanNodes.some((n) => n.id === diag._entryNode)) {
       packed.entry_node = diag._entryNode;
     }
-    if (diag._exitNode && cleanNodes.some((n) => n.id === diag._exitNode)) {
-      packed.exit_node = diag._exitNode;
+    const candidateExit = diag.project?.functional_unit?.node || diag._exitNode;
+    if (candidateExit && cleanNodes.some((n) => n.id === candidateExit)) {
+      packed.exit_node = candidateExit;
+    }
+    if (Array.isArray(diag.parameters) && diag.parameters.length) {
+      packed.parameters = deepClone(diag.parameters);
     }
     if (diag._providerMeta) packed.provider_meta = deepClone(diag._providerMeta);
     return packed;
+  }
+
+  getActiveDiagramForApi() {
+    return this.getRootDiagramForSolve() || this.diagram;
   }
 
   getRootDiagramForSolve() {
@@ -124,8 +133,12 @@ class ProjectStore {
     const node = this.diagram.nodes.find((n) => n.id === nodeId);
     if (!node || !["process", "source", "transport"].includes(node.type)) return false;
 
-    const unit = node.reference_unit || this.diagram.project.functional_unit?.unit || "kg";
     const existing = node.sub_diagram;
+    const unit =
+      node.reference_unit ||
+      existing?.provider_meta?.unit ||
+      this.diagram.project.functional_unit?.unit ||
+      "kg";
     const subNodes = existing?.nodes?.length
       ? deepClone(existing.nodes)
       : [
@@ -157,19 +170,20 @@ class ProjectStore {
             data_quality: "generic",
           },
         ];
-    const subEdges = existing?.edges?.length
-      ? deepClone(existing.edges)
-      : [
-          {
-            from: "sub_prep",
-            to: "sub_main",
-            flow: "intermediate_material",
-            kind: "material",
-            amount: 0,
-            unit,
-            source: "unset — enter a measured amount",
-          },
-        ];
+    const subEdges =
+      existing && Array.isArray(existing.edges)
+        ? deepClone(existing.edges)
+        : [
+            {
+              from: "sub_prep",
+              to: "sub_main",
+              flow: "intermediate_material",
+              kind: "material",
+              amount: 0,
+              unit,
+              source: "unset — enter a measured amount",
+            },
+          ];
 
     const fallbackExit =
       existing?.exit_node || subNodes.find((n) => n.type === "process")?.id || subNodes[0].id;
@@ -210,13 +224,23 @@ class ProjectStore {
   exitSubDiagram() {
     if (!this.subStack.length || !this.diagram) return false;
     const frame = this.subStack.pop();
+    const prevParent = deepClone(frame.parentDiagram);
     const parent = deepClone(frame.parentDiagram);
     const target = parent.nodes.find((n) => n.id === frame.parentNodeId);
     if (target) {
       target.sub_diagram = this._packSubDiagram(this.diagram);
     }
+    if (Array.isArray(this.diagram.parameters)) {
+      const existingNames = new Set((parent.parameters || []).map((p) => p.name));
+      parent.parameters = [
+        ...(parent.parameters || []),
+        ...deepClone(this.diagram.parameters.filter((p) => !existingNames.has(p.name))),
+      ];
+    }
     this.undoStack = frame.parentUndoStack || [];
-    this.redoStack = frame.parentRedoStack || [];
+    this.undoStack.push(prevParent);
+    if (this.undoStack.length > MAX_HISTORY) this.undoStack.shift();
+    this.redoStack = [];
     this.selection = { type: "node", id: frame.parentNodeId };
     this.diagram = parent;
     this.calculation = null;
@@ -230,16 +254,7 @@ class ProjectStore {
     if (!raw) return null;
     try {
       const parsed = JSON.parse(raw);
-      if (
-        !parsed ||
-        typeof parsed !== "object" ||
-        !parsed.project?.functional_unit?.node ||
-        !Array.isArray(parsed.nodes) ||
-        !Array.isArray(parsed.edges)
-      ) {
-        return null;
-      }
-      return parsed;
+      return isValidDiagramShape(parsed) ? parsed : null;
     } catch {
       return null;
     }
@@ -256,10 +271,19 @@ class ProjectStore {
   }
 
   saveAsBaseline() {
-    if (!this.diagram) return;
-    this.baseline = deepClone(this.diagram);
-    window.localStorage.setItem(BASELINE_KEY, JSON.stringify(this.baseline));
-    this.emit("baseline");
+    const active = this.getActiveDiagramForApi();
+    if (!active) return;
+    this.setBaseline(active);
+  }
+
+  setBaseline(diagram, { silent = false } = {}) {
+    this.baseline = diagram ? deepClone(diagram) : null;
+    if (this.baseline) {
+      window.localStorage.setItem(BASELINE_KEY, JSON.stringify(this.baseline));
+    } else {
+      window.localStorage.removeItem(BASELINE_KEY);
+    }
+    if (!silent) this.emit("baseline");
   }
 
   setLibrary(library) {
@@ -416,6 +440,14 @@ class ProjectStore {
     this.mutate((draft) => {
       draft.nodes = draft.nodes.filter((n) => n.id !== nodeId);
       draft.edges = draft.edges.filter((e) => e.from !== nodeId && e.to !== nodeId);
+      if (draft.project?.functional_unit?.node === nodeId) {
+        const fallback =
+          draft.nodes.find((n) => n.type === "product") ||
+          draft.nodes.find((n) => n.type === "process");
+        if (fallback) {
+          draft.project.functional_unit.node = fallback.id;
+        }
+      }
     });
     if (this.selection.type === "node" && this.selection.id === nodeId) {
       this.clearSelection();

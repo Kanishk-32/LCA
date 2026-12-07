@@ -41,13 +41,14 @@ function renderMatrixTable(title, rowLabels, colLabels, rows, digits = 4) {
 }
 
 export async function renderExplainView(container) {
-  if (!store.diagram) return;
+  const activeDiag = store.getActiveDiagramForApi();
+  if (!activeDiag) return;
   container.innerHTML = `<div class="card" style="font-size:0.84rem;color:var(--text-secondary);">Computing exact matrix trace &amp; characterization completeness...</div>`;
 
   try {
     const [ex, mf] = await Promise.all([
-      api.explainDiagram(store.diagram),
-      api.missingFactors(store.diagram),
+      api.explainDiagram(activeDiag),
+      api.missingFactors(activeDiag),
     ]);
 
     const completenessColor = mf.missing_count === 0 ? "var(--ok)" : "var(--warn)";

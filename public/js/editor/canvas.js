@@ -16,6 +16,7 @@ export class FlowCanvas {
     this.panX = 24;
     this.panY = 24;
     this.previewPath = null;
+    this._onEnterSubDiagram = null;
 
     this.bindViewportEvents();
     this.applyTransform();
@@ -223,7 +224,9 @@ export class FlowCanvas {
       window.removeEventListener("mouseup", onMouseUp);
       this.clearPreview();
 
-      const targetEl = document.elementFromPoint(upEvent.clientX, upEvent.clientY)?.closest(".flow-node");
+      const targetEl = document
+        .elementFromPoint(upEvent.clientX, upEvent.clientY)
+        ?.closest('.flow-node:not([data-type="boundary"])');
       const targetId = targetEl?.dataset?.nodeId;
       if (targetId && targetId !== fromNodeId) {
         this.completeConnect(fromNodeId, targetId);
@@ -254,14 +257,62 @@ export class FlowCanvas {
       : "Click a source box, then a target box to connect (Esc to cancel)";
   }
 
+  syncSelection() {
+    const sel = store.selection || { type: null, id: null };
+    document
+      .querySelectorAll("#canvas-nodes-layer .flow-node, #canvas-boundaries-layer .flow-node")
+      .forEach((el) => {
+        el.classList.toggle("is-selected", sel.type === "node" && sel.id === el.dataset.nodeId);
+      });
+
+    if (store.labelMode === "minimal") {
+      renderEdges();
+      return;
+    }
+
+    document.querySelectorAll("#canvas-edges-svg .edge-path").forEach((el) => {
+      const matchSingle = sel.type === "edge" && el.dataset.edgeIndex === String(sel.id);
+      const matchGroup = sel.type === "edge_group" && el.dataset.edgeGroup === sel.id;
+      el.classList.toggle("is-selected", Boolean(matchSingle || matchGroup));
+    });
+    document.querySelectorAll("#canvas-edge-labels-layer .edge-pill").forEach((el) => {
+      if (el.querySelector(".edge-inline-input")) return;
+      const matchSingle = sel.type === "edge" && el.dataset.edgeIndex === String(sel.id);
+      const matchGroup = sel.type === "edge_group" && el.dataset.edgeGroup === sel.id;
+      el.classList.toggle("is-selected", Boolean(matchSingle || matchGroup));
+    });
+  }
+
+  syncValidation() {
+    const issues = store.validation?.issues || [];
+    const severityByNode = new Map();
+    for (const issue of issues) {
+      if (!issue.node_id) continue;
+      const prev = severityByNode.get(issue.node_id);
+      if (issue.severity === "error" || (issue.severity === "warning" && prev !== "error")) {
+        severityByNode.set(issue.node_id, issue.severity);
+      }
+    }
+    document
+      .querySelectorAll("#canvas-nodes-layer .flow-node, #canvas-boundaries-layer .flow-node")
+      .forEach((el) => {
+        const sev = severityByNode.get(el.dataset.nodeId);
+        el.classList.toggle("is-error", sev === "error");
+        el.classList.toggle("is-warning", sev === "warning");
+      });
+  }
+
   render(onEnterSubDiagram = null) {
+    if (typeof onEnterSubDiagram === "function") {
+      this._onEnterSubDiagram = onEnterSubDiagram;
+    }
     this.updateHint();
     renderNodes({
       getScale: () => this.scale,
       onMoveLive: () => renderEdges(),
       onStartPortDrag: (nodeId) => this.startPortDrag(nodeId),
       onCompleteConnect: (fromId, toId) => this.completeConnect(fromId, toId),
-      onEnterSubDiagram,
+      onEnterSubDiagram: this._onEnterSubDiagram,
     });
     renderEdges();
   }
@@ -270,6 +321,7 @@ export class FlowCanvas {
     if (!this.viewport) return;
 
     this.viewport.addEventListener("mousedown", (event) => {
+      if (event.button !== 0) return;
       if (event.target.closest(".flow-node") || event.target.closest(".edge-pill")) return;
       store.clearSelection();
 

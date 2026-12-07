@@ -4,12 +4,9 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-from ecolens.engine import CalculationResult
-from ecolens.graph import ValidationReport
 from ecolens.models import LifecycleStage, NodeType, ProjectDiagram
-from ecolens.provenance import ResultStamp
 
 
 class LibraryProcessItem(BaseModel):
@@ -50,25 +47,6 @@ class TemplateEntry(BaseModel):
     name: str
     description: Optional[str] = None
     diagram: ProjectDiagram
-
-
-class CompareRequest(BaseModel):
-    """Request body for comparing two project scenarios."""
-
-    baseline: ProjectDiagram
-    alternative: ProjectDiagram
-    grid_region: Optional[str] = None
-
-
-class CalculateResponse(BaseModel):
-    """Response payload for POST /api/calculate."""
-
-    validation: ValidationReport
-    result: CalculationResult
-    data_notice: str
-    grid_region: Optional[str] = None
-    available_grid_regions: list[str] = Field(default_factory=list)
-    stamp: Optional[ResultStamp] = None
 
 
 def load_project_json(path: Path) -> ProjectDiagram:

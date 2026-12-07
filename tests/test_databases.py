@@ -221,6 +221,10 @@ def test_jsonld_lcia_and_recursive_solver_and_pack_fallback(tmp_path: Path) -> N
     assert pack_res.category_scores[0].total_impact == pytest.approx(3.0, rel=1e-6)
 
 
+_HAS_LOCAL_DBS = any((Path(__file__).resolve().parents[1] / "data" / "databases").glob("*.zip"))
+
+
+@pytest.mark.skipif(not _HAS_LOCAL_DBS, reason="Local gitignored LCA archives not present in CI")
 def test_real_database_and_api_endpoints() -> None:
     client = TestClient(app)
 
@@ -274,6 +278,7 @@ def test_real_database_and_api_endpoints() -> None:
     assert check_res.json()["valid"] is True
 
 
+@pytest.mark.skipif(not _HAS_LOCAL_DBS, reason="Local gitignored LCA archives not present in CI")
 def test_provider_subdiagram_linking_scales_and_balances() -> None:
     client = TestClient(app)
     hits = client.get("/api/databases/processes", params={"q": "polyethylene", "db_id": "bafu_2026", "limit": 1}).json()

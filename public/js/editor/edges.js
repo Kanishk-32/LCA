@@ -28,10 +28,11 @@ function edgeEndpoints(srcNode, dstNode, offsetIndex = 0, totalParallel = 1) {
   let c2;
   let p3;
 
-  if (Math.abs(dstCenterY - srcCenterY) > Math.abs(dstCenterX - srcCenterX) * 1.15 && dstCenterY > srcCenterY) {
-    p0 = { x: srcCenterX + spread, y: srcNode.y + NODE_HEIGHT };
-    p3 = { x: dstCenterX + spread, y: dstNode.y };
-    const dy = Math.max(45, Math.abs(p3.y - p0.y) * 0.48);
+  if (Math.abs(dstCenterY - srcCenterY) > Math.abs(dstCenterX - srcCenterX) * 1.15) {
+    const downward = dstCenterY >= srcCenterY;
+    p0 = { x: srcCenterX + spread, y: downward ? srcNode.y + NODE_HEIGHT : srcNode.y };
+    p3 = { x: dstCenterX + spread, y: downward ? dstNode.y : dstNode.y + NODE_HEIGHT };
+    const dy = Math.max(45, Math.abs(p3.y - p0.y) * 0.48) * (downward ? 1 : -1);
     c1 = { x: p0.x, y: p0.y + dy };
     c2 = { x: p3.x, y: p3.y - dy };
   } else {
@@ -161,6 +162,7 @@ export function renderEdges() {
       const groupKind = allEmission ? "emission" : firstKind;
 
       const pathEl = document.createElementNS(SVG_NS, "path");
+      pathEl.dataset.edgeGroup = item.key;
       pathEl.setAttribute("d", path);
       pathEl.setAttribute("marker-end", `url(#arrow-${groupKind})`);
       pathEl.setAttribute("class", `edge-path kind-${groupKind}${isSelected ? " is-selected" : ""}`);
@@ -171,6 +173,7 @@ export function renderEdges() {
       svg.appendChild(pathEl);
 
       const pill = document.createElement("div");
+      pill.dataset.edgeGroup = item.key;
       pill.className = `edge-pill kind-${groupKind} is-group${isSelected ? " is-selected" : ""}`;
       pill.tabIndex = 0;
       pill.setAttribute("role", "button");
@@ -200,6 +203,7 @@ export function renderEdges() {
         : null;
 
     const pathEl = document.createElementNS(SVG_NS, "path");
+    pathEl.dataset.edgeIndex = String(idx);
     pathEl.setAttribute("d", path);
     pathEl.setAttribute("marker-end", `url(#arrow-${edge.kind})`);
     if (heat) {
@@ -219,6 +223,7 @@ export function renderEdges() {
 
     const pos = findClearPillCoords(geom, nonBoundaryNodes, placedPills, renderIdx);
     const pill = document.createElement("div");
+    pill.dataset.edgeIndex = String(idx);
     const minimalClass = store.labelMode === "clean" && !isSelected ? " is-minimal" : "";
     pill.className = `edge-pill kind-${escapeHtml(edge.kind)}${minimalClass}${isSelected ? " is-selected" : ""}`;
     pill.tabIndex = 0;
@@ -226,7 +231,9 @@ export function renderEdges() {
     pill.setAttribute("aria-label", `${edge.flow}: ${edge.amount} ${edge.unit}`);
     pill.style.left = `${pos.x}px`;
     pill.style.top = `${pos.y}px`;
-    pill.title = `${edge.flow}: ${formatNumber(edge.amount)} ${edge.unit} (click to inspect, double-click to edit)`;
+    pill.title = heat
+      ? `${edge.flow}: scaled ${formatNumber(heat.scaledAmount)} ${edge.unit} (base: ${formatNumber(edge.amount)} ${edge.unit}; double-click to edit)`
+      : `${edge.flow}: ${formatNumber(edge.amount)} ${edge.unit} (click to inspect, double-click to edit)`;
     pill.innerHTML =
       store.labelMode === "clean" && !isSelected
         ? `<span class="mono">${formatNumber(heat ? heat.scaledAmount : edge.amount)} ${escapeHtml(edge.unit)}</span>`
@@ -245,12 +252,15 @@ export function renderEdges() {
 
     pill.addEventListener("dblclick", (event) => {
       event.stopPropagation();
-      pill.innerHTML = `<input class="edge-inline-input" type="number" step="any" min="0" value="${edge.amount}" /> <span>${escapeHtml(edge.unit)}</span>`;
+      pill.innerHTML = `<input class="edge-inline-input" type="number" step="any" min="0" value="${Number(edge.amount) || 0}" /> <span>${escapeHtml(edge.unit)}</span>`;
       const input = pill.querySelector("input");
       input.focus();
       input.select();
 
+      let settled = false;
       const commit = () => {
+        if (settled) return;
+        settled = true;
         const parsed = Number(input.value);
         if (Number.isFinite(parsed) && parsed >= 0) {
           store.mutate((draft) => {
@@ -262,8 +272,15 @@ export function renderEdges() {
       };
 
       input.addEventListener("keydown", (keyEvent) => {
-        if (keyEvent.key === "Enter") commit();
-        if (keyEvent.key === "Escape") renderEdges();
+        if (keyEvent.key === "Enter") {
+          keyEvent.preventDefault();
+          commit();
+        } else if (keyEvent.key === "Escape") {
+          keyEvent.preventDefault();
+          keyEvent.stopPropagation();
+          settled = true;
+          renderEdges();
+        }
       });
       input.addEventListener("blur", commit);
     });

@@ -21,10 +21,11 @@ async function requestJson(path, options = {}) {
 
   let response;
   try {
+    const { headers: customHeaders, ...restOptions } = options;
     response = await fetch(`${API_BASE}${path}`, {
-      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      ...restOptions,
+      headers: { "Content-Type": "application/json", ...(customHeaders || {}) },
       ...(controller ? { signal: controller.signal } : {}),
-      ...options,
     });
   } finally {
     if (timer !== null) window.clearTimeout(timer);
@@ -131,6 +132,12 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
+  importParameters(payload) {
+    return requestJson("/api/import/parameters", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
   explainDiagram(diagram) {
     return requestJson("/api/explain", {
       method: "POST",
@@ -165,6 +172,12 @@ export const api = {
     return requestJson("/api/report", {
       method: "POST",
       body: JSON.stringify(diagram),
+    });
+  },
+  amortizeInfrastructure(payload) {
+    return requestJson("/api/helpers/infrastructure-amortization", {
+      method: "POST",
+      body: JSON.stringify(payload),
     });
   },
   getGlossary() {

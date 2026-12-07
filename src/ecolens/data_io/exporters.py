@@ -6,6 +6,8 @@ from typing import Any
 import uuid
 
 from ecolens.data_io.library import load_flows, load_methods
+from ecolens.engine.parameters import resolve_diagram_parameters
+from ecolens.graph import expand_sub_diagrams
 from ecolens.models import ProjectDiagram
 
 
@@ -15,6 +17,7 @@ def _deterministic_uuid(namespace: str, key: str) -> str:
 
 def export_diagram_jsonld(diagram: ProjectDiagram) -> dict[str, Any]:
     """Export an EcoLens ProjectDiagram as an openLCA olca-schema JSON-LD document."""
+    diagram = resolve_diagram_parameters(expand_sub_diagrams(diagram))
     flows_lib = {f.id: f for f in load_flows()}
     methods_lib = load_methods()
     method_obj = methods_lib.get(diagram.project.method)
@@ -233,7 +236,7 @@ def export_results_csv(diagram: ProjectDiagram, calc_payload: dict[str, Any]) ->
                 box.get("node_name", ""),
                 box.get("impact", ""),
                 sol.get("impact_unit", ""),
-                f"{box.get('share_pct', 0):.2f}% ({box.get('ghg_scope', '')})",
+                f"{float(box.get('share_pct') or 0):.2f}% ({box.get('ghg_scope') or ''})",
                 f"scale={box.get('scaling_factor', '')}",
             ]
         )

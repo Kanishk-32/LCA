@@ -136,9 +136,9 @@ def _match_factor(
     try:
         converted = convert(amount, src_u, dst_u)
         return converted * factor
+    # Handle pure-water mass <-> volume conversion (1000 kg/m3)
     except UnitError:
-        # Handle pure-water mass <-> volume conversion (1000 kg/m3)
-        if low == "water":
+        if low == "water" or low.startswith("water, ") or low.startswith("water "):
             try:
                 if dst_u == "m3":
                     return convert(amount, src_u, "kg") * 0.001 * factor
@@ -298,23 +298,38 @@ def solve_database_process(
             continue
         i = idx_map[prov_id]
         j = idx_map[cons_id]
-        prov_unit = processes[prov_id].unit
-        try:
-            conv_amt = amt if unit == prov_unit else convert(amt, unit, prov_unit)
-        except UnitError:
+        u_src = _norm_db_unit(unit)
+        prov_unit = _norm_db_unit(processes[prov_id].unit)
+        if u_src == prov_unit:
             conv_amt = amt
+        else:
+            try:
+                conv_amt = convert(amt, u_src, prov_unit)
+            except UnitError:
+                conv_amt = amt
         A[i, j] -= conv_amt
 
     f = np.zeros(n, dtype=float)
-    target_unit = req.unit or root_proc.unit
-    try:
-        f[0] = req.amount if target_unit == root_proc.unit else convert(req.amount, target_unit, root_proc.unit)
-    except UnitError:
+    target_unit = _norm_db_unit(req.unit or root_proc.unit)
+    root_u = _norm_db_unit(root_proc.unit)
+    if target_unit == root_u:
         f[0] = req.amount
+    else:
+        try:
+            f[0] = convert(req.amount, target_unit, root_u)
+        except UnitError as exc:
+            raise ValueError(
+                f"Requested unit '{req.unit}' is incompatible with process '{root_proc.name}' unit '{root_proc.unit}': {exc}"
+            ) from exc
 
     col_scales = np.diag(A).copy()
+    if np.any(col_scales == 0.0):
+        raise ValueError(f"Database product system for '{root_proc.name}' has a zero reference diagonal.")
     a_norm = A / col_scales[np.newaxis, :]
-    s_norm = np.linalg.solve(a_norm, f)
+    try:
+        s_norm = np.linalg.solve(a_norm, f)
+    except np.linalg.LinAlgError as exc:
+        raise ValueError(f"Database product system for '{root_proc.name}' is singular and cannot be solved.") from exc
     s = s_norm / col_scales
     with np.errstate(all="ignore"):
         residual = float(np.nanmax(np.abs(A @ s - f))) if n else 0.0
@@ -469,29 +484,14 @@ def process_to_diagram(store: DatabaseStore, req: ProcessToDiagramRequest) -> Pr
 
     known_units = {u.symbol: u.symbol for u in load_units()}
     known_units_lower = {k.lower(): k for k in known_units}
-    unit_aliases = {
-        "p": "item",
-        "unit": "item",
-        "units": "item",
-        "piece": "item",
-        "pieces": "item",
-        "nm3": "m3",
-        "normal m3": "m3",
-        "sm3": "m3",
-        "metric ton*km": "tkm",
-        "metric ton": "t",
-    }
 
     def norm_unit(raw: str) -> Optional[str]:
-        s = (raw or "").strip()
+        s = _norm_db_unit(raw)
         if s in known_units:
             return s
         low = s.lower()
         if low in known_units_lower:
             return known_units_lower[low]
-        mapped = unit_aliases.get(low)
-        if mapped and mapped in known_units:
-            return mapped
         return None
 
     root = store.get_process(req.db_id, req.process_id)
@@ -606,100 +606,105 @@ def process_to_diagram(store: DatabaseStore, req: ProcessToDiagramRequest) -> Pr
                 }
             )
 
-        # Link upstream tier processes recursively up to req.upstream_depth (capped for readability)
-        def _expand_upstream(target_node_id: str, parent_proc: DbProcessDetail, parent_scale: float, depth: int, x_pos: float, y_base: float) -> None:
-            t_inputs = [
-                ex for ex in parent_proc.exchanges if ex.is_input and not ex.is_elementary and ex.amount > 0
-            ][: (10 if depth == 1 else 4)]
-            for r_idx, tex in enumerate(t_inputs):
-                tex_unit = norm_unit(tex.unit)
-                if not tex_unit or len(nodes) >= 28:
-                    continue
-                prov = (
-                    store.find_provider(
-                        req.db_id,
-                        tex.flow_name,
-                        tex.unit,
-                        preferred_geo=parent_proc.geography,
-                        location_hint=tex.location,
-                    )
-                    if req.upstream_depth >= depth
-                    else None
-                )
-                can_recurse = prov is not None and req.upstream_depth > depth and len(nodes) < 22
-                child_type = "process" if can_recurse else "source"
-                child_stage = "cradle"
-                child_id = unique(tex.flow_name)
-                is_e = "electricity" in tex.flow_name.lower() or tex_unit.lower() in {"kwh", "mwh", "mj", "gj"}
-                tflow_id = _starter_flow_id_for_exchange(tex)
-                nodes.append(
-                    {
-                        "id": child_id,
-                        "type": child_type,
-                        "name": f"{prov.name} ({prov.geography})" if (can_recurse and prov.geography) else tex.flow_name,
-                        "x": x_pos,
-                        "y": y_base + r_idx * (105 if depth == 1 else 80),
-                        "stage": child_stage,
-                        "source": f"{req.db_id} upstream input",
-                        "data_quality": "generic",
-                    }
-                )
-                edges.append(
-                    {
-                        "from": child_id,
-                        "to": target_node_id,
-                        "flow": tflow_id,
-                        "kind": "energy" if is_e else "material",
-                        "amount": tex.amount * parent_scale,
-                        "unit": tex_unit,
-                        "source": f"{req.db_id} ({parent_proc.geography})",
-                    }
-                )
-                if prov is None:
-                    continue
-                prov_detail = store.get_process(req.db_id, prov.process_id)
-                try:
-                    ex_in_prov = convert(tex.amount * parent_scale, _norm_db_unit(tex.unit), _norm_db_unit(prov_detail.unit))
-                except UnitError:
-                    ex_in_prov = tex.amount * parent_scale
-                prov_scale = ex_in_prov / (prov_detail.amount or 1.0)
-                for pex in prov_detail.exchanges:
-                    if pex.is_elementary and not pex.is_input and pex.amount > 0:
-                        if pex.flow_name.lower() == "heat, waste":
-                            continue
-                        pex_unit = norm_unit(pex.unit)
-                        if not pex_unit:
-                            continue
-                        pflow_id = _starter_flow_id_for_exchange(pex)
-                        if pflow_id in {"co2_fossil", "ch4_fossil", "n2o", "nox", "sox", "nh3_vent", "pm"}:
-                            edges.append(
-                                {
-                                    "from": child_id,
-                                    "to": env_id,
-                                    "flow": pflow_id,
-                                    "kind": "emission",
-                                    "amount": pex.amount * prov_scale,
-                                    "unit": pex_unit,
-                                    "source": f"{prov_detail.name} ({prov_detail.geography})",
-                                }
-                            )
-                if can_recurse:
-                    _expand_upstream(child_id, prov_detail, prov_scale, depth + 1, max(40.0, x_pos - 260.0), y_base + r_idx * 90)
+    _upstream_key_flows = frozenset({
+        "co2_fossil", "ch4_fossil", "n2o", "nox", "sox", "nh3_vent", "pm",
+        "co_emission", "voc", "phosphate_water", "nitrate_water", "waste_heat",
+    })
 
-        _expand_upstream(root_node_id, root, scale, 1, 220.0 if req.upstream_depth > 1 else 120.0, 80.0)
-        return ProjectDiagram.model_validate(
-            {
-                "project": {
-                    "name": f"{root.name} ({root.geography})" if root.geography else root.name,
-                    "functional_unit": {"node": prod_node_id, "amount": req.amount, "unit": root_unit},
-                    "method": req.method,
-                    "scope": default_scope_id(),
-                    "description": f"Imported from {req.db_id} ({root.process_id}). {root.included_processes}".strip(),
-                },
-                "nodes": nodes,
-                "edges": edges,
-            }
-        )
+    # Link upstream tier processes recursively up to req.upstream_depth (capped for readability)
+    def _expand_upstream(target_node_id: str, parent_proc: DbProcessDetail, parent_scale: float, depth: int, x_pos: float, y_base: float) -> None:
+        t_inputs = [
+            ex for ex in parent_proc.exchanges if ex.is_input and not ex.is_elementary and ex.amount > 0
+        ][: (10 if depth == 1 else 4)]
+        for r_idx, tex in enumerate(t_inputs):
+            tex_unit = norm_unit(tex.unit)
+            if not tex_unit or len(nodes) >= 28:
+                continue
+            prov = (
+                store.find_provider(
+                    req.db_id,
+                    tex.flow_name,
+                    tex.unit,
+                    preferred_geo=parent_proc.geography,
+                    location_hint=tex.location,
+                )
+                if req.upstream_depth >= depth
+                else None
+            )
+            can_recurse = prov is not None and req.upstream_depth > depth and len(nodes) < 22
+            child_type = "process" if can_recurse else "source"
+            child_stage = "cradle"
+            child_id = unique(tex.flow_name)
+            is_e = "electricity" in tex.flow_name.lower() or tex_unit.lower() in {"kwh", "mwh", "mj", "gj"}
+            tflow_id = _starter_flow_id_for_exchange(tex)
+            nodes.append(
+                {
+                    "id": child_id,
+                    "type": child_type,
+                    "name": f"{prov.name} ({prov.geography})" if (can_recurse and prov.geography) else tex.flow_name,
+                    "x": x_pos,
+                    "y": y_base + r_idx * (105 if depth == 1 else 80),
+                    "stage": child_stage,
+                    "source": f"{req.db_id} upstream input",
+                    "data_quality": "generic",
+                }
+            )
+            edges.append(
+                {
+                    "from": child_id,
+                    "to": target_node_id,
+                    "flow": tflow_id,
+                    "kind": "energy" if is_e else "material",
+                    "amount": tex.amount * parent_scale,
+                    "unit": tex_unit,
+                    "source": f"{req.db_id} ({parent_proc.geography})",
+                }
+            )
+            if prov is None:
+                continue
+            prov_detail = store.get_process(req.db_id, prov.process_id)
+            try:
+                ex_in_prov = convert(tex.amount * parent_scale, _norm_db_unit(tex.unit), _norm_db_unit(prov_detail.unit))
+            except UnitError:
+                ex_in_prov = tex.amount * parent_scale
+            prov_scale = ex_in_prov / (prov_detail.amount or 1.0)
+            for pex in prov_detail.exchanges:
+                if pex.is_elementary and not pex.is_input and pex.amount > 0:
+                    if pex.flow_name.lower() == "heat, waste":
+                        continue
+                    pex_unit = norm_unit(pex.unit)
+                    if not pex_unit:
+                        continue
+                    pflow_id = _starter_flow_id_for_exchange(pex)
+                    if pflow_id in _upstream_key_flows:
+                        edges.append(
+                            {
+                                "from": child_id,
+                                "to": env_id,
+                                "flow": pflow_id,
+                                "kind": "emission",
+                                "amount": pex.amount * prov_scale,
+                                "unit": pex_unit,
+                                "source": f"{prov_detail.name} ({prov_detail.geography})",
+                            }
+                        )
+            if can_recurse:
+                _expand_upstream(child_id, prov_detail, prov_scale, depth + 1, max(40.0, x_pos - 260.0), y_base + r_idx * 90)
+
+    _expand_upstream(root_node_id, root, scale, 1, 220.0 if req.upstream_depth > 1 else 120.0, 80.0)
+    return ProjectDiagram.model_validate(
+        {
+            "project": {
+                "name": f"{root.name} ({root.geography})" if root.geography else root.name,
+                "functional_unit": {"node": prod_node_id, "amount": req.amount, "unit": root_unit},
+                "method": req.method,
+                "scope": default_scope_id(),
+                "description": f"Imported from {req.db_id} ({root.process_id}). {root.included_processes}".strip(),
+            },
+            "nodes": nodes,
+            "edges": edges,
+        }
+    )
 
 
 def build_provider_subdiagram(

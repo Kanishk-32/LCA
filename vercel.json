@@ -3,7 +3,7 @@
   "outputDirectory": "public",
   "functions": {
     "api/index.py": {
-      "includeFiles": "{data/starter/**,data/templates/**,data/packs/**,src/**}",
+      "includeFiles": "{data/starter/**,data/templates/**,data/packs/**,docs/**,src/**}",
       "excludeFiles": "tests/**"
     }
   },

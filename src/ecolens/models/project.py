@@ -18,7 +18,7 @@ class FunctionalUnit(BaseModel):
 
 
 class ProjectMetadata(BaseModel):
-    """Top-level metadata for an EcoLens project."""
+    """Top-level metadata and ISO 14040/14044 goal & scope configuration."""
 
     name: str = Field(..., min_length=1)
     functional_unit: FunctionalUnit
@@ -27,6 +27,22 @@ class ProjectMetadata(BaseModel):
     description: Optional[str] = None
     grid_region: Optional[str] = None
     mass_balance_tolerance_pct: float = Field(default=5.0, ge=0.0, le=100.0)
+    energy_balance_tolerance_pct: float = Field(default=10.0, ge=0.0, le=100.0)
+
+    # ISO 14040/14044 Goal, Scope & Interpretation metadata
+    intended_application: Optional[str] = None
+    reasons_for_study: Optional[str] = None
+    intended_audience: Optional[str] = None
+    comparative_assertion: bool = False
+    critical_review_type: Optional[str] = None
+    cut_off_criteria: Optional[str] = None
+    assumptions_limitations: Optional[str] = None
+    conclusions_recommendations: Optional[str] = None
+
+    # Optional LCIA Normalization (N_j), Weighting (W_j), and Grouping vectors by method_id
+    normalization_factors: dict[str, float] = Field(default_factory=dict)
+    weighting_factors: dict[str, float] = Field(default_factory=dict)
+    grouping_labels: dict[str, str] = Field(default_factory=dict)
 
 
 class ProjectDiagram(BaseModel):

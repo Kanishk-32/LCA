@@ -9,9 +9,19 @@ export function buildMarkdownReport(diagram, calculation, comparison = null, ext
 
   lines.push(`# EcoLens LCA Report: ${diagram.project.name}`);
   lines.push("");
+  const p = diagram.project;
   lines.push(`- **Functional Unit:** ${formatNumber(fu.amount)} ${fu.unit} (${fuNode ? fuNode.name : fu.node})`);
-  lines.push(`- **System Scope:** ${diagram.project.scope || "All active nodes"}`);
+  lines.push(`- **System Scope:** ${p.scope || "All active nodes"}`);
   lines.push(`- **Impact Method:** ${solution.method_name} (\`${solution.method_id}\`)`);
+  if (p.intended_application) lines.push(`- **Intended Application:** ${p.intended_application}`);
+  if (p.reasons_for_study) lines.push(`- **Reason for Study:** ${p.reasons_for_study}`);
+  if (p.intended_audience) lines.push(`- **Intended Audience:** ${p.intended_audience}`);
+  if (p.comparative_assertion) {
+    lines.push(`- **Comparative Assertion:** Yes (public assertion declared; Critical Review: ${p.critical_review_type || "none declared"})`);
+  } else if (p.critical_review_type) {
+    lines.push(`- **Critical Review:** ${p.critical_review_type.replace(/_/g, " ")}`);
+  }
+  if (p.cut_off_criteria) lines.push(`- **Cut-off Criteria:** ${p.cut_off_criteria}`);
   if (calculation.grid_region) {
     lines.push(`- **Grid Region:** \`${calculation.grid_region}\``);
   }
@@ -53,7 +63,29 @@ export function buildMarkdownReport(diagram, calculation, comparison = null, ext
     lines.push("");
   }
 
-  lines.push("## 2. Inventory Totals");
+  const categories = calculation.result.category_impacts || [];
+  const nw = calculation.result.normalization_weighting;
+  if (categories.length > 1 || nw?.active) {
+    lines.push("## LCIA Multi-Category Profile & Weighting");
+    lines.push("");
+    if (nw?.active) {
+      lines.push(`- **LCIA Basis:** ${nw.basis} (${nw.normalized_count} normalized, ${nw.weighted_count} weighted)`);
+      if (nw.total_weighted_score != null) {
+        lines.push(`- **Total Weighted Score (TNEB):** **${formatNumber(nw.total_weighted_score)}**`);
+      }
+      lines.push("");
+    }
+    lines.push("| Category | Impact | Unit | Group | Norm. Ref (N) | Normalized (NEB) | Weight (W) | Weighted Score |");
+    lines.push("|---|---:|---|---|---:|---:|---:|---:|");
+    for (const c of categories) {
+      lines.push(
+        `| ${c.method_name} | ${formatNumber(c.total_impact)} | ${c.impact_unit} | ${c.group_label || "—"} | ${c.normalization_ref != null ? formatNumber(c.normalization_ref) : "—"} | ${c.normalized_impact != null ? formatNumber(c.normalized_impact) : "—"} | ${c.weight_factor != null ? formatNumber(c.weight_factor) : "—"} | ${c.weighted_score != null ? formatNumber(c.weighted_score) : "—"} |`
+      );
+    }
+    lines.push("");
+  }
+
+  lines.push("## Inventory Totals");
   lines.push("");
   const invEntries = Object.entries(solution.inventory || {});
   if (invEntries.length) {
@@ -89,17 +121,24 @@ export function buildMarkdownReport(diagram, calculation, comparison = null, ext
   }
 
   const unchar = solution.uncharacterized_flows || [];
-  lines.push("## 5. Completeness & Limitations");
+  lines.push("## Interpretation, Completeness & Compliance");
   lines.push("");
+  if (diagram.project.assumptions_limitations) {
+    lines.push(`- **Assumptions & Limitations:** ${diagram.project.assumptions_limitations}`);
+  }
+  if (diagram.project.conclusions_recommendations) {
+    lines.push(`- **Conclusions & Recommendations:** ${diagram.project.conclusions_recommendations}`);
+  }
   if (unchar.length) {
     lines.push(`- **Uncharacterized Biosphere Flows in ${solution.method_id}:** ${unchar.join(", ")}`);
   } else {
     lines.push("- **Missing Characterization Factors:** None (100% of active biosphere flows characterized).");
   }
-  if (extra?.interpretation_checklist?.length) {
-    for (const item of extra.interpretation_checklist) {
-      lines.push(`- **${item.title} (${item.status ? "PASS" : "REVIEW"}):** ${item.detail}`);
-    }
+  for (const item of extra?.interpretation_checklist || []) {
+    lines.push(`- **${item.title} (${item.status ? "PASS" : "REVIEW"}):** ${item.detail}`);
+  }
+  for (const item of extra?.iso_compliance || []) {
+    lines.push(`- **ISO 14040 — ${item.title} (${item.status ? "PASS" : "REVIEW"}):** ${item.detail}`);
   }
   lines.push("");
   lines.push(`> **Methodological Disclaimer:** ${stamp?.disclaimer || "LCIA results indicate relative, potential environmental impacts and are not automatically ISO 14040/44 compliant without critical review."}`);

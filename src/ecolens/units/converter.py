@@ -23,6 +23,7 @@ _UNIT_ALIASES: dict[str, str] = {
     "t": "metric_ton",
     "unit": "item",
     "units": "item",
+    "items": "item",
     "pcs": "item",
     "piece": "item",
     "pieces": "item",
@@ -36,6 +37,7 @@ _DIMENSION_LABELS: dict[str, str] = {
     "[length]": "distance",
     "[length] * [mass]": "transport",
     "[mass] * [length]": "transport",
+    "[time]": "time",
     "[count]": "count",
 }
 

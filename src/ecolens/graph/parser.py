@@ -133,6 +133,7 @@ def expand_sub_diagrams(diagram: ProjectDiagram, _depth: int = 0) -> ProjectDiag
     new_nodes: list[Node] = []
     new_edges: list[Edge] = list(diagram.edges)
     extra_params = list(diagram.parameters)
+    seen_param_names = {p.name for p in extra_params}
     parent_env_id = next((n.id for n in diagram.nodes if n.type == "environment"), None)
     parent_fu_node = diagram.project.functional_unit.node
 
@@ -147,14 +148,21 @@ def expand_sub_diagrams(diagram: ProjectDiagram, _depth: int = 0) -> ProjectDiag
             new_nodes.append(node)
             continue
 
+        from ecolens.models import ParameterDef
+
         sub_nodes_raw = [Node.model_validate(sn) for sn in sub.get("nodes", [])]
         sub_edges_raw = [Edge.model_validate(se) for se in sub.get("edges", [])]
+        for raw_param in sub.get("parameters", []) or []:
+            p_def = ParameterDef.model_validate(raw_param)
+            if p_def.name not in seen_param_names:
+                extra_params.append(p_def)
+                seen_param_names.add(p_def.name)
         sub_id_map: dict[str, str] = {}
         active_sub_nodes: list[Node] = []
 
         # Skip dummy sink/product shells in sub-diagram when wiring into parent
         sub_prod_ids = {sn.id for sn in sub_nodes_raw if sn.type == "product"}
-        sub_env_ids = {sn.id for sn in sub_nodes_raw if sn.type == "environment"}
+        sub_nodes_with_out = {se.source_node for se in sub_edges_raw}
 
         for sn in sub_nodes_raw:
             if sn.type in {"product", "environment", "boundary"}:
@@ -175,8 +183,13 @@ def expand_sub_diagrams(diagram: ProjectDiagram, _depth: int = 0) -> ProjectDiag
                 updates["ghg_scope"] = node.ghg_scope
             active_sub_nodes.append(sn.model_copy(update=updates))
 
-        # Determine entry & exit sub-nodes cleanly
-        sub_tech = [sn for sn in sub_nodes_raw if sn.id in sub_id_map and sn.type in {"source", "process", "transport"}]
+        # Determine entry & exit sub-nodes cleanly (including treatment waste nodes)
+        sub_tech = [
+            sn
+            for sn in sub_nodes_raw
+            if sn.id in sub_id_map
+            and (sn.type in _TECHNOSPHERE_TYPES or (sn.type == "waste" and sn.id in sub_nodes_with_out))
+        ]
         in_counts = {sn.id: 0 for sn in sub_tech}
         out_to_prod = None
         for se in sub_edges_raw:

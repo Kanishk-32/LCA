@@ -111,4 +111,10 @@ def apply_boundary_scope(
                 fu = FunctionalUnit(node=fallback_nodes[-1].id, amount=fu.amount, unit=fu.unit)
 
     scoped_project = diagram.project.model_copy(update={"functional_unit": fu})
-    return ProjectDiagram(project=scoped_project, nodes=updated_nodes, edges=kept_edges)
+    return diagram.model_copy(
+        update={
+            "project": scoped_project,
+            "nodes": updated_nodes,
+            "edges": kept_edges,
+        }
+    )

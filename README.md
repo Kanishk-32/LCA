@@ -724,127 +724,63 @@ Use plain JavaScript modules at first. A framework can be added later if the UI 
 ```
 ecolens/
 ├── README.md
-├── LICENSE
 ├── vercel.json
 ├── requirements.txt
 ├── pyproject.toml
 ├── Makefile
+├── start.sh
+├── .env.example
 ├── .gitignore
+├── .github/workflows/ci.yml
 │
 ├── api/
-│   └── index.py                  # FastAPI app (Vercel function entry)
+│   └── index.py                     # Thin FastAPI entrypoint + Vercel serverless target
 │
-├── src/ecolens/                  # Python engine
-│   ├── models/
-│   │   ├── node.py               # process, source, product, emission...
-│   │   ├── edge.py               # flow between nodes
-│   │   ├── flow.py               # flow definitions (material, energy, emission)
-│   │   ├── project.py
-│   │   └── impact_method.py
-│   ├── units/
-│   │   └── converter.py
-│   ├── graph/
-│   │   ├── parser.py             # diagram JSON → internal graph
-│   │   ├── balance.py            # mass and energy balance checks
-│   │   └── validation.py         # unlinked inputs, cycles, missing amounts
-│   ├── engine/
-│   │   ├── matrices.py           # graph → A, B, C, f
-│   │   ├── solver.py             # s, g, h
-│   │   ├── contributions.py      # per-box and per-flow contributions
-│   │   ├── allocation.py         # Level 2
-│   │   ├── parameters.py         # Level 2: formulas and parameters
-│   │   └── uncertainty.py        # Level 2: Monte Carlo
-│   ├── scenarios/
-│   │   └── compare.py
-│   ├── explain/                  # show-the-math: matrices, scaling vector, trace
-│   │   └── trace.py
-│   ├── quality/                  # Level 2: data quality and pedigree uncertainty
-│   │   ├── dqi.py
-│   │   └── pedigree.py
-│   ├── provenance/               # sources, data types, version stamps, project hash
-│   │   └── stamp.py
-│   ├── reports/                  # report templates (goal and scope, results, limitations)
-│   │   └── templates/
-│   ├── data_io/
-│   │   ├── library.py
-│   │   ├── importers.py          # CSV/Excel now; JSON-LD later
-│   │   ├── exporters.py          # CSV now; Excel and JSON-LD at Level 2
-│   │   └── project_schema.py
-│   ├── ml/                       # Level 3 only
-│   │   ├── parsing.py            # smart import
-│   │   ├── matching.py           # factor matching
-│   │   ├── gapfill.py
-│   │   ├── anomaly.py
-│   │   ├── baseline.py
-│   │   ├── causal.py
-│   │   └── suggestions.py
-│   └── utils/
+├── src/ecolens/                     # Python engine, services & database adapters
+│   ├── __main__.py
+│   ├── config.py                    # Env overrides & data_dir discovery
+│   ├── api/                         # Structured FastAPI schemas, services & APIRouters
+│   │   ├── schemas.py
+│   │   ├── services.py
+│   │   ├── routes_analysis.py
+│   │   ├── routes_calculation.py
+│   │   ├── routes_databases.py
+│   │   └── routes_library.py
+│   ├── models/                      # Pydantic schemas (project, node, edge, flow, method, params)
+│   ├── units/converter.py           # Pint unit registry & conversions
+│   ├── graph/                       # Parsing, sub-diagrams, boundary scopes, mass/energy balance, validation
+│   ├── engine/                      # Matrix construction (A, B, C, f), linear solver, contributions,
+│   │                                # GHG scopes, formulas/sensitivity, Monte Carlo uncertainty
+│   ├── scenarios/compare.py         # Baseline vs alternative scenario comparison
+│   ├── explain/trace.py             # Matrix trace (s, g, h) & missing-factor audit
+│   ├── quality/                     # Pedigree DQI scoring & matrix loader
+│   ├── provenance/stamp.py          # Version stamp, data hash, project SHA-256
+│   ├── databases/                   # EcoSpold v1, openLCA JSON-LD, .zolca inspector, SQLite store, pack builder
+│   └── data_io/                     # Library loaders, CSV/XLSX activity & parameter importers,
+│                                    # OneClickLCA & IAPP converters, JSON-LD/CSV exporters
 │
 ├── data/
-│   ├── starter/
-│   │   ├── processes.csv
-│   │   ├── flows.csv
-│   │   ├── units.csv
-│   │   └── methods/gwp100_ar6.csv
-│   └── templates/
-│       ├── bakery.json           # small-company example
-│       ├── packaging.json
-│       └── ammonia_urea.json     # industry example (placeholder numbers)
+│   ├── starter/                     # Starter CSVs (processes, flows, units, scopes, background LCI,
+│   │                                # grid factors, pedigree matrix, methods/*.csv, blueprints/*.json)
+│   └── templates/                   # Worked starter templates (bakery, packaging, ammonia_urea, etc.)
 │
-├── public/
-│   ├── index.html                # landing + template chooser
-│   ├── app.html                  # main workspace (editor + results)
-│   ├── css/
-│   │   ├── base.css
-│   │   ├── layout.css
-│   │   ├── components.css
-│   │   ├── editor.css            # canvas, nodes, ports, edges
-│   │   └── print.css
-│   ├── js/
-│   │   ├── api.js
-│   │   ├── state.js              # project state, undo/redo, localStorage
-│   │   ├── editor/
-│   │   │   ├── canvas.js         # pan, zoom, selection
-│   │   │   ├── nodes.js          # node types and rendering
-│   │   │   ├── edges.js          # flows, arrows, labels
-│   │   │   ├── library-panel.js  # drag-and-drop palette
-│   │   │   ├── properties.js     # right-hand properties panel
-│   │   │   └── layout.js         # auto-layout
-│   │   ├── checks.js             # live checks panel
-│   │   ├── wizard.js
-│   │   ├── results/
-│   │   │   ├── sankey.js
-│   │   │   ├── hotspots.js
-│   │   │   ├── heatmap.js        # color diagram by impact
-│   │   │   └── compare.js
-│   │   ├── report.js
-│   │   ├── explain.js            # show-the-math panel
-│   │   ├── provenance.js         # source and quality labels in the properties panel
-│   │   └── utils.js
-│   └── assets/icons/
+├── public/                          # Zero-build frontend (served statically)
+│   ├── index.html                   # Landing + structure & example gallery
+│   ├── app.html                     # Visual flow workspace & results overlay
+│   ├── css/                         # base.css, layout.css, components.css, editor.css, print.css
+│   └── js/
+│       ├── main.js, actions.js, topbar.js, api.js, state.js, utils.js, checks.js
+│       ├── offline-library.js, landing.js, databases.js, explain.js, provenance.js, report.js
+│       ├── theme.js, cursor-flow.js, wizard.js, ui/modal.js
+│       ├── editor/                  # canvas.js, nodes.js, edges.js, layout.js, library-panel.js,
+│       │                            # properties.js, properties-{project,node,edge}.js
+│       └── results/                 # results-view.js, hotspots.js, sankey.js, heatmap.js,
+│                                    # compare.js, level2.js
 │
-├── tests/
-│   ├── test_units.py
-│   ├── test_graph.py
-│   ├── test_balance.py
-│   ├── test_matrices.py
-│   ├── test_solver.py
-│   ├── test_contributions.py
-│   ├── test_api.py
-│   └── fixtures/
-│       ├── textbook_example.json
-│       └── brightway_crosscheck.json
-│
-├── docs/
-│   ├── user_guide.md
-│   ├── methodology.md
-│   ├── glossary.md
-│   ├── data_sources.md
-│   └── levels.md
-│
-└── scripts/
-    ├── build_library_json.py
-    └── crosscheck_brightway.py   # run on laptop only
+├── tests/                           # Pytest suite + shared tests/helpers.py
+├── docs/                            # User guide, methodology, pipeline, data_sources, glossary, integrations/
+└── scripts/                         # db_status.py, import_parameters.py, import_oneclicklca.py,
+                                     # import_printed_electronics.py
 ```
 
 ## 9. Data format (the diagram as JSON)
@@ -871,22 +807,25 @@ All amounts above are placeholders. Replace with real data and always record a `
 
 ## 10. API endpoints
 
-| Method | Path | Purpose | Level |
-|---|---|---|---|
-| GET | `/api/library/{processes,flows,units,methods}` | Starter library | 1 |
-| GET | `/api/templates` | Example projects | 1 |
-| POST | `/api/check` | Validate diagram, units, balance; return plain-language issues | 1 |
-| POST | `/api/calculate` | Total impact, per-box contributions, flow results | 1 |
-| POST | `/api/compare` | Two scenarios and differences | 1 |
-| POST | `/api/montecarlo` | Uncertainty analysis | 2 |
-| POST | `/api/import` | Parse CSV/Excel into flows | 2 |
-| POST | `/api/explain` | Return A, B, C, f, scaling vector and contribution table for a result | 1 |
-| POST | `/api/missing-factors` | List flows that have no characterization factor | 1 |
-| POST | `/api/sensitivity` | One-at-a-time parameter sensitivity | 2 |
-| POST | `/api/quality` | Data quality scores and pedigree-based uncertainty inputs | 2 |
-| POST | `/api/export/jsonld` | Export project to openLCA JSON-LD | 2 |
-| POST | `/api/report` | Generate report data from a project and result | 1 |
-| POST | `/api/ml/parse`, `/api/ml/match`, `/api/ml/anomaly`, `/api/ml/suggest` | AI/ML helpers (suggestions only) | 3 |
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/health` | Liveness check |
+| GET | `/api/library/{processes,flows,units,methods,scopes,blueprints,grid_regions}` | Starter library catalogues & regional grid factors |
+| GET | `/api/blueprints`, `/api/blueprints/{id}`, `/api/templates`, `/api/templates/{id}` | Starting structures & worked example templates |
+| POST | `/api/check` | Validate diagram, units, connectivity, mass & energy balances |
+| POST | `/api/calculate` | Total impact, box hotspots, Scope 1/2/3, normalization/weighting, stamp |
+| POST | `/api/compare` | Compare baseline vs current scenarios (including Scope deltas) |
+| POST | `/api/explain`, `/api/missing-factors` | Show-the-math (`A, B, C, f, s, g, h`) & missing CF audit |
+| POST | `/api/sensitivity`, `/api/montecarlo`, `/api/quality` | One-at-a-time sweeps, Monte Carlo propagation & DQI pedigree SD% |
+| POST | `/api/import`, `/api/import/parameters` | Import CSV/XLSX activity tables and parameter values |
+| POST | `/api/export/jsonld`, `/api/export/csv` | Export openLCA JSON-LD and CSV results |
+| POST | `/api/helpers/infrastructure-amortization` | Capital facility amortization share calculator |
+| POST | `/api/report` | Interpretation + ISO 14040 compliance checklists |
+| GET | `/api/databases`, `/api/databases/processes`, `/api/databases/methods` | Indexed EcoSpold v1 & openLCA JSON-LD explorer |
+| POST | `/api/databases/calculate`, `/api/databases/to-diagram`, `/api/databases/provider-subdiagram` | Product-system matrix solve & provider linking |
+| GET | `/api/docs/glossary` | Live LCA glossary parsed from [docs/glossary.md](docs/glossary.md) |
+
+See [docs/output_pipeline.md](docs/output_pipeline.md), [docs/methodology.md](docs/methodology.md), and [docs/data_sources.md](docs/data_sources.md) for detailed formulas and integration guides.
 
 ## 11. Validation plan
 
@@ -927,24 +866,13 @@ Notes:
 ## 13. Local development
 
 ```bash
-git clone <your-repo-url> ecolens
-cd ecolens
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-pip install -e .
-python scripts/build_library_json.py
-uvicorn api.index:app --reload --port 8000
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+./start.sh              # or: make dev
 ```
 
-In a second terminal:
-
-```bash
-cd public
-python -m http.server 3000
-```
-
-Or run both with the Vercel CLI: `npm i -g vercel` then `vercel dev`.
+Or run API and static frontend separately via Makefile (`make dev-api`, `make dev-ui`) or run the test suite (`make test`).
 
 `requirements.txt` (Level 1):
 

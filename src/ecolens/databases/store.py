@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,7 @@ import tempfile
 from typing import Optional
 import zipfile
 
-from ecolens.config import ecospold_db_id
+from ecolens.config import ecospold_db_id, geo_priority
 from ecolens.data_io.paths import get_data_dir
 from ecolens.databases.ecospold1 import iter_ecospold1_zip
 from ecolens.databases.lcia_results_xlsx import parse_bafu_lcia_results_zip
@@ -159,7 +160,7 @@ class DatabaseStore:
 
     def _active_sqlite_path(self) -> Optional[Path]:
         if self.databases_dir.exists() and any(
-            p.suffix.lower() in {".zip", ".zolca"} for p in self.databases_dir.iterdir()
+            p.suffix.lower() == ".zip" for p in self.databases_dir.iterdir()
         ):
             return self.index_path
         if self.pack_path.exists():
@@ -167,12 +168,19 @@ class DatabaseStore:
         gz_pack = self.pack_path.with_suffix(".sqlite.gz")
         if gz_pack.exists():
             st = gz_pack.stat()
-            tmp_pack = Path(tempfile.gettempdir()) / f"ecolens_pack_{st.st_size}_{int(st.st_mtime)}.sqlite"
+            path_tag = hashlib.sha1(str(gz_pack.resolve()).encode("utf-8")).hexdigest()[:8]
+            tmp_pack = Path(tempfile.gettempdir()) / f"ecolens_pack_{path_tag}_{st.st_size}_{int(st.st_mtime)}.sqlite"
             if not tmp_pack.exists():
-                tmp_tmp = tmp_pack.with_suffix(".sqlite.tmp")
-                with gzip.open(gz_pack, "rb") as src_f, tmp_tmp.open("wb") as dst_f:
-                    shutil.copyfileobj(src_f, dst_f)
-                tmp_tmp.replace(tmp_pack)
+                fd, raw_tmp = tempfile.mkstemp(prefix="ecolens_pack_", suffix=".tmp", dir=str(tmp_pack.parent))
+                os.close(fd)
+                tmp_tmp = Path(raw_tmp)
+                try:
+                    with gzip.open(gz_pack, "rb") as src_f, tmp_tmp.open("wb") as dst_f:
+                        shutil.copyfileobj(src_f, dst_f)
+                    tmp_tmp.replace(tmp_pack)
+                except Exception:
+                    tmp_tmp.unlink(missing_ok=True)
+                    raise
             return tmp_pack
         return None
 
@@ -181,7 +189,7 @@ class DatabaseStore:
         if db_path is None:
             raise FileNotFoundError("No LCA database or pack found under data/databases or data/packs.")
         if read_only or db_path != self.index_path:
-            conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+            conn = sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True)
         else:
             db_path.parent.mkdir(parents=True, exist_ok=True)
             conn = sqlite3.connect(db_path)
@@ -211,11 +219,16 @@ class DatabaseStore:
             for row in conn.execute("SELECT id, file_sig FROM databases").fetchall()
         }
 
+        used_ecospold_primary = False
         for zp in zip_files:
             fmt = _detect_zip_format(zp)
             if fmt == "unknown":
                 continue
-            db_id = ecospold_db_id() if fmt == "ecospold1" else zp.stem.lower().replace(" ", "_")
+            if fmt == "ecospold1" and not used_ecospold_primary:
+                db_id = ecospold_db_id()
+                used_ecospold_primary = True
+            else:
+                db_id = zp.stem.lower().replace(" ", "_")
             sig = _file_sig(zp)
             if existing.get(db_id) == sig:
                 continue
@@ -303,7 +316,6 @@ class DatabaseStore:
 
                 m_count = 0
                 c_count = 0
-                seen_cats: set[str] = set()
                 for bundle in iter_jsonld_lcia_methods(zp, db_id=db_id):
                     m_count += 1
                     conn.execute(
@@ -317,8 +329,6 @@ class DatabaseStore:
                             "INSERT OR REPLACE INTO lcia_categories VALUES (?,?,?,?,?)",
                             (cat_row_id, bundle.method.id, cat.name, cat.unit, cat.factor_count),
                         )
-                        if cat.id not in seen_cats:
-                            seen_cats.add(cat.id)
                     # Insert factors mapped to cat_row_id
                     fac_by_cid: dict[str, list[tuple[str, str, str, str, float]]] = {}
                     for fac in bundle.factors:
@@ -702,14 +712,14 @@ class DatabaseStore:
             if not rows:
                 return None
 
-            geo_priority = [
-                g for g in [location_hint, preferred_geo, "CH", "RER", "GLO", "DE"] if g
+            geo_order = [
+                g for g in [location_hint, preferred_geo, *geo_priority()] if g
             ]
             best = rows[0]
-            best_rank = len(geo_priority) + 1
+            best_rank = len(geo_order) + 1
             for r in rows:
                 g = r["geography"]
-                rank = geo_priority.index(g) if g in geo_priority else len(geo_priority)
+                rank = geo_order.index(g) if g in geo_order else len(geo_order)
                 if rank < best_rank:
                     best = r
                     best_rank = rank

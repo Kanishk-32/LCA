@@ -2,5 +2,4 @@ fastapi
 numpy
 pydantic
 pint
-pytest
-httpx
+uvicorn

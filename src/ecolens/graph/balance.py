@@ -122,7 +122,6 @@ def check_mass_balance(
                     if ref_kg > 0.0:
                         scale = mass_out_kg / ref_kg
                         mass_in_kg *= scale
-                        emissions_out_kg *= scale
             except UnitError:
                 pass
 
@@ -154,6 +153,103 @@ def check_mass_balance(
                 within_tolerance=within,
                 skipped_flows=skipped,
                 message=message,
+            )
+        )
+
+    return results
+
+
+class EnergyBalance(BaseModel):
+    """Energy balance summary (MJ basis) for a single process node."""
+
+    node_id: str
+    node_name: str
+    energy_in_mj: float
+    energy_out_mj: float
+    difference_mj: float
+    relative_diff_pct: Optional[float] = None
+    within_tolerance: bool
+    waste_heat_untracked: bool = False
+    message: str
+
+
+def _sum_energy_mj(edges: list[Edge]) -> float:
+    total_mj = 0.0
+    for edge in edges:
+        try:
+            if are_compatible(edge.unit, "MJ"):
+                total_mj += convert(edge.amount, edge.unit, "MJ")
+        except UnitError:
+            continue
+    return total_mj
+
+
+def check_energy_balance(
+    parsed: ParsedGraph,
+    tolerance_pct: Optional[float] = None,
+) -> list[EnergyBalance]:
+    """Check per-process energy conservation in MJ when explicit energy outputs are modeled."""
+    tol = (
+        tolerance_pct
+        if tolerance_pct is not None
+        else parsed.diagram.project.energy_balance_tolerance_pct
+    )
+    results: list[EnergyBalance] = []
+
+    for node in parsed.technosphere_nodes:
+        if node.type != "process":
+            continue
+
+        e_in = _sum_energy_mj(parsed.inputs_of(node.id))
+        e_out = _sum_energy_mj(parsed.outputs_of(node.id))
+        if e_in == 0.0 and e_out == 0.0:
+            continue
+
+        if node.reference_amount is not None and node.reference_unit and e_in > 0.0 and e_out > 0.0:
+            try:
+                if are_compatible(node.reference_unit, "MJ"):
+                    ref_mj = convert(node.reference_amount, node.reference_unit, "MJ")
+                    if ref_mj > 0.0:
+                        e_in *= e_out / ref_mj
+            except UnitError:
+                pass
+
+        if e_in > 0.0 and e_out == 0.0:
+            results.append(
+                EnergyBalance(
+                    node_id=node.id,
+                    node_name=node.name,
+                    energy_in_mj=round(e_in, 6),
+                    energy_out_mj=0.0,
+                    difference_mj=round(e_in, 6),
+                    relative_diff_pct=None,
+                    within_tolerance=True,
+                    waste_heat_untracked=True,
+                    message=f"{node.name}: {e_in:.2f} MJ energy input (waste heat output not explicitly tracked).",
+                )
+            )
+            continue
+
+        diff = abs(e_in - e_out)
+        baseline = max(e_in, e_out)
+        rel_pct = (diff / baseline) * 100.0 if baseline > 0.0 else 0.0
+        within = rel_pct <= tol
+        msg = (
+            f"{node.name}: energy balance ok (in {e_in:.2f} MJ, out {e_out:.2f} MJ)."
+            if within
+            else f"{node.name}: energy balance off by {rel_pct:.1f}% (in {e_in:.2f} MJ, out {e_out:.2f} MJ)."
+        )
+        results.append(
+            EnergyBalance(
+                node_id=node.id,
+                node_name=node.name,
+                energy_in_mj=round(e_in, 6),
+                energy_out_mj=round(e_out, 6),
+                difference_mj=round(diff, 6),
+                relative_diff_pct=round(rel_pct, 2),
+                within_tolerance=within,
+                waste_heat_untracked=False,
+                message=msg,
             )
         )
 

@@ -20,11 +20,18 @@ export function renderHotspots(container, calculation, onFocusNode) {
       .map((box) => {
         const widthPct = Math.min(100, (Math.abs(box.impact) / maxBar) * 100);
         const scopeTag =
-          box.ghg_scope === "scope_2" ? "Scope 2" : box.ghg_scope === "scope_3" ? "Scope 3" : "Scope 1";
+          box.ghg_scope === "scope_2"
+            ? " • Scope 2"
+            : box.ghg_scope === "scope_3"
+              ? " • Scope 3"
+              : box.ghg_scope === "scope_1"
+                ? " • Scope 1"
+                : "";
+        const shareNum = Number(box.share_pct ?? 0);
         const color =
-          box.share_pct >= 40
+          shareNum >= 40
             ? "linear-gradient(90deg, #f97316, #e11d48)"
-            : box.share_pct >= 15
+            : shareNum >= 15
               ? "linear-gradient(90deg, #f59e0b, #f97316)"
               : "linear-gradient(90deg, #0d9488, #2563eb)";
         return `
@@ -35,8 +42,8 @@ export function renderHotspots(container, calculation, onFocusNode) {
             title="${escapeHtml(box.scope_detail || "Click to inspect step on canvas")}"
           >
             <div class="hotspot-row-head">
-              <span><strong>${escapeHtml(box.node_name)}</strong> <span style="color: var(--text-muted); font-size: 0.76rem;">(${escapeHtml(box.node_type)} • ${scopeTag})</span></span>
-              <span class="mono">${formatNumber(box.impact)} ${escapeHtml(solution.impact_unit)} • ${box.share_pct.toFixed(1)}%</span>
+              <span><strong>${escapeHtml(box.node_name)}</strong> <span style="color: var(--text-muted); font-size: 0.76rem;">(${escapeHtml(box.node_type)}${scopeTag})</span></span>
+              <span class="mono">${formatNumber(box.impact)} ${escapeHtml(solution.impact_unit)} • ${shareNum.toFixed(1)}%</span>
             </div>
             <div class="hotspot-track">
               <div class="hotspot-fill" style="width: ${widthPct}%; background: ${color};"></div>
@@ -47,18 +54,29 @@ export function renderHotspots(container, calculation, onFocusNode) {
       .join("");
 
   const renderWaterfallRows = () => {
+    let peakRun = 0;
+    const runPeaks = boxes.map((b) => {
+      peakRun += b.impact;
+      return Math.abs(peakRun);
+    });
     let running = 0;
-    const scaleMax = Math.max(1e-9, Math.abs(total), ...boxes.map((b) => Math.abs(b.impact)));
+    const scaleMax = Math.max(
+      1e-9,
+      Math.abs(total),
+      ...runPeaks,
+      ...boxes.map((b) => Math.abs(b.impact))
+    );
     const rows = boxes.map((box) => {
       const start = running;
       running += box.impact;
       const leftPct = Math.max(0, (Math.min(start, running) / scaleMax) * 100);
       const widthPct = Math.max(2, (Math.abs(box.impact) / scaleMax) * 100);
+      const deltaPrefix = box.impact >= 0 ? "+" : "";
       return `
         <button class="hotspot-row" data-hotspot-node="${escapeHtml(box.node_id)}" type="button">
           <div class="hotspot-row-head">
             <strong>${escapeHtml(box.node_name)}</strong>
-            <span class="mono">+${formatNumber(box.impact)} → ${formatNumber(running)} ${escapeHtml(solution.impact_unit)}</span>
+            <span class="mono">${deltaPrefix}${formatNumber(box.impact)} → ${formatNumber(running)} ${escapeHtml(solution.impact_unit)}</span>
           </div>
           <div class="hotspot-track">
             <div class="hotspot-fill" style="margin-left: ${Math.min(98, leftPct)}%; width: ${Math.min(100 - leftPct, widthPct)}%; background: var(--brand);"></div>

@@ -6,7 +6,12 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 from ecolens.engine.parameters import ParameterFormulaError, resolve_diagram_parameters
-from ecolens.graph.balance import ProcessBalance, check_mass_balance
+from ecolens.graph.balance import (
+    EnergyBalance,
+    ProcessBalance,
+    check_energy_balance,
+    check_mass_balance,
+)
 from ecolens.graph.parser import ParsedGraph, expand_sub_diagrams, is_biosphere_edge, parse_diagram
 from ecolens.models import ImpactMethod, ProjectDiagram
 from ecolens.units import UnitError, are_compatible, parse_unit
@@ -25,11 +30,12 @@ class ValidationIssue(BaseModel):
 
 
 class ValidationReport(BaseModel):
-    """Full validation and mass-balance report for a ProjectDiagram."""
+    """Full validation and mass/energy-balance report for a ProjectDiagram."""
 
     valid: bool
     issues: list[ValidationIssue] = Field(default_factory=list)
     balances: list[ProcessBalance] = Field(default_factory=list)
+    energy_balances: list[EnergyBalance] = Field(default_factory=list)
 
     @property
     def errors(self) -> list[ValidationIssue]:
@@ -383,5 +389,37 @@ def validate_diagram(
                 )
             )
 
+    energy_balances = check_energy_balance(parsed)
+    for ebal in energy_balances:
+        if not ebal.within_tolerance and not ebal.waste_heat_untracked:
+            issues.append(
+                ValidationIssue(
+                    severity="warning",
+                    code="energy_balance_mismatch",
+                    message=ebal.message,
+                    node_id=ebal.node_id,
+                )
+            )
+
+    proj = parsed.diagram.project
+    if proj.comparative_assertion and (
+        not proj.critical_review_type or proj.critical_review_type.strip().lower() == "none"
+    ):
+        issues.append(
+            ValidationIssue(
+                severity="warning",
+                code="comparative_assertion_needs_review",
+                message=(
+                    "Public comparative assertion selected without critical review: ISO 14040/14044 "
+                    "requires an external panel / critical review before public comparison."
+                ),
+            )
+        )
+
     valid = not any(issue.severity == "error" for issue in issues)
-    return ValidationReport(valid=valid, issues=issues, balances=balances)
+    return ValidationReport(
+        valid=valid,
+        issues=issues,
+        balances=balances,
+        energy_balances=energy_balances,
+    )
