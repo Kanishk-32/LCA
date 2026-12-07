@@ -29,4 +29,5 @@ class Edge(BaseModel):
     formula: Optional[str] = None
     allocation_factor: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     economic_value: Optional[float] = Field(default=None, ge=0.0)
+    avoided: bool = False
     uncertainty: Optional[EdgeUncertainty] = None

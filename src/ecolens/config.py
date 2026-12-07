@@ -49,6 +49,38 @@ def _env(name: str) -> Optional[str]:
     return value or None
 
 
+def _env_float(name: str, default: float, *, minimum: Optional[float] = None, maximum: Optional[float] = None) -> float:
+    """Read a float environment value, falling back to ``default`` when invalid."""
+    raw = _env(name)
+    if raw is None:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    if minimum is not None:
+        value = max(minimum, value)
+    if maximum is not None:
+        value = min(maximum, value)
+    return value
+
+
+def _env_int(name: str, default: int, *, minimum: Optional[int] = None, maximum: Optional[int] = None) -> int:
+    """Read an integer environment value, falling back to ``default`` when invalid."""
+    raw = _env(name)
+    if raw is None:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    if minimum is not None:
+        value = max(minimum, value)
+    if maximum is not None:
+        value = min(maximum, value)
+    return value
+
+
 def default_method_id() -> str:
     """LCIA method applied to new/imported projects."""
     return _env("ECOLENS_DEFAULT_METHOD") or "gwp100_ar6"
@@ -106,3 +138,89 @@ def database_license(db_id: str) -> Optional[str]:
             if key and label:
                 mapping[key] = label
     return mapping.get(db_id)
+
+
+# --- Validation, quality, and uncertainty defaults -------------------------
+
+
+def default_mass_balance_tolerance_pct() -> float:
+    """Mass-balance warning threshold applied to new projects."""
+    return _env_float("ECOLENS_MASS_BALANCE_TOLERANCE_PCT", 5.0, minimum=0.0, maximum=100.0)
+
+
+def default_energy_balance_tolerance_pct() -> float:
+    """Energy-balance warning threshold applied to new projects."""
+    return _env_float("ECOLENS_ENERGY_BALANCE_TOLERANCE_PCT", 10.0, minimum=0.0, maximum=100.0)
+
+
+def default_dqi_score() -> int:
+    """Default Pedigree score (1 = best, 5 = poorest) for an unassessed indicator."""
+    return _env_int("ECOLENS_DQI_SCORE", 2, minimum=1, maximum=5)
+
+
+def default_uncertainty_sd95() -> float:
+    """Default basic uncertainty (sd95 geometric factor) for pedigree assessment."""
+    return _env_float("ECOLENS_UNCERTAINTY_SD95", 1.05, minimum=1.0, maximum=10.0)
+
+
+def default_uncertainty_sd_pct() -> float:
+    """Default relative standard deviation used when an edge has no uncertainty data."""
+    return _env_float("ECOLENS_UNCERTAINTY_SD_PCT", 10.0, minimum=0.0, maximum=200.0)
+
+
+def default_mc_iterations() -> int:
+    """Default Monte Carlo iteration count."""
+    return _env_int("ECOLENS_MC_ITERATIONS", 250, minimum=10, maximum=2000)
+
+
+def min_mc_iterations() -> int:
+    """Hard lower bound for Monte Carlo iterations."""
+    return _env_int("ECOLENS_MC_MIN_ITERATIONS", 10, minimum=1, maximum=1000)
+
+
+def max_mc_iterations() -> int:
+    """Hard upper bound for Monte Carlo iterations."""
+    return _env_int("ECOLENS_MC_MAX_ITERATIONS", 2000, minimum=10, maximum=100000)
+
+
+def default_sensitivity_steps() -> int:
+    """Default number of points in a one-at-a-time sensitivity sweep."""
+    return _env_int("ECOLENS_SENSITIVITY_STEPS", 7, minimum=2, maximum=25)
+
+
+def default_sensitivity_swing_pct() -> float:
+    """Default percentage swing used when a parameter has no min/max bounds."""
+    return _env_float("ECOLENS_SENSITIVITY_SWING_PCT", 20.0, minimum=0.0, maximum=100.0)
+
+
+# --- Search and database traversal limits ----------------------------------
+
+
+def default_search_limit() -> int:
+    """Default page size for unit-process searches."""
+    return _env_int("ECOLENS_SEARCH_LIMIT", 40, minimum=1, maximum=200)
+
+
+def max_search_limit() -> int:
+    """Maximum page size accepted by the process-search API."""
+    return _env_int("ECOLENS_MAX_SEARCH_LIMIT", 200, minimum=1, maximum=1000)
+
+
+def default_product_system_depth() -> int:
+    """Default recursive upstream depth for a product-system solve."""
+    return _env_int("ECOLENS_PRODUCT_SYSTEM_DEPTH", 20, minimum=1, maximum=30)
+
+
+def default_product_system_max_processes() -> int:
+    """Default cap on linked processes in a product-system solve."""
+    return _env_int("ECOLENS_PRODUCT_SYSTEM_MAX_PROCESSES", 6000, minimum=1)
+
+
+def default_pack_max_processes() -> int:
+    """Default cap on processes in a compact deployment pack."""
+    return _env_int("ECOLENS_PACK_MAX_PROCESSES", 5500, minimum=1)
+
+
+def default_pack_max_depth() -> int:
+    """Default upstream depth in a compact deployment pack."""
+    return _env_int("ECOLENS_PACK_MAX_DEPTH", 20, minimum=1, maximum=100)

@@ -171,6 +171,36 @@ def get_method(method_id: str, data_dir: Optional[Path] = None) -> ImpactMethod:
     return methods[method_id]
 
 
+def _data_status_for_diagram(diagram: ProjectDiagram) -> str:
+    """Classify an entry as published, synthetic, or structural from its own metadata."""
+    text = " ".join(
+        part for part in (diagram.project.name, diagram.project.description) if part
+    ).lower()
+    if (
+        "starting structure" in text
+        or "starting skeleton" in text
+        or "blueprint" in text
+    ):
+        return "structural"
+    if any(token in text for token in ("synthetic", "placeholder", "demo", "illustrative")):
+        return "synthetic"
+    if any(token in text for token in ("published", "table 1", "inventory")):
+        return "published"
+    return "unknown"
+
+
+def _entry_for(diagram: ProjectDiagram, entry_id: str) -> TemplateEntry:
+    status = _data_status_for_diagram(diagram)
+    return TemplateEntry(
+        id=entry_id,
+        name=diagram.project.name,
+        description=diagram.project.description,
+        data_status=status,
+        is_demo=status in {"synthetic", "structural"},
+        diagram=diagram,
+    )
+
+
 def _load_diagram_entries(directory: Path) -> list[TemplateEntry]:
     """Load all JSON diagram entries from a starter directory."""
     if not directory.exists():
@@ -178,15 +208,7 @@ def _load_diagram_entries(directory: Path) -> list[TemplateEntry]:
 
     entries: list[TemplateEntry] = []
     for json_path in sorted(directory.glob("*.json")):
-        diagram = load_project_json(json_path)
-        entries.append(
-            TemplateEntry(
-                id=json_path.stem,
-                name=diagram.project.name,
-                description=diagram.project.description,
-                diagram=diagram,
-            )
-        )
+        entries.append(_entry_for(load_project_json(json_path), json_path.stem))
     return entries
 
 
@@ -195,13 +217,7 @@ def _get_diagram_entry(directory: Path, entry_id: str, label: str) -> TemplateEn
     json_path = directory / f"{entry_id}.json"
     if not json_path.exists():
         raise FileNotFoundError(f"{label} '{entry_id}' not found.")
-    diagram = load_project_json(json_path)
-    return TemplateEntry(
-        id=entry_id,
-        name=diagram.project.name,
-        description=diagram.project.description,
-        diagram=diagram,
-    )
+    return _entry_for(load_project_json(json_path), entry_id)
 
 
 def load_templates(data_dir: Optional[Path] = None) -> list[TemplateEntry]:

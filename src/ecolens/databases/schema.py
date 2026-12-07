@@ -4,7 +4,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
-from ecolens.config import default_method_id
+from ecolens.config import default_method_id, default_product_system_depth
 
 
 class DatabaseInfo(BaseModel):
@@ -88,7 +88,7 @@ class ProductSystemRequest(BaseModel):
     amount: float = Field(default=1.0, gt=0.0)
     unit: Optional[str] = None
     lcia_method_id: str
-    max_depth: int = Field(default=20, ge=1, le=30)
+    max_depth: int = Field(default_factory=default_product_system_depth, ge=1, le=30)
 
 
 class ProductSystemCategoryScore(BaseModel):
@@ -141,6 +141,8 @@ class ProductSystemResult(BaseModel):
     top_processes: list[ProductSystemContributor] = Field(default_factory=list)
     top_elementary_flows: list[ProductSystemFlowResult] = Field(default_factory=list)
     benchmarks: dict[str, float] = Field(default_factory=dict)
+    uncharacterized_flows: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
 
 
 class ProcessToDiagramRequest(BaseModel):

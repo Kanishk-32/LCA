@@ -248,6 +248,16 @@ export async function openDatabasesModal({ onImportDiagram }) {
       </div>
 
       <h4 style="margin:12px 0 6px;font-size:0.84rem;">Impact Categories (${solve.category_scores.length})</h4>
+      ${
+        solve.warnings?.length
+          ? solve.warnings
+              .map(
+                (w) =>
+                  `<div style="font-size:0.78rem;color:var(--warn);margin-bottom:8px;padding:6px 10px;border-radius:6px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.08);">⚠ ${escapeHtml(w)}</div>`
+              )
+              .join("")
+          : ""
+      }
       <div class="db-table-wrap">
         <table class="db-table">
           <thead>

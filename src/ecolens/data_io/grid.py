@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import csv
+import logging
 from pathlib import Path
 from typing import Optional
 
 from ecolens.config import default_grid_region
 from ecolens.data_io.paths import get_data_dir
 from ecolens.units import UnitError, convert
+
+logger = logging.getLogger(__name__)
 
 
 class UnknownRegionError(ValueError):
@@ -58,7 +61,15 @@ def get_grid_region_factor() -> GridFactor:
         factors = load_grid_factors()
         if not factors:
             raise UnknownRegionError("No grid regions loaded from grid_factors.csv.")
-        return factors[_data_default_region(factors)]
+        fallback = _data_default_region(factors)
+        logger.warning(
+            "Unknown grid region '%s'; falling back to '%s' (%s kg CO2e/MWh). "
+            "Set ECOLENS_GRID_REGION or project.grid_region to a listed region.",
+            region,
+            fallback,
+            factors[fallback].co2_per_mwh,
+        )
+        return factors[fallback]
 
 
 def get_available_grid_regions(data_dir: Optional[Path] = None) -> list[str]:
@@ -106,8 +117,17 @@ def electricity_co2_per_mwh(region: str) -> float:
     except UnknownRegionError:
         factors = load_grid_factors()
         if not factors:
-            raise UnknownRegionError(f"Unknown grid region '{region}' and no fallback grid factors exist.")
-        return factors[_data_default_region(factors)].co2_per_mwh
+            raise UnknownRegionError(
+                f"Unknown grid region '{region}' and no fallback grid factors exist."
+            )
+        fallback = _data_default_region(factors)
+        logger.warning(
+            "Unknown grid region '%s'; using fallback '%s' (%s kg CO2e/MWh).",
+            region,
+            fallback,
+            factors[fallback].co2_per_mwh,
+        )
+        return factors[fallback].co2_per_mwh
 
 
 def apply_grid_to_electricity(mwh: float, region: str) -> float:

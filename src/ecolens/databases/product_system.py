@@ -88,7 +88,70 @@ _DB_UNIT_ALIASES = {
     "metric ton*km": "tkm",
     "kbq": "kBq",
     "bq": "Bq",
+    "lb av": "lb",
+    "cu ft": "ft**3",
+    "gal (us liq)": "gallon",
+    "oz av": "oz",
+    "sh tn": "short_ton",
+    "item(s)": "item",
+    "usd": "USD",
+    "btu": "Btu",
+    "ft2": "ft**2",
+    "gal (imp)": "imperial_gallon",
+    "gal (us fl)": "gallon",
+    "m2": "m**2",
+    "m2*a": "m**2 * year",
+    "m2a": "m**2 * year",
+    "m3*a": "m**3 * year",
+    "m3y": "m**3 * year",
+    "kmy": "km * year",
+    "my": "m * year",
+    "p*km": "personkm",
+    "personkm": "personkm",
 }
+
+
+def _convert_db_exchange_amount(
+    amount: float,
+    src_unit: str,
+    dst_unit: str,
+    flow_name: str,
+    target_name: str,
+) -> float:
+    """Convert an exchange quantity to a provider reference unit, raising on incompatible dimensions."""
+    u_src = _norm_db_unit(src_unit)
+    u_dst = _norm_db_unit(dst_unit)
+    if u_src == u_dst:
+        return amount
+    try:
+        return convert(amount, u_src, u_dst)
+    except UnitError as exc:
+        low = flow_name.lower()
+        # Handle documented physical density / calorific equivalences for water & natural gas
+        if low == "water" or low.startswith("water, ") or low.startswith("water "):
+            try:
+                if u_dst == "m3":
+                    return convert(amount, u_src, "kg") * 0.001
+                if u_dst == "kg":
+                    return convert(amount, u_src, "m3") * 1000.0
+            except UnitError:
+                pass
+        if low.startswith("natural gas"):
+            try:
+                if u_dst in {"MJ", "kJ", "GJ", "kWh", "MWh"}:
+                    if u_src in {"m3", "ft**3", "L"}:
+                        return convert(convert(amount, u_src, "m3") * 36.0, "MJ", u_dst)
+                    return convert(convert(amount, u_src, "kg") * 50.0, "MJ", u_dst)
+                if u_src in {"MJ", "kJ", "GJ", "kWh", "MWh"}:
+                    mj_amt = convert(amount, u_src, "MJ")
+                    if u_dst in {"m3", "ft**3", "L"}:
+                        return convert(mj_amt / 36.0, "m3", u_dst)
+                    return convert(mj_amt / 50.0, "kg", u_dst)
+            except UnitError:
+                pass
+        raise ValueError(
+            f"Unit mismatch linking '{flow_name}' ({src_unit}) into provider '{target_name}' ({dst_unit}): {exc}"
+        ) from exc
 
 
 def _strip_ecospold_suffix(name_lower: str) -> str:
@@ -137,7 +200,7 @@ def _match_factor(
         converted = convert(amount, src_u, dst_u)
         return converted * factor
     # Handle pure-water mass <-> volume conversion (1000 kg/m3)
-    except UnitError:
+    except UnitError as exc:
         if low == "water" or low.startswith("water, ") or low.startswith("water "):
             try:
                 if dst_u == "m3":
@@ -146,7 +209,9 @@ def _match_factor(
                     return convert(amount, src_u, "m3") * 1000.0 * factor
             except UnitError:
                 pass
-        return 0.0
+        raise ValueError(
+            f"LCIA factor unit mismatch for elementary flow '{flow_name}' ({unit} vs factor unit '{target_unit}'): {exc}"
+        ) from exc
 
 
 def _benchmark_for_category(
@@ -246,9 +311,13 @@ def _pick_primary_category(categories):
 def solve_database_process(
     store: DatabaseStore,
     req: ProductSystemRequest,
-    max_processes: int = 6000,
+    max_processes: Optional[int] = None,
 ) -> ProductSystemResult:
     """Recursively link unit processes from a database and solve s = A^-1 f, g = B s, h = C g."""
+    if max_processes is None:
+        from ecolens.config import default_product_system_max_processes
+
+        max_processes = default_product_system_max_processes()
     root_proc = store.get_process(req.db_id, req.process_id)
     method_info, factors_by_cat = store.load_method_factors(req.lcia_method_id)
     all_procs, by_name_unit = store.load_graph_cache(req.db_id)
@@ -298,15 +367,8 @@ def solve_database_process(
             continue
         i = idx_map[prov_id]
         j = idx_map[cons_id]
-        u_src = _norm_db_unit(unit)
-        prov_unit = _norm_db_unit(processes[prov_id].unit)
-        if u_src == prov_unit:
-            conv_amt = amt
-        else:
-            try:
-                conv_amt = convert(amt, u_src, prov_unit)
-            except UnitError:
-                conv_amt = amt
+        prov_proc = processes[prov_id]
+        conv_amt = _convert_db_exchange_amount(amt, unit, prov_proc.unit, prov_proc.name, prov_proc.name)
         A[i, j] -= conv_amt
 
     f = np.zeros(n, dtype=float)
@@ -419,6 +481,42 @@ def solve_database_process(
     ]
     top_flows.sort(key=lambda item: abs(item.impact), reverse=True)
 
+    uncharacterized_primary: list[str] = []
+    seen_unchar: set[str] = set()
+    zero_factor_matched: list[str] = []
+    seen_zero_fac: set[str] = set()
+    if primary_cat:
+        primary_lookup = lookups[primary_cat.id]
+        for (fname, comp, _unit), amt in elem_totals.items():
+            if abs(amt) <= 1e-18 or fname.lower() == "heat, waste":
+                continue
+            imp_val = elem_primary_impacts.get((fname, comp, _unit), 0.0)
+            if abs(imp_val) <= 1e-18:
+                flow_key = (fname.lower(), comp)
+                stripped_key = (_strip_ecospold_suffix(fname.lower()), comp)
+                has_entry = bool(primary_lookup.get(flow_key) or primary_lookup.get(stripped_key))
+                if has_entry:
+                    if fname not in seen_zero_fac:
+                        seen_zero_fac.add(fname)
+                        zero_factor_matched.append(fname)
+                elif fname not in seen_unchar:
+                    seen_unchar.add(fname)
+                    uncharacterized_primary.append(fname)
+
+    db_warnings: list[str] = []
+    if zero_factor_matched:
+        preview = ", ".join(zero_factor_matched[:4])
+        more = f" (+{len(zero_factor_matched) - 4} more)" if len(zero_factor_matched) > 4 else ""
+        db_warnings.append(
+            f"{len(zero_factor_matched)} non-zero elementary flow(s) matched explicit 0.0 CF in '{primary_cat.name}': {preview}{more}."
+        )
+    if uncharacterized_primary:
+        preview = ", ".join(uncharacterized_primary[:4])
+        more = f" (+{len(uncharacterized_primary) - 4} more)" if len(uncharacterized_primary) > 4 else ""
+        db_warnings.append(
+            f"{len(uncharacterized_primary)} non-zero elementary flow(s) had no characterization factor in '{primary_cat.name}' and scored 0: {preview}{more}."
+        )
+
     return ProductSystemResult(
         db_id=req.db_id,
         process_id=root_proc.process_id,
@@ -435,6 +533,8 @@ def solve_database_process(
         top_processes=contributors[:20],
         top_elementary_flows=top_flows[:25],
         benchmarks={k: v * bm_scale for k, v in root_proc.benchmarks.items()},
+        uncharacterized_flows=(zero_factor_matched + uncharacterized_primary)[:50],
+        warnings=db_warnings,
     )
 
 
@@ -469,7 +569,7 @@ def _starter_flow_id_for_exchange(ex: DbExchange) -> str:
         return "nitrate_water"
     if "electricity" in low and ex.unit.lower() in {"kwh", "mwh", "mj", "gj"}:
         return "electricity_grid"
-    if "natural gas" in low and ex.unit.lower() in {"kg", "t", "m3", "nm3", "mj", "gj", "kwh"}:
+    if "natural gas" in low and ex.unit.lower() in {"kg", "t", "m3", "nm3", "sm3"}:
         return "natural_gas"
     if "steam" in low and ex.unit.lower() in {"kg", "t", "mj", "gj", "kwh"}:
         return "steam_hp"
@@ -611,6 +711,10 @@ def process_to_diagram(store: DatabaseStore, req: ProcessToDiagramRequest) -> Pr
         "co_emission", "voc", "phosphate_water", "nitrate_water", "waste_heat",
     })
 
+    from ecolens.units import are_compatible
+
+    seen_tech_flow_units: dict[str, str] = {}
+
     # Link upstream tier processes recursively up to req.upstream_depth (capped for readability)
     def _expand_upstream(target_node_id: str, parent_proc: DbProcessDetail, parent_scale: float, depth: int, x_pos: float, y_base: float) -> None:
         t_inputs = [
@@ -637,6 +741,15 @@ def process_to_diagram(store: DatabaseStore, req: ProcessToDiagramRequest) -> Pr
             child_id = unique(tex.flow_name)
             is_e = "electricity" in tex.flow_name.lower() or tex_unit.lower() in {"kwh", "mwh", "mj", "gj"}
             tflow_id = _starter_flow_id_for_exchange(tex)
+            prev_unit = seen_tech_flow_units.get(tflow_id)
+            if prev_unit is not None:
+                try:
+                    compat = are_compatible(prev_unit, tex_unit)
+                except UnitError:
+                    compat = prev_unit == tex_unit
+                if not compat:
+                    tflow_id = f"{tflow_id}_{_slug_id(tex_unit)}"
+            seen_tech_flow_units.setdefault(tflow_id, tex_unit)
             nodes.append(
                 {
                     "id": child_id,
@@ -663,10 +776,13 @@ def process_to_diagram(store: DatabaseStore, req: ProcessToDiagramRequest) -> Pr
             if prov is None:
                 continue
             prov_detail = store.get_process(req.db_id, prov.process_id)
-            try:
-                ex_in_prov = convert(tex.amount * parent_scale, _norm_db_unit(tex.unit), _norm_db_unit(prov_detail.unit))
-            except UnitError:
-                ex_in_prov = tex.amount * parent_scale
+            ex_in_prov = _convert_db_exchange_amount(
+                tex.amount * parent_scale,
+                tex.unit,
+                prov_detail.unit,
+                tex.flow_name,
+                prov_detail.name,
+            )
             prov_scale = ex_in_prov / (prov_detail.amount or 1.0)
             for pex in prov_detail.exchanges:
                 if pex.is_elementary and not pex.is_input and pex.amount > 0:

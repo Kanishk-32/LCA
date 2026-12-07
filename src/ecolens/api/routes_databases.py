@@ -4,6 +4,7 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException
 
+from ecolens.config import default_search_limit, max_search_limit
 from ecolens.databases import (
     DatabaseStore,
     DbProcessDetail,
@@ -49,17 +50,18 @@ def api_search_database_processes(
     db_id: Optional[str] = None,
     geography: Optional[str] = None,
     category: Optional[str] = None,
-    limit: int = 40,
+    limit: Optional[int] = None,
     offset: int = 0,
 ) -> list[DbProcessSummary]:
     """Search indexed database unit processes with geography and category filters."""
     store = _get_db_store()
+    requested = default_search_limit() if limit is None else limit
     return store.search_processes(
         q=q,
         db_id=db_id or None,
         geography=geography or None,
         category=category or None,
-        limit=max(1, min(limit, 200)),
+        limit=max(1, min(requested, max_search_limit())),
         offset=max(0, offset),
     )
 

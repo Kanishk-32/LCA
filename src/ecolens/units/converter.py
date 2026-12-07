@@ -28,6 +28,31 @@ _UNIT_ALIASES: dict[str, str] = {
     "piece": "item",
     "pieces": "item",
     "ea": "item",
+    "lb av": "lb",
+    "lb": "lb",
+    "lbs": "lb",
+    "oz av": "oz",
+    "cu ft": "ft**3",
+    "ft3": "ft**3",
+    "gal (us liq)": "gallon",
+    "gal": "gallon",
+    "sh tn": "short_ton",
+    "ton (short)": "short_ton",
+    "item(s)": "item",
+    "usd": "USD",
+    "btu": "Btu",
+    "ft2": "ft**2",
+    "gal (imp)": "imperial_gallon",
+    "gal (us fl)": "gallon",
+    "m2": "m**2",
+    "m2*a": "m**2 * year",
+    "m2a": "m**2 * year",
+    "m3*a": "m**3 * year",
+    "m3y": "m**3 * year",
+    "kmy": "km * year",
+    "my": "m * year",
+    "p*km": "personkm",
+    "personkm": "personkm",
 }
 
 _DIMENSION_LABELS: dict[str, str] = {
@@ -59,6 +84,9 @@ def _build_registry() -> pint.UnitRegistry:
     registry.define("tkm = metric_ton * kilometer")
     registry.define("kgkm = kilogram * kilometer")
     registry.define("item = [count]")
+    registry.define("person = [person]")
+    registry.define("personkm = person * kilometer")
+    registry.define("USD = [currency]")
     return registry
 
 

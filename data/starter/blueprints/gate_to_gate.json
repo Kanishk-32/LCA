@@ -19,6 +19,7 @@
     { "from": "site_power", "to": "step_a", "flow": "electricity_grid", "kind": "energy", "amount": 1.0, "unit": "kWh", "source": "starting structure placeholder — replace with measured data" },
     { "from": "site_power", "to": "step_b", "flow": "electricity_grid", "kind": "energy", "amount": 1.0, "unit": "kWh", "source": "starting structure placeholder — replace with measured data" },
     { "from": "step_a", "to": "step_b", "flow": "intermediate_material", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" },
-    { "from": "step_b", "to": "site_output", "flow": "finished_product", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" }
+    { "from": "step_b", "to": "site_output", "flow": "finished_product", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" },
+    { "from": "step_a", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 0.6, "unit": "kg", "source": "starting structure placeholder — replace with measured data", "data_type": "estimated" }
   ]
 }

@@ -16,6 +16,7 @@
   "edges": [
     { "from": "raw_input", "to": "core_process", "flow": "raw_material", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" },
     { "from": "energy_supply", "to": "core_process", "flow": "electricity_grid", "kind": "energy", "amount": 1.0, "unit": "kWh", "source": "starting structure placeholder — replace with measured data" },
-    { "from": "core_process", "to": "final_product", "flow": "finished_product", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" }
+    { "from": "core_process", "to": "final_product", "flow": "finished_product", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" },
+    { "from": "core_process", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 0.45, "unit": "kg", "source": "starting structure placeholder — replace with measured data", "data_type": "estimated" }
   ]
 }

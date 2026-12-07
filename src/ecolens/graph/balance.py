@@ -46,6 +46,9 @@ def _sum_inputs_kg(
     skipped: list[str] = []
 
     for edge in edges:
+        if edge.avoided:
+            skipped.append(f"{edge.flow} (avoided credit)")
+            continue
         if flow_roles.get(edge.flow) == "cooling_utility":
             skipped.append(f"{edge.flow} (cooling utility)")
             continue
@@ -176,6 +179,8 @@ class EnergyBalance(BaseModel):
 def _sum_energy_mj(edges: list[Edge]) -> float:
     total_mj = 0.0
     for edge in edges:
+        if edge.avoided:
+            continue
         try:
             if are_compatible(edge.unit, "MJ"):
                 total_mj += convert(edge.amount, edge.unit, "MJ")

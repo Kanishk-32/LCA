@@ -41,6 +41,7 @@ function renderChecksBar() {
 }
 
 let userEditedSinceBoot = false;
+let isBooting = true;
 
 function renderAll(reason) {
   syncTopbar();
@@ -73,6 +74,11 @@ function renderAll(reason) {
     return;
   }
 
+  if (reason === "config") {
+    renderPropertiesPanel({ onEnterSubDiagram: actions.enterSubDiagram });
+    return;
+  }
+
   if (reason === "view") {
     canvas.render(actions.enterSubDiagram);
     if (store.viewMode === "results") renderResultsView(canvas, actions.runCalculateAction);
@@ -87,7 +93,7 @@ function renderAll(reason) {
   }
 
   // Full diagram update
-  userEditedSinceBoot = true;
+  if (!isBooting) userEditedSinceBoot = true;
   canvas.render(actions.enterSubDiagram);
   renderPropertiesPanel({ onEnterSubDiagram: actions.enterSubDiagram });
   renderChecksBar();
@@ -124,8 +130,9 @@ async function initApp() {
   // Render synchronously from offline scaffold so panels are never blank.
   store.setLibrary(buildOfflineLibrary());
   const saved = store.loadSavedDiagram();
-  store.setDiagram(saved || createInitialPlaceholderDiagram());
+  store.setDiagram(saved || createInitialPlaceholderDiagram(), { persist: Boolean(saved) });
   userEditedSinceBoot = false;
+  isBooting = false;
   renderLibraryPanel(libraryHandlers);
   canvas.fitToDiagram();
 
@@ -136,8 +143,9 @@ async function initApp() {
       await actions.loadInitialDiagram();
       canvas.fitToDiagram();
     }
-    runChecksNow();
+    await runChecksNow();
   }
+  window.__ECOLENS_READY__ = true;
 }
 
 initApp().catch((err) => {

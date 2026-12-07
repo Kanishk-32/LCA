@@ -93,6 +93,11 @@ export function renderEdgeProperties(panel, titleEl, clearBtn, edgeIndex, fallba
       </div>
     </div>
 
+    <div class="field" style="display:flex;align-items:center;gap:8px;margin-top:-2px;">
+      <input id="prop-edge-avoided" type="checkbox" ${edge.avoided ? "checked" : ""} />
+      <label for="prop-edge-avoided" style="margin:0;cursor:pointer;font-size:0.78rem;">Avoided / substitution credit (negative scaling)</label>
+    </div>
+
     <div class="field">
       <label for="prop-edge-source">Data source</label>
       <input id="prop-edge-source" class="input" type="text" placeholder="e.g. Utility bill, IPCC AR6" value="${escapeHtml(edge.source || "")}" />
@@ -233,6 +238,12 @@ export function renderEdgeProperties(panel, titleEl, clearBtn, edgeIndex, fallba
   panel.querySelector("#prop-edge-unit").addEventListener("change", (e) => {
     store.mutate((d) => {
       if (d.edges[edgeIndex]) d.edges[edgeIndex].unit = e.target.value;
+    });
+  });
+
+  panel.querySelector("#prop-edge-avoided")?.addEventListener("change", (e) => {
+    store.mutate((d) => {
+      if (d.edges[edgeIndex]) d.edges[edgeIndex].avoided = Boolean(e.target.checked);
     });
   });
 

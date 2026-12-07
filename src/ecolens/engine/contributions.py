@@ -93,10 +93,11 @@ class CalculationResult(BaseModel):
     site_specific_share_pct: float = 0.0
     generic_share_pct: float = 0.0
     normalization_weighting: Optional[NormalizationWeightingSummary] = None
+    warnings: list[str] = Field(default_factory=list)
 
 
 def _share_pct(part: float, total: float) -> float:
-    if np.isclose(total, 0.0):
+    if abs(float(total)) <= 1e-18:
         return 0.0
     return (part / total) * 100.0
 
@@ -107,15 +108,21 @@ def _scaled_cf_for_flow(
     method: ImpactMethod,
 ) -> Optional[float]:
     """Return characterization factor scaled from source_unit into method factor_unit, or None."""
+    if flow_id not in method.factors:
+        return None
     factor = method.get_factor(flow_id)
     if factor == 0.0:
-        return None
+        return 0.0
     target_unit = method.get_factor_unit(flow_id) or source_unit
     if source_unit and target_unit and source_unit != target_unit:
         try:
             return float(factor * convert(1.0, source_unit, target_unit))
-        except UnitError:
-            return None
+        except UnitError as exc:
+            from ecolens.engine.matrices import MatrixBuildError
+
+            raise MatrixBuildError(
+                f"Emission '{flow_id}' uses '{source_unit}', which is incompatible with '{method.id}' factor unit '{target_unit}': {exc}"
+            ) from exc
     return float(factor)
 
 
@@ -210,14 +217,12 @@ def compute_contributions(
         else:
             scale = solution.scaling_vector.get(edge.source_node, 0.0)
 
-        scaled_amount = edge.amount * scale
+        sign = -1.0 if edge.avoided else 1.0
+        scaled_amount = sign * edge.amount * scale
         edge_impact = 0.0
         if is_bio and edge.flow in bio_unit_map:
-            try:
-                converted = convert(scaled_amount, edge.unit, bio_unit_map[edge.flow])
-                edge_impact = converted * matrices.method.get_factor(edge.flow)
-            except UnitError:
-                edge_impact = 0.0
+            converted = convert(scaled_amount, edge.unit, bio_unit_map[edge.flow])
+            edge_impact = converted * matrices.method.get_factor(edge.flow)
 
         by_flow.append(
             ScaledFlowResult(
@@ -237,11 +242,8 @@ def compute_contributions(
         scaled_amount = edge.amount * scale
         edge_impact = 0.0
         if edge.flow in bio_unit_map:
-            try:
-                converted = convert(scaled_amount, edge.unit, bio_unit_map[edge.flow])
-                edge_impact = converted * matrices.method.get_factor(edge.flow)
-            except UnitError:
-                edge_impact = 0.0
+            converted = convert(scaled_amount, edge.unit, bio_unit_map[edge.flow])
+            edge_impact = converted * matrices.method.get_factor(edge.flow)
         by_flow.append(
             ScaledFlowResult(
                 source_node=edge.source_node,
@@ -305,9 +307,13 @@ def run_lca(
     )
 
     methods_to_score = all_methods if all_methods else [method]
-    climate_method = next(
-        (m for m in methods_to_score if m.category == "climate_change"),
-        method if method.category == "climate_change" else None,
+    climate_method = (
+        method
+        if method.category == "climate_change"
+        else next(
+            (m for m in methods_to_score if m.id == "gwp100_ar6"),
+            next((m for m in methods_to_score if m.category == "climate_change"), None),
+        )
     )
     if climate_method is None:
         climate_scopes = None
@@ -425,6 +431,21 @@ def run_lca(
         if not nodes_by_id.get(box.node_id) or nodes_by_id[box.node_id].data_quality != "site_specific"
     )
 
+    calc_warnings: list[str] = []
+    explicit_zero = [
+        fid for fid in solution.uncharacterized_flows
+        if fid in method.factors and abs(float(method.factors[fid])) <= 1e-18
+    ]
+    missing_cf = [fid for fid in solution.uncharacterized_flows if fid not in method.factors]
+    if explicit_zero:
+        calc_warnings.append(
+            f"{len(explicit_zero)} non-zero emission flow(s) have a 0.0 characterization factor in '{method.name}': {', '.join(explicit_zero[:6])}."
+        )
+    if missing_cf:
+        calc_warnings.append(
+            f"{len(missing_cf)} non-zero emission flow(s) have no characterization factor in '{method.name}' and scored 0: {', '.join(missing_cf[:6])}."
+        )
+
     return CalculationResult(
         solution=solution,
         contributions=contributions,
@@ -437,4 +458,5 @@ def run_lca(
         site_specific_share_pct=_share_pct(site_specific_impact, solution.total_impact),
         generic_share_pct=_share_pct(generic_impact, solution.total_impact),
         normalization_weighting=nw_summary,
+        warnings=calc_warnings,
     )

@@ -396,6 +396,12 @@ class DatabaseStore:
                         ex_rows,
                     )
 
+                if p_count > 0 and m_count > 0:
+                    olca_note = "openLCA JSON-LD unit-process LCI & LCIA characterization library"
+                elif p_count > 0:
+                    olca_note = "openLCA JSON-LD unit-process LCI library"
+                else:
+                    olca_note = "openLCA JSON-LD LCIA methods & elementary characterization factors"
                 conn.execute(
                     "INSERT INTO databases VALUES (?,?,?,?,?,?,?,?,?)",
                     (
@@ -407,7 +413,7 @@ class DatabaseStore:
                         p_count,
                         m_count,
                         c_count,
-                        "openLCA JSON-LD LCIA methods & elementary characterization factors",
+                        olca_note,
                     ),
                 )
 
@@ -503,9 +509,13 @@ class DatabaseStore:
         db_id: Optional[str] = None,
         geography: Optional[str] = None,
         category: Optional[str] = None,
-        limit: int = 40,
+        limit: Optional[int] = None,
         offset: int = 0,
     ) -> list[DbProcessSummary]:
+        from ecolens.config import default_search_limit, max_search_limit
+
+        limit = default_search_limit() if limit is None else limit
+        limit = max(1, min(limit, max_search_limit()))
         self.ensure_indexed()
         if self._active_sqlite_path() is None:
             return []
