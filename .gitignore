@@ -13,11 +13,16 @@ venv/
 # Environment & local state
 .env
 .env.*
+!.env.example
 .vercel/
 
 # Large local LCA archives (>100 MB), generated SQLite indexes, and local derived packs
 data/databases/
 data/packs/
+
+# External reference tools / large archives kept outside the repo
+tools/external/
+data/external/
 
 # OS & editors
 .DS_Store

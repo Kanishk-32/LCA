@@ -1,0 +1,116 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+
+from ecolens.config import get_data_dir
+from ecolens.data_io import (
+    TemplateEntry,
+    get_blueprint,
+    get_template,
+    load_blueprints,
+    load_flows,
+    load_grid_factors,
+    load_methods,
+    load_processes,
+    load_scopes,
+    load_templates,
+    load_units,
+)
+
+router = APIRouter()
+
+
+@router.get("/api/health")
+def health() -> dict[str, str]:
+    """Liveness check for local development and serverless deployment."""
+    return {"status": "ok"}
+
+
+@router.get("/api/library/{kind}")
+def read_library(kind: str) -> Any:
+    """Return starter processes, flows, units, impact methods, scopes, blueprints, or grid regions."""
+    loaders = {
+        "processes": load_processes,
+        "flows": load_flows,
+        "units": load_units,
+        "blueprints": load_blueprints,
+        "methods": lambda: list(load_methods().values()),
+        "scopes": load_scopes,
+        "grid_regions": lambda: [
+            {"region": g.region, "co2_per_mwh": g.co2_per_mwh, "source": g.source}
+            for g in load_grid_factors().values()
+        ],
+    }
+    loader = loaders.get(kind)
+    if loader is None:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"Unknown library kind '{kind}'. Choose processes, flows, units, "
+                "blueprints, methods, scopes, or grid_regions."
+            ),
+        )
+    try:
+        return loader()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.get("/api/blueprints", response_model=list[TemplateEntry])
+def read_blueprints() -> list[TemplateEntry]:
+    """Return generic lifecycle starting blueprints for any LCA use case."""
+    try:
+        return load_blueprints()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.get("/api/blueprints/{blueprint_id}", response_model=TemplateEntry)
+def read_blueprint(blueprint_id: str) -> TemplateEntry:
+    """Return a single generic starting blueprint by ID."""
+    try:
+        return get_blueprint(blueprint_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/api/templates", response_model=list[TemplateEntry])
+def read_templates() -> list[TemplateEntry]:
+    """Return available starter project templates."""
+    try:
+        return load_templates()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.get("/api/templates/{template_id}", response_model=TemplateEntry)
+def read_template(template_id: str) -> TemplateEntry:
+    """Return a single starter project template by ID."""
+    try:
+        return get_template(template_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/api/docs/glossary")
+def api_get_glossary() -> list[dict[str, str]]:
+    """Return LCA glossary terms parsed directly from docs/glossary.md."""
+    candidates = [
+        get_data_dir().parent / "docs" / "glossary.md",
+        Path(__file__).resolve().parents[3] / "docs" / "glossary.md",
+    ]
+    glossary_path = next((p for p in candidates if p.exists()), None)
+    if glossary_path is None:
+        return []
+    entries: list[dict[str, str]] = []
+    for raw_line in glossary_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line.startswith("|") or line.startswith("| Term") or line.startswith("|---"):
+            continue
+        cells = [c.strip().strip("*") for c in line.strip("|").split("|")]
+        if len(cells) >= 3 and cells[0]:
+            entries.append({"term": cells[0], "meaning": cells[1], "mapping": cells[2]})
+    return entries

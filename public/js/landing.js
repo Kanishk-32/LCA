@@ -3,7 +3,7 @@ import { initCursorFlow } from "./cursor-flow.js?v=20261206";
 import { openGlossaryModal } from "./provenance.js?v=20261206";
 import { createBlankDiagram, store } from "./state.js?v=20261206";
 import { initThemeToggle } from "./theme.js?v=20261206";
-import { escapeHtml, showToast } from "./utils.js?v=20261206";
+import { escapeHtml, isValidDiagramShape, showToast } from "./utils.js?v=20261206";
 
 const FLOW_STAGES = {
   inputs: {
@@ -72,12 +72,6 @@ function initLandingGlossary() {
   const handleOpen = () => openGlossaryModal();
   document.getElementById("btn-landing-glossary")?.addEventListener("click", handleOpen);
   document.getElementById("btn-footer-glossary")?.addEventListener("click", handleOpen);
-
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      document.getElementById("glossary-modal-backdrop")?.remove();
-    }
-  });
 }
 
 function renderBlueprintCards(grid, statusEl, blueprints) {
@@ -255,7 +249,6 @@ async function initLanding() {
       });
     });
   } catch (err) {
-    if (blueprintStatus) blueprintStatus.textContent = "API offline";
     renderBlueprintCards(blueprintGrid, blueprintStatus, []);
     blueprintGrid?.querySelector("#card-new-blank")?.addEventListener("click", openBlank);
     if (blueprintStatus) blueprintStatus.textContent = "API offline";
@@ -279,10 +272,17 @@ async function initLanding() {
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text());
+      if (!isValidDiagramShape(parsed)) {
+        showToast("Invalid EcoLens diagram JSON structure.");
+        fileInput.value = "";
+        return;
+      }
       store.setDiagram(parsed);
       window.location.href = "/app.html";
     } catch {
       showToast("Invalid JSON file.");
+    } finally {
+      fileInput.value = "";
     }
   });
 }

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from ecolens.engine.matrices import MatrixBuildError, build_matrices
 from ecolens.engine.parameters import resolve_diagram_parameters
 from ecolens.engine.solver import SolverError, solve_lca
+from ecolens.graph import expand_sub_diagrams
 from ecolens.models import Edge, EdgeUncertainty, ImpactMethod, ProjectDiagram
 
 
@@ -108,7 +109,8 @@ def run_montecarlo(
     region: Optional[str] = None,
 ) -> MonteCarloResult:
     """Propagate flow uncertainty across N stochastic matrix solves (s = A^-1 f, g = Bs, h = Cg)."""
-    resolved = resolve_diagram_parameters(diagram)
+    expanded = expand_sub_diagrams(diagram)
+    resolved = resolve_diagram_parameters(expanded)
     base_matrices = build_matrices(resolved, method, region=region)
     base_sol = solve_lca(base_matrices)
     deterministic = base_sol.total_impact
@@ -127,7 +129,12 @@ def run_montecarlo(
 
     for _ in range(n_iter):
         sampled_edges = [
-            e.model_copy(update={"amount": _sample_edge_amount(e, rng, default_sd_pct, use_default)})
+            e.model_copy(
+                update={
+                    "amount": _sample_edge_amount(e, rng, default_sd_pct, use_default),
+                    "formula": None,
+                }
+            )
             for e in resolved.edges
         ]
         sampled_diag = resolved.model_copy(update={"edges": sampled_edges})
@@ -139,7 +146,7 @@ def run_montecarlo(
             continue
 
     if not samples:
-        samples = [deterministic]
+        raise SolverError("All Monte Carlo iterations failed during matrix build or solve.")
 
     arr = np.array(samples, dtype=float)
     mean_v = float(np.mean(arr))

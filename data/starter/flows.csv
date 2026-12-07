@@ -64,3 +64,4 @@ cesium_water,Cesium (to water),emission,kg,,,,Cesium emitted to water,Table 1
 barium_water,Barium (to water),emission,kg,,,,Barium emitted to water,Table 1
 tungsten_water,Tungsten (to water),emission,kg,,,,Tungsten emitted to water,Table 1
 thallium_water,Thallium (to water),emission,kg,,,,Thallium emitted to water,Table 1
+waste_heat,Waste heat / thermal loss,emission,MJ,,,,Dissipated thermal waste heat loss (for Slide 70 energy balances),starter_library

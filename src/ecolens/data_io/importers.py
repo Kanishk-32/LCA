@@ -77,18 +77,26 @@ def _parse_xlsx_rows(raw_bytes: bytes) -> list[dict[str, str]]:
                 continue
             row_vals: dict[int, str] = {}
             max_c = -1
+            seq_idx = 0
             for c in elem:
                 if not (c.tag.endswith("}c") or c.tag == "c"):
                     continue
-                idx = _col_idx(c.attrib.get("r", "A1"))
+                ref = c.attrib.get("r", "")
+                idx = _col_idx(ref) if ref else seq_idx
+                if idx < 0:
+                    idx = seq_idx
+                seq_idx = idx + 1
                 ctype = c.attrib.get("t", "")
                 val_str = ""
                 for child in c:
                     if child.tag.endswith("}v") or child.tag == "v":
-                        v = child.text or ""
+                        v = (child.text or "").strip()
                         if ctype == "s":
-                            si = int(v)
-                            val_str = shared[si] if 0 <= si < len(shared) else v
+                            if not v:
+                                val_str = ""
+                            else:
+                                si = int(v)
+                                val_str = shared[si] if 0 <= si < len(shared) else v
                         else:
                             val_str = v
                         break
@@ -103,7 +111,7 @@ def _parse_xlsx_rows(raw_bytes: bytes) -> list[dict[str, str]]:
 
     if len(table) < 2:
         return []
-    headers = [h.strip().lower() for h in table[0]]
+    headers = [re.sub(r"[^a-z0-9]+", "_", h.strip().lower()).strip("_") for h in table[0]]
     out: list[dict[str, str]] = []
     for row in table[1:]:
         if not any(cell.strip() for cell in row):
@@ -118,7 +126,11 @@ def _parse_csv_rows(text: str) -> list[dict[str, str]]:
         return []
     out: list[dict[str, str]] = []
     for raw_row in reader:
-        cleaned = {str(k).strip().lower(): (str(v).strip() if v is not None else "") for k, v in raw_row.items() if k}
+        cleaned = {
+            re.sub(r"[^a-z0-9]+", "_", str(k).strip().lower()).strip("_"): (str(v).strip() if v is not None else "")
+            for k, v in raw_row.items()
+            if k
+        }
         if any(cleaned.values()):
             out.append(cleaned)
     return out
@@ -138,7 +150,7 @@ def parse_tabular_activity_bytes(
 ) -> ImportActivityResult:
     """Parse CSV or XLSX plant activity tables and merge or create an EcoLens ProjectDiagram."""
     low_name = filename.lower()
-    if low_name.endswith(".xlsx"):
+    if low_name.endswith((".xlsx", ".xlsm")):
         raw_rows = _parse_xlsx_rows(raw_bytes)
     else:
         raw_rows = _parse_csv_rows(raw_bytes.decode("utf-8", errors="replace"))
@@ -151,7 +163,7 @@ def parse_tabular_activity_bytes(
         base = ProjectDiagram.model_validate(
             {
                 "project": {
-                    "name": Path(filename).stem if hasattr(__import__("pathlib"), "Path") else filename,
+                    "name": Path(filename).stem or filename,
                     "functional_unit": {"node": "final_product", "amount": 1.0, "unit": default_unit()},
                     "method": default_method_id(),
                     "scope": default_scope_id(),
@@ -180,7 +192,10 @@ def parse_tabular_activity_bytes(
             return nodes_by_name[raw.lower()].id
         nid = _slug(raw)
         if nid in nodes_by_id:
-            return nid
+            suffix = 2
+            while f"{nid}_{suffix}" in nodes_by_id:
+                suffix += 1
+            nid = f"{nid}_{suffix}"
         low = raw.lower()
         if "env" in low or "emission" in low or "atmosphere" in low:
             ntype = "environment"
@@ -226,10 +241,20 @@ def parse_tabular_activity_bytes(
         if not flow or not amt_str:
             warnings.append(f"Row {r_i}: skipped because flow or amount is missing.")
             continue
+        import math
+
         try:
-            amt = float(amt_str.replace(",", ""))
-            if amt < 0:
-                raise ValueError("negative")
+            text_amt = amt_str.strip()
+            if "," in text_amt and "." in text_amt:
+                amt = float(text_amt.replace(",", ""))
+            elif re.fullmatch(r"[+-]?\d{1,3}(?:,\d{3})+", text_amt):
+                amt = float(text_amt.replace(",", ""))
+            elif "," in text_amt:
+                amt = float(text_amt.replace(",", "."))
+            else:
+                amt = float(text_amt)
+            if not math.isfinite(amt) or amt < 0:
+                raise ValueError("negative_or_non_finite")
         except ValueError:
             warnings.append(f"Row {r_i}: invalid numeric amount '{amt_str}'.")
             continue
@@ -251,7 +276,13 @@ def parse_tabular_activity_bytes(
         if matched_idx is not None:
             existing_edge = base.edges[matched_idx]
             base.edges[matched_idx] = existing_edge.model_copy(
-                update={"amount": amt, "unit": unit, "source": ref, "notes": notes or existing_edge.notes}
+                update={
+                    "amount": amt,
+                    "formula": None,
+                    "unit": unit,
+                    "source": ref,
+                    "notes": notes or existing_edge.notes,
+                }
             )
             updated_edges += 1
             parsed_rows.append(

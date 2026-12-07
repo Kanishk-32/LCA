@@ -8,10 +8,36 @@ project usable out of the box.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Optional
 
 _DEFAULT_GEO_PRIORITY = ("CH", "RER", "GLO", "DE")
 _DEFAULT_DB_LICENSES = {"bafu_2026": "BAFU:2026 Terms of Use"}
+
+
+def get_data_dir(data_dir: Optional[Path] = None) -> Path:
+    """Resolve the data directory from argument, ECOLENS_DATA_DIR, package root, or CWD."""
+    if data_dir is not None:
+        return data_dir
+    env_dir = _env("ECOLENS_DATA_DIR")
+    if env_dir:
+        return Path(env_dir)
+
+    candidates: list[Path] = []
+    file_resolved = Path(__file__).resolve()
+    for parent in file_resolved.parents:
+        candidates.append(parent / "data")
+    cwd_resolved = Path.cwd().resolve()
+    candidates.append(cwd_resolved / "data")
+    for parent in cwd_resolved.parents:
+        candidates.append(parent / "data")
+
+    for candidate in candidates:
+        if (candidate / "templates").exists() or (candidate / "starter").exists() or (candidate / "packs").exists():
+            return candidate
+
+    fallback_idx = min(2, len(file_resolved.parents) - 1)
+    return file_resolved.parents[fallback_idx] / "data"
 
 
 def _env(name: str) -> Optional[str]:

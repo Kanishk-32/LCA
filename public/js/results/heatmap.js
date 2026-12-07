@@ -29,19 +29,21 @@ export function getNodeHeatInfo(nodeId, calculation) {
 
 export function getEdgeHeatThickness(edge, calculation) {
   const flows = calculation?.result?.contributions?.by_flow || [];
-  const match = flows.find(
+  const matches = flows.filter(
     (f) => f.source_node === edge.from && f.target_node === edge.to && f.flow === edge.flow
   );
-  if (!match) return { strokeWidth: 2.4, scaledAmount: edge.amount };
+  if (!matches.length) return { strokeWidth: 2.4, scaledAmount: edge.amount };
 
+  const scaledAmount = matches.reduce((sum, f) => sum + Number(f.scaled_amount || 0), 0);
+  const scaledImpact = matches.reduce((sum, f) => sum + Number(f.impact || 0), 0);
   const maxAmount = Math.max(1e-9, ...flows.map((f) => Math.abs(f.scaled_amount)));
   const maxImpact = Math.max(1e-9, ...flows.map((f) => Math.abs(f.impact)));
-  const ratio = match.impact > 0
-    ? Math.abs(match.impact) / maxImpact
-    : Math.abs(match.scaled_amount) / maxAmount;
+  const ratio = Math.abs(scaledImpact) > 0
+    ? Math.abs(scaledImpact) / maxImpact
+    : Math.abs(scaledAmount) / maxAmount;
 
   return {
     strokeWidth: 2 + Math.sqrt(Math.max(0, ratio)) * 6.5,
-    scaledAmount: match.scaled_amount,
+    scaledAmount,
   };
 }

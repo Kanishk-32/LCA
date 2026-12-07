@@ -212,19 +212,20 @@ def build_compact_pack(
 
         method_db_ids_seen: set[str] = set()
         total_cat_count = 0
+        per_db_methods: dict[str, int] = {}
+        per_db_cats: dict[str, int] = {}
         for m in kept_methods:
             dst_conn.execute(
                 "INSERT INTO lcia_methods (id, db_id, name) VALUES (?, ?, ?)",
                 (m["id"], m["db_id"], m["name"]),
             )
-            method_db_ids_seen.add(m["db_id"])
+            mdb_key = m["db_id"]
+            method_db_ids_seen.add(mdb_key)
+            per_db_methods[mdb_key] = per_db_methods.get(mdb_key, 0) + 1
             cats = src_conn.execute("SELECT * FROM lcia_categories WHERE method_id = ?", (m["id"],)).fetchall()
             for c in cats:
                 total_cat_count += 1
-                dst_conn.execute(
-                    "INSERT INTO lcia_categories (id, method_id, name, unit, factor_count) VALUES (?, ?, ?, ?, ?)",
-                    (c["id"], c["method_id"], c["name"], c["unit"], c["factor_count"]),
-                )
+                per_db_cats[mdb_key] = per_db_cats.get(mdb_key, 0) + 1
                 facs = src_conn.execute(
                     "SELECT category_id, flow_name_lower, flow_category_lower, unit, factor FROM lcia_factors WHERE category_id = ?",
                     (c["id"],),
@@ -232,6 +233,10 @@ def build_compact_pack(
                 filtered_facs = [
                     tuple(f) for f in facs if not elem_flow_names or f["flow_name_lower"] in elem_flow_names
                 ]
+                dst_conn.execute(
+                    "INSERT INTO lcia_categories (id, method_id, name, unit, factor_count) VALUES (?, ?, ?, ?, ?)",
+                    (c["id"], c["method_id"], c["name"], c["unit"], len(filtered_facs)),
+                )
                 if filtered_facs:
                     dst_conn.executemany(
                         "INSERT INTO lcia_factors (category_id, flow_name_lower, flow_category_lower, unit, factor) VALUES (?, ?, ?, ?, ?)",
@@ -252,8 +257,8 @@ def build_compact_pack(
                         mdb_row["format"],
                         out_path.name,
                         "pack",
-                        len(kept_methods),
-                        total_cat_count,
+                        per_db_methods.get(mdb_id, 0),
+                        per_db_cats.get(mdb_id, 0),
                         "Compact LCIA method subset for cloud deployment.",
                     ),
                 )

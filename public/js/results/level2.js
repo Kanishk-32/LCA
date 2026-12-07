@@ -3,7 +3,8 @@ import { store } from "../state.js?v=20261206";
 import { escapeHtml, formatNumber, showToast } from "../utils.js?v=20261206";
 
 function renderSensitivitySection(host) {
-  const params = store.diagram?.parameters || [];
+  const activeDiag = store.getActiveDiagramForApi();
+  const params = activeDiag?.parameters || store.diagram?.parameters || [];
   if (!params.length) {
     host.innerHTML = `
       <div class="card">
@@ -37,7 +38,8 @@ function renderSensitivitySection(host) {
     btn.disabled = true;
     btn.textContent = "Sweeping...";
     try {
-      const res = await api.runSensitivity(store.diagram, null, 7);
+      const diag = store.getActiveDiagramForApi();
+      const res = await api.runSensitivity(diag, null, 7);
       const maxSwing = Math.max(...res.parameters.map((p) => p.swing_abs), 1e-12);
       outEl.innerHTML = `
         <div style="margin-bottom:10px;font-size:0.8rem;">
@@ -51,7 +53,7 @@ function renderSensitivitySection(host) {
                 <div style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;background:var(--bg-subtle);">
                   <div style="display:flex;justify-content:space-between;font-size:0.82rem;font-weight:650;">
                     <span><code>${escapeHtml(p.name)}</code> [${formatNumber(p.min_value)} → ${formatNumber(p.max_value)} ${escapeHtml(p.unit || "")}]</span>
-                    <span class="mono">Δ ${formatNumber(p.swing_abs)} ${escapeHtml(res.impact_unit)} (${p.swing_pct.toFixed(1)}%)</span>
+                    <span class="mono">Δ ${formatNumber(p.swing_abs)} ${escapeHtml(res.impact_unit)} (${Number(p.swing_pct ?? 0).toFixed(1)}%)</span>
                   </div>
                   <div style="height:8px;border-radius:99px;background:var(--bg-muted);margin:6px 0;overflow:hidden;">
                     <div style="height:100%;width:${widthPct.toFixed(1)}%;background:var(--accent);"></div>
@@ -103,11 +105,12 @@ function renderMonteCarloSection(host) {
     const btn = host.querySelector("#btn-run-montecarlo");
     const outEl = host.querySelector("#mc-output");
     const iterations = Number(host.querySelector("#mc-iterations")?.value) || 250;
-    const sdPct = Number(host.querySelector("#mc-sd-pct")?.value) ?? 10;
+    const rawSd = host.querySelector("#mc-sd-pct")?.value;
+    const sdPct = rawSd === "" || rawSd == null ? 10 : Math.max(0, Number(rawSd) || 0);
     btn.disabled = true;
     btn.textContent = "Simulating...";
     try {
-      const res = await api.runMonteCarlo(store.diagram, iterations, sdPct);
+      const res = await api.runMonteCarlo(store.getActiveDiagramForApi(), iterations, sdPct);
       const maxCount = Math.max(...(res.histogram || []).map((b) => b.count), 1);
       outEl.innerHTML = `
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:12px;">
@@ -125,7 +128,7 @@ function renderMonteCarloSection(host) {
           </div>
           <div style="padding:9px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-subtle);">
             <div style="font-size:0.72rem;color:var(--text-muted);">CV / Valid Runs</div>
-            <div class="mono" style="font-size:0.9rem;font-weight:700;">${res.cv_pct.toFixed(1)}% · ${res.successful_runs}/${res.iterations}</div>
+            <div class="mono" style="font-size:0.9rem;font-weight:700;">${Number(res.cv_pct ?? 0).toFixed(1)}% · ${res.successful_runs}/${res.iterations}</div>
           </div>
         </div>
         <div style="font-size:0.76rem;color:var(--text-secondary);margin-bottom:6px;">Frequency distribution (${res.uncertain_edges} sampled flows)</div>

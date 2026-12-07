@@ -10,6 +10,29 @@ from ecolens.data_io.grid import (
     load_grid_factors,
 )
 from ecolens.data_io.importers import ImportActivityResult, ImportedFlowRow, parse_tabular_activity_bytes
+from ecolens.data_io.parameters import (
+    ParameterImportError,
+    ParameterImportRow,
+    apply_parameter_rows,
+    read_parameter_rows,
+    read_parameter_rows_bytes,
+)
+from ecolens.data_io.oneclicklca import (
+    OneClickLcaRow,
+    OneClickLcaSummary,
+    read_oneclicklca_export,
+    summarize as summarize_oneclicklca,
+    write_catalogues as write_oneclicklca_catalogues,
+)
+from ecolens.data_io.printed_electronics import (
+    InventoryFlow,
+    InventoryProcess,
+    WorkbookError,
+    read_directory as read_printed_electronics_directory,
+    read_workbook as read_printed_electronics_workbook,
+    summarize as summarize_printed_electronics,
+    write_jsonld as write_printed_electronics_jsonld,
+)
 from ecolens.data_io.library import (
     data_notice_for_diagram,
     get_blueprint,
@@ -28,8 +51,6 @@ from ecolens.data_io.library import (
     load_units,
 )
 from ecolens.data_io.project_schema import (
-    CalculateResponse,
-    CompareRequest,
     LibraryProcessItem,
     ScopeItem,
     TemplateEntry,
@@ -41,14 +62,19 @@ from ecolens.models import BackgroundLciFactor
 
 __all__ = [
     "BackgroundLciFactor",
-    "CalculateResponse",
-    "CompareRequest",
     "ImportActivityResult",
     "ImportedFlowRow",
+    "InventoryFlow",
+    "InventoryProcess",
     "LibraryProcessItem",
+    "OneClickLcaRow",
+    "OneClickLcaSummary",
+    "ParameterImportError",
+    "ParameterImportRow",
     "ScopeItem",
     "TemplateEntry",
     "UnitItem",
+    "WorkbookError",
     "data_notice_for_diagram",
     "export_diagram_jsonld",
     "export_results_csv",
@@ -69,6 +95,7 @@ __all__ = [
     "load_scopes",
     "load_templates",
     "apply_grid_to_electricity",
+    "apply_parameter_rows",
     "electricity_co2_per_mwh",
     "GridFactor",
     "get_available_grid_regions",
@@ -76,5 +103,14 @@ __all__ = [
     "UnknownRegionError",
     "load_units",
     "parse_tabular_activity_bytes",
+    "read_parameter_rows",
+    "read_parameter_rows_bytes",
+    "read_oneclicklca_export",
+    "read_printed_electronics_directory",
+    "read_printed_electronics_workbook",
     "save_project_json",
+    "summarize_oneclicklca",
+    "summarize_printed_electronics",
+    "write_oneclicklca_catalogues",
+    "write_printed_electronics_jsonld",
 ]

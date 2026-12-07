@@ -46,13 +46,28 @@ class ScaledFlowResult(BaseModel):
 
 
 class CategoryImpact(BaseModel):
-    """Characterized total impact under an available LCIA method."""
+    """Characterized total impact under an available LCIA method, with optional normalization & weighting."""
 
     method_id: str
     method_name: str
     category: str
     impact_unit: str
     total_impact: float
+    normalization_ref: Optional[float] = None
+    normalized_impact: Optional[float] = None
+    weight_factor: Optional[float] = None
+    weighted_score: Optional[float] = None
+    group_label: Optional[str] = None
+
+
+class NormalizationWeightingSummary(BaseModel):
+    """Optional ISO 14044 normalization (NEB = EB / N) and weighting (TNEB = sum(W * NEB)) totals."""
+
+    active: bool = False
+    basis: str = "characterized"  # "normalized" | "characterized"
+    total_weighted_score: Optional[float] = None
+    normalized_count: int = 0
+    weighted_count: int = 0
 
 
 class ContributionBreakdown(BaseModel):
@@ -77,6 +92,7 @@ class CalculationResult(BaseModel):
     impact_per_unit: float = 0.0
     site_specific_share_pct: float = 0.0
     generic_share_pct: float = 0.0
+    normalization_weighting: Optional[NormalizationWeightingSummary] = None
 
 
 def _share_pct(part: float, total: float) -> float:
@@ -85,24 +101,37 @@ def _share_pct(part: float, total: float) -> float:
     return (part / total) * 100.0
 
 
+def _scaled_cf_for_flow(
+    flow_id: str,
+    source_unit: Optional[str],
+    method: ImpactMethod,
+) -> Optional[float]:
+    """Return characterization factor scaled from source_unit into method factor_unit, or None."""
+    factor = method.get_factor(flow_id)
+    if factor == 0.0:
+        return None
+    target_unit = method.get_factor_unit(flow_id) or source_unit
+    if source_unit and target_unit and source_unit != target_unit:
+        try:
+            return float(factor * convert(1.0, source_unit, target_unit))
+        except UnitError:
+            return None
+    return float(factor)
+
+
 def _score_method(
     inventory: dict[str, float],
     inventory_units: dict[str, str],
     method: ImpactMethod,
 ) -> float:
+    """Apply an ImpactMethod's characterization factors to a pre-solved inventory g."""
     total = 0.0
     for flow_id, amount in inventory.items():
-        factor = method.get_factor(flow_id)
-        if factor == 0.0 or amount == 0.0:
+        if amount == 0.0:
             continue
-        source_unit = inventory_units.get(flow_id)
-        target_unit = method.get_factor_unit(flow_id) or source_unit
-        if source_unit and target_unit and source_unit != target_unit:
-            try:
-                amount = convert(amount, source_unit, target_unit)
-            except UnitError:
-                continue
-        total += amount * factor
+        scaled_cf = _scaled_cf_for_flow(flow_id, inventory_units.get(flow_id), method)
+        if scaled_cf is not None:
+            total += amount * scaled_cf
     return float(total)
 
 
@@ -116,18 +145,9 @@ def _box_impacts_for_method(
         return np.zeros(len(matrices.process_ids), dtype=float)
     c_vec = np.zeros(len(matrices.biosphere_flows), dtype=float)
     for row, flow_id in enumerate(matrices.biosphere_flows):
-        factor = method.get_factor(flow_id)
-        if factor == 0.0:
-            continue
-        source_unit = matrices.biosphere_units[row]
-        target_unit = method.get_factor_unit(flow_id) or source_unit
-        scale = 1.0
-        if source_unit != target_unit:
-            try:
-                scale = convert(1.0, source_unit, target_unit)
-            except UnitError:
-                continue
-        c_vec[row] = factor * scale
+        scaled_cf = _scaled_cf_for_flow(flow_id, matrices.biosphere_units[row], method)
+        if scaled_cf is not None:
+            c_vec[row] = scaled_cf
     return (c_vec @ matrices.B) * s_vec
 
 
@@ -318,20 +338,77 @@ def run_lca(
             node_impacts=clim_entries,
         )
 
-    category_impacts = [
-        CategoryImpact(
-            method_id=m.id,
-            method_name=m.name,
-            category=m.category,
-            impact_unit=m.unit,
-            total_impact=(
-                solution.total_impact
-                if m.id == method.id
-                else _score_method(solution.inventory, solution.inventory_units, m)
-            ),
+    norm_map = diagram.project.normalization_factors or {}
+    weight_map = diagram.project.weighting_factors or {}
+    group_map = diagram.project.grouping_labels or {}
+
+    category_impacts: list[CategoryImpact] = []
+    norm_count = 0
+    weight_count = 0
+    weighted_sum = 0.0
+    used_normalized_basis = False
+
+    for m in methods_to_score:
+        eb = (
+            solution.total_impact
+            if m.id == method.id
+            else _score_method(solution.inventory, solution.inventory_units, m)
         )
-        for m in methods_to_score
-    ]
+        n_ref = norm_map.get(m.id)
+        neb: Optional[float] = None
+        if n_ref is not None and n_ref > 0.0:
+            neb = float(eb) / float(n_ref)
+            norm_count += 1
+
+        w_val = weight_map.get(m.id)
+        w_score: Optional[float] = None
+        if w_val is not None:
+            weight_count += 1
+            if neb is not None:
+                w_score = float(w_val) * neb
+                used_normalized_basis = True
+            else:
+                w_score = float(w_val) * float(eb)
+            weighted_sum += w_score
+
+        category_impacts.append(
+            CategoryImpact(
+                method_id=m.id,
+                method_name=m.name,
+                category=m.category,
+                impact_unit=m.unit,
+                total_impact=eb,
+                normalization_ref=n_ref if (n_ref is not None and n_ref > 0.0) else None,
+                normalized_impact=neb,
+                weight_factor=w_val,
+                weighted_score=w_score,
+                group_label=group_map.get(m.id) or None,
+            )
+        )
+
+    if norm_count > 0 and weight_count > 0:
+        if used_normalized_basis and weight_count == norm_count:
+            nw_basis = "normalized_weighted"
+        elif used_normalized_basis:
+            nw_basis = "mixed"
+        else:
+            nw_basis = "normalized_and_characterized"
+    elif norm_count > 0:
+        nw_basis = "normalized"
+    else:
+        nw_basis = "characterized"
+
+    nw_summary = (
+        NormalizationWeightingSummary(
+            active=True,
+            basis=nw_basis,
+            total_weighted_score=weighted_sum if weight_count > 0 else None,
+            normalized_count=norm_count,
+            weighted_count=weight_count,
+        )
+        if (norm_count > 0 or weight_count > 0)
+        else None
+    )
 
     fu = diagram.project.functional_unit
     impact_per_unit = solution.total_impact / fu.amount if fu.amount > 0 else 0.0
@@ -359,4 +436,5 @@ def run_lca(
         impact_per_unit=impact_per_unit,
         site_specific_share_pct=_share_pct(site_specific_impact, solution.total_impact),
         generic_share_pct=_share_pct(generic_impact, solution.total_impact),
+        normalization_weighting=nw_summary,
     )

@@ -1,15 +1,11 @@
 import { store } from "./state.js?v=20261206";
+import { createModal } from "./ui/modal.js?v=20261206";
 import { escapeHtml } from "./utils.js?v=20261206";
 
 export function openWizardModal({ onRunCheck, onRunCalculate }) {
   if (!store.diagram) return;
-
-  const existing = document.getElementById("wizard-modal-backdrop");
-  if (existing) existing.remove();
-
-  const backdrop = document.createElement("div");
-  backdrop.id = "wizard-modal-backdrop";
-  backdrop.className = "modal-backdrop";
+  document.getElementById("wizard-modal-backdrop")?.remove();
+  const { backdrop, card, close } = createModal({ id: "wizard-modal-backdrop" });
 
   const nodes = store.diagram.nodes || [];
   const edges = store.diagram.edges || [];
@@ -29,8 +25,7 @@ export function openWizardModal({ onRunCheck, onRunCalculate }) {
     </div>
   `;
 
-  backdrop.innerHTML = `
-    <div class="modal-card">
+  card.innerHTML = `
       <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
         <div>
           <span class="badge">Guided Footprint Checklist</span>
@@ -70,21 +65,15 @@ export function openWizardModal({ onRunCheck, onRunCalculate }) {
         <button class="btn" id="wizard-check" type="button">Run Validation</button>
         <button class="btn btn-primary" id="wizard-calc" type="button">Calculate Footprint →</button>
       </div>
-    </div>
   `;
 
-  backdrop.addEventListener("click", (e) => {
-    if (e.target === backdrop) backdrop.remove();
-  });
-  backdrop.querySelector("#wizard-close")?.addEventListener("click", () => backdrop.remove());
+  backdrop.querySelector("#wizard-close")?.addEventListener("click", close);
   backdrop.querySelector("#wizard-check")?.addEventListener("click", async () => {
-    backdrop.remove();
+    close();
     if (onRunCheck) await onRunCheck();
   });
   backdrop.querySelector("#wizard-calc")?.addEventListener("click", async () => {
-    backdrop.remove();
+    close();
     if (onRunCalculate) await onRunCalculate();
   });
-
-  document.body.appendChild(backdrop);
 }

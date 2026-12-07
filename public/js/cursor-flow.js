@@ -81,6 +81,13 @@ export function initCursorFlow() {
   let lastMoveTime = 0;
   let lastFrameTime = performance.now();
   let activeSpotlight = null;
+  let rafId = null;
+
+  function scheduleFrame() {
+    if (rafId !== null) return;
+    lastFrameTime = performance.now();
+    rafId = window.requestAnimationFrame(frame);
+  }
 
   const INTERACTIVE_SELECTOR =
     "a, button, .card-interactive, .template-card, .hero-flow-tab, [role='button']";
@@ -109,6 +116,7 @@ export function initCursorFlow() {
         prevTargetY = targetY;
         visible = true;
       }
+      scheduleFrame();
 
       const targetEl = e.target instanceof Element ? e.target : null;
       isInteractiveHover = Boolean(targetEl?.closest(INTERACTIVE_SELECTOR));
@@ -170,10 +178,12 @@ export function initCursorFlow() {
   }
 
   function frame(now) {
+    rafId = null;
     const dt = Math.min(0.05, Math.max(0.004, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
 
-    if (visible) {
+    if (!visible) return;
+    {
       // Frame-rate independent exponential smoothing (consistent at 60Hz and 120Hz)
       const headAlpha = 1 - Math.exp(-18 * dt);
       points[0].x += (targetX - points[0].x) * headAlpha;
@@ -232,10 +242,12 @@ export function initCursorFlow() {
         auraPath.setAttribute("d", "");
         corePath.setAttribute("d", "");
       }
-    }
 
-    window.requestAnimationFrame(frame);
+      if (idleMs < 420 || tailSpan > 1.0 || Math.hypot(targetX - points[0].x, targetY - points[0].y) > 0.3) {
+        scheduleFrame();
+      }
+    }
   }
 
-  window.requestAnimationFrame(frame);
+  scheduleFrame();
 }

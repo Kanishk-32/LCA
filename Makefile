@@ -1,17 +1,33 @@
-.PHONY: install dev dev-api dev-ui test
+.PHONY: install dev dev-api dev-ui test db-status import-parameters oneclicklca iapp
+
+PYTHON := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
 install:
-	python3 -m pip install -r requirements.txt
-	python3 -m pip install -e ".[dev]"
+	$(PYTHON) -m pip install -e ".[dev]"
 
 dev:
-	.venv/bin/python -m uvicorn api.index:app --reload --port 8000
+	$(PYTHON) -m uvicorn api.index:app --reload --port 8000
 
 dev-api:
-	.venv/bin/python -m uvicorn api.index:app --reload --port 8000
+	$(PYTHON) -m uvicorn api.index:app --reload --port 8000
 
 dev-ui:
 	cd public && python3 -m http.server 3000
 
 test:
-	.venv/bin/python -m pytest -v
+	$(PYTHON) -m pytest -v
+
+db-status:
+	$(PYTHON) scripts/db_status.py
+
+# Usage: make import-parameters PARAMS=params.csv PROJECT=project.json
+import-parameters:
+	$(PYTHON) scripts/import_parameters.py "$(PARAMS)" "$(PROJECT)" --calculate
+
+# Usage: make oneclicklca EXPORT=/path/to/OneClickLCA_Export.csv
+oneclicklca:
+	$(PYTHON) scripts/import_oneclicklca.py "$(EXPORT)" -o data/external/oneclicklca
+
+# Usage: make iapp SOURCE=data/external/LCA-Database
+iapp:
+	$(PYTHON) scripts/import_printed_electronics.py "$(or $(SOURCE),data/external/LCA-Database)"

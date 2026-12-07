@@ -26,17 +26,28 @@ export function autoLayoutDiagram(diagram) {
     }
   }
 
-  let guard = 0;
-  while (queue.length && guard < 1000) {
-    guard += 1;
-    const current = queue.shift();
-    const curLevel = level.get(current) || 0;
-    for (const nxt of adj.get(current) || []) {
-      const candidate = Math.min(curLevel + 1, flowNodes.length);
-      if ((level.get(nxt) ?? -1) < candidate) {
-        level.set(nxt, candidate);
-        queue.push(nxt);
+  const runBfs = () => {
+    let guard = 0;
+    while (queue.length && guard < 1000) {
+      guard += 1;
+      const current = queue.shift();
+      const curLevel = level.get(current) || 0;
+      for (const nxt of adj.get(current) || []) {
+        const candidate = Math.min(curLevel + 1, flowNodes.length - 1);
+        if ((level.get(nxt) ?? -1) < candidate) {
+          level.set(nxt, candidate);
+          queue.push(nxt);
+        }
       }
+    }
+  };
+
+  runBfs();
+  for (const node of flowNodes) {
+    if (!level.has(node.id)) {
+      level.set(node.id, 0);
+      queue.push(node.id);
+      runBfs();
     }
   }
 

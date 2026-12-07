@@ -1,11 +1,11 @@
 const THEME_KEY = "ecolens_theme_v1";
 
-export function getTheme() {
+function getTheme() {
   const saved = window.localStorage.getItem(THEME_KEY);
   return saved === "light" ? "light" : "dark";
 }
 
-export function applyTheme(theme) {
+function applyTheme(theme) {
   const clean = theme === "light" ? "light" : "dark";
   document.documentElement.dataset.theme = clean;
   window.localStorage.setItem(THEME_KEY, clean);

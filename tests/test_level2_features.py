@@ -11,6 +11,7 @@ from api.index import app
 from ecolens.data_io import get_method, parse_tabular_activity_bytes
 from ecolens.engine import ParameterFormulaError, run_lca, run_montecarlo, run_sensitivity, safe_eval_formula
 from ecolens.models import EdgeUncertainty, ProjectDiagram
+from tests.helpers import make_minimal_xlsx as _make_minimal_xlsx
 
 
 def _sample_multi_output_diagram(alloc_method: str = "mass", explicit_a: float | None = None) -> ProjectDiagram:
@@ -61,49 +62,6 @@ def _sample_multi_output_diagram(alloc_method: str = "mass", explicit_a: float |
             ],
         }
     )
-
-
-def _make_minimal_xlsx(rows: list[list[str]]) -> bytes:
-    shared: list[str] = []
-    shared_idx: dict[str, int] = {}
-
-    def intern(val: str) -> int:
-        if val not in shared_idx:
-            shared_idx[val] = len(shared)
-            shared.append(val)
-        return shared_idx[val]
-
-    row_xml_parts: list[str] = []
-    for r_i, row in enumerate(rows, start=1):
-        cells = []
-        for c_i, val in enumerate(row):
-            col = chr(ord("A") + c_i)
-            try:
-                float(val)
-                is_num = True
-            except ValueError:
-                is_num = False
-            if is_num:
-                cells.append(f'<c r="{col}{r_i}"><v>{val}</v></c>')
-            else:
-                si = intern(val)
-                cells.append(f'<c r="{col}{r_i}" t="s"><v>{si}</v></c>')
-        row_xml_parts.append(f'<row r="{r_i}">{"".join(cells)}</row>')
-
-    ss_xml = "<sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" + "".join(
-        f"<si><t>{s}</t></si>" for s in shared
-    ) + "</sst>"
-    sheet_xml = (
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
-        + "".join(row_xml_parts)
-        + "</sheetData></worksheet>"
-    )
-
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        z.writestr("xl/sharedStrings.xml", ss_xml)
-        z.writestr("xl/worksheets/sheet1.xml", sheet_xml)
-    return buf.getvalue()
 
 
 def test_parameters_formulas_and_sensitivity_api() -> None:

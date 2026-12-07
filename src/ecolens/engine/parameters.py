@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import math
 import operator
 from typing import Callable, Optional
 
@@ -43,9 +44,10 @@ def safe_eval_formula(expr: str, env: dict[str, float]) -> float:
         if isinstance(node, ast.Expression):
             return _eval_node(node.body)
         if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
-            return float(node.value)
-        if isinstance(node, ast.Num):  # Python 3.9 AST literal fallback
-            return float(node.n)
+            val = float(node.value)
+            if not math.isfinite(val):
+                raise ParameterFormulaError(f"Non-finite literal in formula '{expr}'.")
+            return val
         if isinstance(node, ast.Name):
             if node.id not in env:
                 raise ParameterFormulaError(f"Unknown parameter '{node.id}' in formula '{expr}'.")
@@ -57,13 +59,27 @@ def safe_eval_formula(expr: str, env: dict[str, float]) -> float:
             right = _eval_node(node.right)
             if isinstance(node.op, ast.Div) and abs(right) < 1e-18:
                 raise ParameterFormulaError(f"Division by zero in formula '{expr}'.")
-            return _BINARY_OPS[type(node.op)](left, right)
+            try:
+                res = _BINARY_OPS[type(node.op)](left, right)
+            except (OverflowError, ZeroDivisionError, ValueError, TypeError) as exc:
+                raise ParameterFormulaError(f"Invalid arithmetic in formula '{expr}': {exc}") from exc
+            if isinstance(res, complex) or not math.isfinite(float(res)):
+                raise ParameterFormulaError(f"Formula '{expr}' produced a non-real or non-finite result.")
+            return float(res)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _SAFE_FUNCS and not node.keywords:
             args = [_eval_node(a) for a in node.args]
-            return float(_SAFE_FUNCS[node.func.id](*args))
+            try:
+                res = float(_SAFE_FUNCS[node.func.id](*args))
+            except (ValueError, TypeError) as exc:
+                raise ParameterFormulaError(f"Invalid function call in formula '{expr}': {exc}") from exc
+            if not math.isfinite(res):
+                raise ParameterFormulaError(f"Formula '{expr}' produced a non-finite result.")
+            return res
         raise ParameterFormulaError(f"Unsupported expression element in formula '{expr}'.")
 
     result = _eval_node(tree)
+    if not math.isfinite(result):
+        raise ParameterFormulaError(f"Formula '{expr}' evaluated to a non-finite amount.")
     if result < 0.0:
         raise ParameterFormulaError(f"Formula '{expr}' evaluated to negative flow amount ({result}).")
     return result

@@ -10,6 +10,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from ecolens.config import get_data_dir
 from ecolens.models import ImpactMethod, ProjectDiagram
 
 
@@ -40,17 +41,9 @@ def _package_version() -> str:
 
 
 def _find_starter_data_dir() -> Optional[Path]:
-    """Locate the bundled data/starter directory without importing the data_io package."""
-    candidates: list[Path] = []
-    for parent in Path(__file__).resolve().parents:
-        candidates.append(parent / "data" / "starter")
-    cwd = Path.cwd().resolve()
-    for parent in (cwd, *cwd.parents):
-        candidates.append(parent / "data" / "starter")
-    for candidate in candidates:
-        if candidate.is_dir():
-            return candidate
-    return None
+    """Locate the bundled data/starter directory respecting ECOLENS_DATA_DIR."""
+    starter = get_data_dir() / "starter"
+    return starter if starter.is_dir() else None
 
 
 def compute_data_version() -> str:

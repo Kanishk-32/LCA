@@ -10,6 +10,7 @@ from ecolens.data_io.library import load_flows
 from ecolens.engine.matrices import build_matrices
 from ecolens.engine.parameters import resolve_diagram_parameters
 from ecolens.engine.solver import solve_lca
+from ecolens.graph import expand_sub_diagrams, parse_diagram
 from ecolens.models import ImpactMethod, ProjectDiagram
 
 
@@ -114,27 +115,32 @@ def report_missing_factors(
     region: Optional[str] = None,
 ) -> MissingFactorsReport:
     """Identify every active biosphere flow whose CF is missing/zero in the selected method."""
-    resolved = resolve_diagram_parameters(diagram)
+    expanded = expand_sub_diagrams(diagram)
+    resolved = resolve_diagram_parameters(expanded)
+    parsed = parse_diagram(resolved)
     matrices = build_matrices(resolved, method, region=region)
     solution = solve_lca(matrices)
 
     flow_defs = {f.id: f for f in load_flows()}
     sources_by_flow: dict[str, set[str]] = defaultdict(set)
-    for edge in resolved.edges:
-        if edge.kind == "emission":
-            sources_by_flow[edge.flow].add(edge.source_node)
+    for edge in parsed.biosphere_edges:
+        sources_by_flow[edge.flow].add(edge.source_node)
     for edge in matrices.auto_background_edges:
         sources_by_flow[edge.flow].add(edge.source_node)
 
     missing_items: list[MissingFactorItem] = []
     characterized_count = 0
+    active_flows = 0
 
     for i, flow_id in enumerate(matrices.biosphere_flows):
         cf = float(matrices.C[i])
         inv_amt = float(solution.inventory.get(flow_id, 0.0))
+        if abs(inv_amt) <= 0.0:
+            continue
+        active_flows += 1
         if abs(cf) > 0.0:
             characterized_count += 1
-        elif abs(inv_amt) > 0.0:
+        else:
             fdef = flow_defs.get(flow_id)
             fname = fdef.name if fdef else flow_id
             reason = f"No characterization factor for '{flow_id}' in method '{method.name}' ({method.id})."
@@ -149,13 +155,12 @@ def report_missing_factors(
                 )
             )
 
-    total_flows = len(matrices.biosphere_flows)
-    completeness = (characterized_count / total_flows * 100.0) if total_flows else 100.0
+    completeness = (characterized_count / active_flows * 100.0) if active_flows else 100.0
 
     return MissingFactorsReport(
         method_id=method.id,
         method_name=method.name,
-        total_biosphere_flows=total_flows,
+        total_biosphere_flows=active_flows,
         characterized_count=characterized_count,
         missing_count=len(missing_items),
         completeness_pct=round(completeness, 1),

@@ -1,4 +1,5 @@
 import { api } from "./api.js?v=20261206";
+import { createModal } from "./ui/modal.js?v=20261206";
 import { escapeHtml } from "./utils.js?v=20261206";
 
 export function renderProvenanceStampBanner(stamp) {
@@ -23,11 +24,15 @@ export function renderProvenanceStampBanner(stamp) {
 
 export async function openGlossaryModal() {
   document.getElementById("glossary-modal-backdrop")?.remove();
-  const backdrop = document.createElement("div");
-  backdrop.id = "glossary-modal-backdrop";
-  backdrop.className = "modal-backdrop";
-  backdrop.innerHTML = `
-    <div class="modal-card db-modal-card" style="height:min(78vh,680px);width:min(860px,94vw);" role="dialog" aria-modal="true" aria-label="EcoLens LCA Glossary">
+  const { backdrop, card, close } = createModal({
+    id: "glossary-modal-backdrop",
+    cardClass: "modal-card db-modal-card",
+    cardStyle: "height:min(78vh,680px);width:min(860px,94vw);",
+  });
+  card.setAttribute("role", "dialog");
+  card.setAttribute("aria-modal", "true");
+  card.setAttribute("aria-label", "EcoLens LCA Glossary");
+  card.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
         <div>
           <span class="badge">Reference Documentation</span>
@@ -38,15 +43,9 @@ export async function openGlossaryModal() {
       <div id="glossary-body" style="flex:1;overflow-y:auto;">
         <p style="font-size:0.84rem;color:var(--text-secondary);">Loading glossary...</p>
       </div>
-    </div>
   `;
-  document.body.appendChild(backdrop);
 
-  const close = () => backdrop.remove();
   backdrop.querySelector("#glossary-close")?.addEventListener("click", close);
-  backdrop.addEventListener("click", (e) => {
-    if (e.target === backdrop) close();
-  });
 
   const bodyEl = backdrop.querySelector("#glossary-body");
   try {

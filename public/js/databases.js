@@ -1,5 +1,6 @@
 import { api } from "./api.js?v=20261206";
 import { store } from "./state.js?v=20261206";
+import { createModal } from "./ui/modal.js?v=20261206";
 import { escapeHtml, formatNumber, showToast } from "./utils.js?v=20261206";
 
 function renderDbInventoryPills(databases) {
@@ -30,13 +31,15 @@ function renderDbInventoryPills(databases) {
 
 export async function openDatabasesModal({ onImportDiagram }) {
   document.getElementById("databases-modal-backdrop")?.remove();
+  const { backdrop, card, close } = createModal({
+    id: "databases-modal-backdrop",
+    cardClass: "modal-card db-modal-card",
+  });
+  card.setAttribute("role", "dialog");
+  card.setAttribute("aria-modal", "true");
+  card.setAttribute("aria-label", "LCA Databases Explorer");
 
-  const backdrop = document.createElement("div");
-  backdrop.id = "databases-modal-backdrop";
-  backdrop.className = "modal-backdrop";
-
-  backdrop.innerHTML = `
-    <div class="modal-card db-modal-card" role="dialog" aria-modal="true" aria-label="LCA Databases Explorer">
+  card.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
         <div>
           <span class="badge">openLCA Database &amp; Matrix Engine</span>
@@ -79,16 +82,9 @@ export async function openDatabasesModal({ onImportDiagram }) {
           </div>
         </section>
       </div>
-    </div>
   `;
 
-  document.body.appendChild(backdrop);
-
-  const close = () => backdrop.remove();
   backdrop.querySelector("#db-modal-close")?.addEventListener("click", close);
-  backdrop.addEventListener("click", (e) => {
-    if (e.target === backdrop) close();
-  });
 
   const stripEl = backdrop.querySelector("#db-sources-strip");
   const qInput = backdrop.querySelector("#db-search-q");
@@ -105,9 +101,15 @@ export async function openDatabasesModal({ onImportDiagram }) {
     selectedDetail: null,
     lastSolve: null,
     activeTab: "io",
+    calcAmount: 1,
+    calcMethodId: "",
+    importDepth: "1",
+    searchSeq: 0,
+    detailSeq: 0,
   };
 
   async function runSearch() {
+    const seq = ++state.searchSeq;
     listEl.innerHTML = `<div style="padding:14px;color:var(--text-secondary);font-size:0.84rem;">Searching...</div>`;
     try {
       const items = await api.searchDatabaseProcesses({
@@ -117,6 +119,7 @@ export async function openDatabasesModal({ onImportDiagram }) {
         limit: 60,
         offset: 0,
       });
+      if (seq !== state.searchSeq) return;
       countEl.textContent = `${items.length} shown`;
       if (!items.length) {
         listEl.innerHTML = `<div style="padding:14px;color:var(--text-secondary);font-size:0.84rem;">No matching unit processes found. Try broadening your search or clearing filters.</div>`;
@@ -157,6 +160,7 @@ export async function openDatabasesModal({ onImportDiagram }) {
   }
 
   async function loadDetail(dbId, processId) {
+    const seq = ++state.detailSeq;
     state.selectedKey = `${dbId}::${processId}`;
     state.lastSolve = null;
     state.activeTab = "io";
@@ -165,9 +169,12 @@ export async function openDatabasesModal({ onImportDiagram }) {
     });
     detailEl.innerHTML = `<div class="db-detail-scroll"><div style="padding:16px;color:var(--text-secondary);font-size:0.84rem;">Loading process exchanges...</div></div>`;
     try {
-      state.selectedDetail = await api.getDatabaseProcess(dbId, processId);
+      const loaded = await api.getDatabaseProcess(dbId, processId);
+      if (seq !== state.detailSeq) return;
+      state.selectedDetail = loaded;
       renderDetail();
     } catch (err) {
+      if (seq !== state.detailSeq) return;
       detailEl.innerHTML = `<div class="db-detail-scroll"><div style="padding:16px;color:var(--err);font-size:0.84rem;">${escapeHtml(err.message)}</div></div>`;
     }
   }
@@ -230,8 +237,8 @@ export async function openDatabasesModal({ onImportDiagram }) {
         </div>
         <div class="db-stat-card">
           <div style="font-size:0.72rem;color:var(--text-secondary);">Linked Supply Chain Processes</div>
-          <div class="mono" style="font-size:1.05rem;font-weight:700;margin-top:2px;">${solve.linked_process_count.toLocaleString()}</div>
-          <div style="font-size:0.72rem;color:var(--text-secondary);margin-top:2px;">Matrix residual: ${solve.residual_error.toExponential(2)}</div>
+          <div class="mono" style="font-size:1.05rem;font-weight:700;margin-top:2px;">${Number(solve.linked_process_count ?? 0).toLocaleString()}</div>
+          <div style="font-size:0.72rem;color:var(--text-secondary);margin-top:2px;">Matrix residual: ${Number(solve.residual_error ?? 0).toExponential(2)}</div>
         </div>
         <div class="db-stat-card">
           <div style="font-size:0.72rem;color:var(--text-secondary);">Method &amp; Functional Unit</div>
@@ -289,7 +296,7 @@ export async function openDatabasesModal({ onImportDiagram }) {
                   <td>${escapeHtml(tp.geography || "—")}</td>
                   <td class="mono" style="text-align:right;white-space:nowrap;">${formatNumber(tp.scaling_factor)} ${escapeHtml(tp.unit)}</td>
                   <td class="mono" style="text-align:right;white-space:nowrap;">${formatNumber(tp.impact)}</td>
-                  <td class="mono" style="text-align:right;white-space:nowrap;">${tp.share_pct.toFixed(1)}%</td>
+                  <td class="mono" style="text-align:right;white-space:nowrap;">${Number(tp.share_pct ?? 0).toFixed(1)}%</td>
                 </tr>
               `
               )
@@ -339,7 +346,8 @@ export async function openDatabasesModal({ onImportDiagram }) {
       state.methods.find((m) => m.name.toLowerCase() === "ef v3.1") ||
       state.methods.find((m) => m.name.toLowerCase().includes("ipcc 2021")) ||
       state.methods[0];
-    const selectedMethodId = state.lastSolve?.lcia_method_id || defaultMethodObj?.id || "";
+    const selectedMethodId =
+      state.calcMethodId || state.lastSolve?.lcia_method_id || defaultMethodObj?.id || "";
 
     const methodOptions = state.methods
       .map(
@@ -392,15 +400,15 @@ export async function openDatabasesModal({ onImportDiagram }) {
             </div>
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <input id="db-calc-amount" class="input mono" type="number" step="any" min="0.0001" value="1" style="width:76px;height:30px;padding:4px 8px;" title="Functional unit amount" />
+            <input id="db-calc-amount" class="input mono" type="number" step="any" min="0.0001" value="${state.calcAmount}" style="width:76px;height:30px;padding:4px 8px;" title="Functional unit amount" />
             <span class="mono" style="font-size:0.78rem;">${escapeHtml(p.unit)}</span>
             <select id="db-calc-method" class="select" style="width:auto;max-width:210px;height:30px;padding:2px 8px;font-size:0.78rem;" aria-label="LCIA Method">
               ${methodOptions || `<option value="">No LCIA methods indexed</option>`}
             </select>
             <button id="db-btn-solve" class="btn btn-sm btn-primary" type="button">Solve Product System</button>
             <select id="db-import-depth" class="select" style="width:auto;height:30px;padding:2px 6px;font-size:0.76rem;" title="Upstream tiers to expand on canvas">
-              <option value="1">Canvas: 1 tier</option>
-              <option value="2">Canvas: 2 tiers</option>
+              <option value="1" ${state.importDepth === "1" ? "selected" : ""}>Canvas: 1 tier</option>
+              <option value="2" ${state.importDepth === "2" ? "selected" : ""}>Canvas: 2 tiers</option>
             </select>
             <button id="db-btn-import" class="btn btn-sm" type="button" title="Convert this process & upstream inputs into editable canvas nodes">+ Import to Canvas</button>
           </div>
@@ -416,6 +424,17 @@ export async function openDatabasesModal({ onImportDiagram }) {
       <div class="db-detail-scroll">${tabBody}</div>
     `;
 
+    detailEl.querySelector("#db-calc-amount")?.addEventListener("change", (e) => {
+      const val = Number(e.target.value);
+      if (Number.isFinite(val) && val > 0) state.calcAmount = val;
+    });
+    detailEl.querySelector("#db-calc-method")?.addEventListener("change", (e) => {
+      state.calcMethodId = e.target.value;
+    });
+    detailEl.querySelector("#db-import-depth")?.addEventListener("change", (e) => {
+      state.importDepth = e.target.value;
+    });
+
     detailEl.querySelectorAll("[data-db-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.activeTab = btn.dataset.dbTab;
@@ -425,19 +444,25 @@ export async function openDatabasesModal({ onImportDiagram }) {
 
     detailEl.querySelector("#db-btn-solve")?.addEventListener("click", async () => {
       const solveBtn = detailEl.querySelector("#db-btn-solve");
-      const amount = Number(detailEl.querySelector("#db-calc-amount")?.value) || 1;
+      const rawAmt = Number(detailEl.querySelector("#db-calc-amount")?.value);
+      if (!Number.isFinite(rawAmt) || rawAmt <= 0) {
+        showToast("Amount must be greater than zero.");
+        return;
+      }
+      state.calcAmount = rawAmt;
       const methodId = detailEl.querySelector("#db-calc-method")?.value;
       if (!methodId) {
         showToast("No LCIA method available to calculate.");
         return;
       }
+      state.calcMethodId = methodId;
       solveBtn.disabled = true;
       solveBtn.textContent = "Solving matrix...";
       try {
         state.lastSolve = await api.calculateDatabaseProcess({
           db_id: p.db_id,
           process_id: p.process_id,
-          amount,
+          amount: rawAmt,
           lcia_method_id: methodId,
         });
         state.activeTab = "lcia";
@@ -452,16 +477,25 @@ export async function openDatabasesModal({ onImportDiagram }) {
 
     detailEl.querySelector("#db-btn-import")?.addEventListener("click", async () => {
       const importBtn = detailEl.querySelector("#db-btn-import");
-      const amount = Number(detailEl.querySelector("#db-calc-amount")?.value) || 1;
+      const rawAmt = Number(detailEl.querySelector("#db-calc-amount")?.value);
+      if (!Number.isFinite(rawAmt) || rawAmt <= 0) {
+        showToast("Amount must be greater than zero.");
+        return;
+      }
+      state.calcAmount = rawAmt;
       const depth = Number(detailEl.querySelector("#db-import-depth")?.value) || 1;
-      const fallbackMethod = store.diagram?.project?.method || "IPCC_2021_GWP100";
+      state.importDepth = String(depth);
+      const fallbackMethod =
+        store.diagram?.project?.method ||
+        store.library?.methods?.[0]?.id ||
+        "gwp100_ar6";
       importBtn.disabled = true;
       importBtn.textContent = "Importing...";
       try {
         const diagram = await api.databaseProcessToDiagram({
           db_id: p.db_id,
           process_id: p.process_id,
-          amount,
+          amount: rawAmt,
           upstream_depth: depth,
           method: fallbackMethod,
         });

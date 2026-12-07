@@ -105,8 +105,47 @@ export function renderNodes({
     if (isBoundary) {
       el.innerHTML = `<div class="boundary-badge">${escapeHtml(node.name)}</div>`;
       el.querySelector(".boundary-badge").addEventListener("mousedown", (event) => {
+        if (event.button !== 0) return;
         event.stopPropagation();
         store.select("node", node.id);
+
+        const startMouseX = event.clientX;
+        const startMouseY = event.clientY;
+        const startNodeX = node.x;
+        const startNodeY = node.y;
+        let moved = false;
+
+        const onMouseMove = (moveEvent) => {
+          const scale = getScale();
+          const dx = (moveEvent.clientX - startMouseX) / scale;
+          const dy = (moveEvent.clientY - startMouseY) / scale;
+          if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
+          node.x = Math.max(0, Math.round((startNodeX + dx) / 10) * 10);
+          node.y = Math.max(0, Math.round((startNodeY + dy) / 10) * 10);
+          el.style.left = `${node.x}px`;
+          el.style.top = `${node.y}px`;
+        };
+
+        const onMouseUp = () => {
+          window.removeEventListener("mousemove", onMouseMove);
+          window.removeEventListener("mouseup", onMouseUp);
+          if (moved) {
+            const finalX = node.x;
+            const finalY = node.y;
+            node.x = startNodeX;
+            node.y = startNodeY;
+            store.mutate((draft) => {
+              const target = draft.nodes.find((n) => n.id === node.id);
+              if (target) {
+                target.x = finalX;
+                target.y = finalY;
+              }
+            });
+          }
+        };
+
+        window.addEventListener("mousemove", onMouseMove);
+        window.addEventListener("mouseup", onMouseUp);
       });
       (boundariesLayer || layer).appendChild(el);
       continue;
@@ -128,15 +167,11 @@ export function renderNodes({
 
     el.innerHTML = `
       <div class="flow-node-accent"></div>
-      ${
-        isSelected
-          ? `<div class="node-quickbar">
-               <button class="btn btn-sm btn-ghost" data-action="connect" type="button" title="Connect to another node">⇄</button>
-               <button class="btn btn-sm btn-ghost" data-action="duplicate" type="button" title="Duplicate node">⧉</button>
-               <button class="btn btn-sm btn-ghost" data-action="delete" type="button" title="Delete node">✕</button>
-             </div>`
-          : ""
-      }
+      <div class="node-quickbar">
+        <button class="btn btn-sm btn-ghost" data-action="connect" type="button" title="Connect to another node">⇄</button>
+        <button class="btn btn-sm btn-ghost" data-action="duplicate" type="button" title="Duplicate node">⧉</button>
+        <button class="btn btn-sm btn-ghost" data-action="delete" type="button" title="Delete node">✕</button>
+      </div>
       <div class="flow-node-body">
         <div class="flow-node-type">
           <span>${TYPE_ICONS[node.type] || "□"} ${escapeHtml(node.type)}</span>
@@ -175,6 +210,7 @@ export function renderNodes({
     });
 
     el.addEventListener("mousedown", (event) => {
+      if (event.button !== 0) return;
       if (event.target.closest("[data-action]")) return;
 
       if (event.target.dataset.port === "out") {

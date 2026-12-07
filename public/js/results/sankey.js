@@ -101,20 +101,21 @@ export function renderSankey(container, diagram, calculation) {
   const layerMap = computeNodeLayers(nodes, links);
   const maxLayer = Math.max(1, ...layerMap.values());
 
-  const width = 880;
-  const height = 400;
-  const padX = 110;
-  const padY = 28;
-  const nodeWidth = 18;
-  const usableWidth = width - padX * 2 - nodeWidth;
-  const usableHeight = height - padY * 2;
-
   const columns = new Map();
   for (const node of nodes) {
     const col = layerMap.get(node.id) ?? 0;
     if (!columns.has(col)) columns.set(col, []);
     columns.get(col).push(node);
   }
+
+  const maxColCount = Math.max(1, ...[...columns.values()].map((c) => c.length));
+  const width = 880;
+  const height = Math.max(400, maxColCount * 54 + 60);
+  const padX = 110;
+  const padY = 28;
+  const nodeWidth = 18;
+  const usableWidth = width - padX * 2 - nodeWidth;
+  const usableHeight = height - padY * 2;
 
   const nodeWeights = new Map(nodes.map((n) => [n.id, { inW: 0, outW: 0 }]));
   for (const link of links) {
@@ -160,9 +161,11 @@ export function renderSankey(container, diagram, calculation) {
 
       const sTotal = Math.max(1, nodeWeights.get(link.source).outW);
       const tTotal = Math.max(1, nodeWeights.get(link.target).inW);
-      const thicknessS = Math.max(4, (link.weight / sTotal) * s.height);
-      const thicknessT = Math.max(4, (link.weight / tTotal) * t.height);
-      const thickness = Math.min(thicknessS, thicknessT, 44);
+      const thicknessS = Math.max(3, (link.weight / sTotal) * s.height);
+      const thicknessT = Math.max(3, (link.weight / tTotal) * t.height);
+      const availS = Math.max(2, s.height - s.outOffset);
+      const availT = Math.max(2, t.height - t.inOffset);
+      const thickness = Math.min(thicknessS, thicknessT, availS, availT, 44);
 
       const y1 = s.y + s.outOffset + thickness / 2;
       const y2 = t.y + t.inOffset + thickness / 2;
@@ -217,7 +220,7 @@ export function renderSankey(container, diagram, calculation) {
       </div>
     </div>
     <div style="overflow-x: auto;">
-      <svg viewBox="0 0 ${width} ${height}" style="width: 100%; max-height: 400px; display: block; color: var(--text-primary);">
+      <svg viewBox="0 0 ${width} ${height}" style="width: 100%; max-height: ${Math.min(620, height)}px; display: block; color: var(--text-primary);">
         ${ribbonPaths}
         ${nodeElements}
       </svg>

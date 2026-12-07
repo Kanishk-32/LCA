@@ -55,7 +55,10 @@ def get_grid_region_factor() -> GridFactor:
     try:
         return grid_factor_for_region(region)
     except UnknownRegionError:
-        return grid_factor_for_region(_data_default_region(load_grid_factors()))
+        factors = load_grid_factors()
+        if not factors:
+            raise UnknownRegionError("No grid regions loaded from grid_factors.csv.")
+        return factors[_data_default_region(factors)]
 
 
 def get_available_grid_regions(data_dir: Optional[Path] = None) -> list[str]:
@@ -101,8 +104,10 @@ def electricity_co2_per_mwh(region: str) -> float:
     try:
         return grid_factor_for_region(region).co2_per_mwh
     except UnknownRegionError:
-        default = grid_factor_for_region(_data_default_region(load_grid_factors())).co2_per_mwh
-        return default
+        factors = load_grid_factors()
+        if not factors:
+            raise UnknownRegionError(f"Unknown grid region '{region}' and no fallback grid factors exist.")
+        return factors[_data_default_region(factors)].co2_per_mwh
 
 
 def apply_grid_to_electricity(mwh: float, region: str) -> float:

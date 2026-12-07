@@ -8,7 +8,10 @@ EcoLens keeps all runtime factors external in CSV/JSON/database files and record
 |---|---|---|
 | `flows.csv` | Canonical material, energy, and emission flow definitions, densities, and GHG scope mappings | Open starter catalogue / public domain course fixtures |
 | `processes.csv` | Starter canvas node building blocks | Open starter catalogue |
-| `units.csv` | Supported mass, energy, volume, length, transport, and count units | SI / `pint` standard units |
+| `background_lci.csv` | Default upstream emission profiles per flow when explicit emissions are not drawn | Open starter catalogue |
+| `scopes.csv` | Boundary stage definitions (`cradle`, `gate`, `use`, `grave`) | ISO 14040 boundary presets |
+| `blueprints/*.json` | Universal structural skeletons (cradle-to-gate, gate-to-gate, circular, service) | Open starter templates |
+| `units.csv` | Supported mass, energy, volume, length, transport, time, and count units | SI / `pint` standard units |
 | `methods/gwp100_ar6.csv` | Climate change GWP100 factors | IPCC AR6 Working Group I |
 | `methods/*.csv` | Acidification, eutrophication, POCP, ODP, PM formation midpoint categories | Published midpoint CF tables cited per row |
 | `grid_factors.csv` | Generic starter regional grids plus `*_bafu` regional grids solved from `BAFU-2026` | Open starter rows + BAFU:2026 Terms of Use (`Clause 2.1` study use; Clause 2.3 quotation included per row) |
@@ -25,8 +28,12 @@ EcoLens keeps all runtime factors external in CSV/JSON/database files and record
 Local archives dropped under `data/databases/` are indexed dynamically into SQLite (`data/databases/.index/ecolens_db.sqlite`) and excluded from Git/public redistribution per upstream licensing terms:
 
 - **BAFU-2026 EcoSpold v1 & Benchmarks:** Free for study/calculator execution under `BAFU:2026 Terms of Use` when not redistributed as a competing database (`data/packs/` is also gitignored locally).
+- **USLCI (NREL) openLCA JSON-LD `.zip`:** Indexed natively. The public archive exposes unit processes and elementary flows but no LCIA methods; pair it with BAFU or ecoinvent methods for characterization.
+- **Agribalyse 3.2 `.zolca`:** Apache Derby binary archive. EcoLens lists and inspects it but cannot index Derby pages directly. Export it from openLCA as JSON-LD `.zip` (or as an EcoSpold/JSON-LD package) to make its processes searchable and linkable.
 - **openLCA JSON-LD Methods:** Dynamically parsed (`lcia_methods/`, `lcia_categories/`, `flows/`, `unit_groups/`).
-- **Apache Derby `.zolca` Archives:** Inspected cleanly and reported with format status; export to openLCA JSON-LD `.zip` for full SQLite indexing.
+- **Other Apache Derby `.zolca` Archives:** Inspected cleanly and reported with format status; export to openLCA JSON-LD `.zip` for full SQLite indexing.
+
+See [`docs/integrations/openlca.md`](integrations/openlca.md) for notes on the openLCA parameter script and the PRIMUS Expert Tool, including how to export their data for use in EcoLens. See [`docs/integrations/oneclicklca.md`](integrations/oneclicklca.md) for converting One Click LCA link exports into searchable process/flow catalogues. See [`docs/integrations/iapp_lca_database.md`](integrations/iapp_lca_database.md) for indexing the IAPP printed-electronics LCA workbooks.
 
 ### Pack configuration
 

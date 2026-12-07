@@ -33,13 +33,40 @@ export function formatNumber(value, decimals = 2) {
 }
 
 export function showToast(message, durationMs = 2600) {
-  const container = document.getElementById("toast-container");
-  if (!container) return;
+  let container = document.getElementById("toast-container");
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "toast-container";
+    container.className = "toast-container";
+    document.body.appendChild(container);
+  }
   const el = document.createElement("div");
   el.className = "toast";
   el.textContent = message;
   container.appendChild(el);
   window.setTimeout(() => el.remove(), durationMs);
+}
+
+export function isValidDiagramShape(parsed) {
+  return Boolean(
+    parsed &&
+      typeof parsed === "object" &&
+      parsed.project &&
+      typeof parsed.project === "object" &&
+      parsed.project.functional_unit &&
+      typeof parsed.project.functional_unit.node === "string" &&
+      Array.isArray(parsed.nodes) &&
+      Array.isArray(parsed.edges)
+  );
+}
+
+export function arrayBufferToBase64(buf) {
+  const bytes = new Uint8Array(buf);
+  const chunks = [];
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    chunks.push(String.fromCharCode(...bytes.subarray(i, i + 0x8000)));
+  }
+  return btoa(chunks.join(""));
 }
 
 export function downloadTextFile(filename, content, mimeType = "application/json") {

@@ -18,18 +18,12 @@
   --brand-soft: rgba(139, 92, 246, 0.2);
 
   --glow-amber: #f6b26b;
-  --glow-violet: #8b5cf6;
 
   --material: #2dd4bf;
-  --material-soft: rgba(45, 212, 191, 0.16);
   --energy: #fbbf24;
-  --energy-soft: rgba(251, 191, 36, 0.16);
   --emission: #fb7185;
-  --emission-soft: rgba(251, 113, 133, 0.16);
   --product: #60a5fa;
-  --product-soft: rgba(96, 165, 250, 0.18);
   --process: #a78bfa;
-  --process-soft: rgba(167, 139, 250, 0.16);
 
   --ok: #34d399;
   --ok-soft: rgba(52, 211, 153, 0.16);
@@ -74,18 +68,12 @@
   --brand-soft: rgba(109, 40, 217, 0.12);
 
   --glow-amber: #d97706;
-  --glow-violet: #7c3aed;
 
   --material: #0d9488;
-  --material-soft: #e6fffa;
   --energy: #d97706;
-  --energy-soft: #fef3c7;
   --emission: #e11d48;
-  --emission-soft: #ffe4e6;
   --product: #2563eb;
-  --product-soft: #dbeafe;
   --process: #4f46e5;
-  --process-soft: #eef2ff;
 
   --ok: #16a34a;
   --ok-soft: #dcfce7;
@@ -131,6 +119,16 @@
 :root[data-theme="light"] .btn:hover:not(:disabled) {
   background: #f1f5f9;
   border-color: var(--border-strong);
+}
+
+:root[data-theme="light"] .btn-ghost,
+:root[data-theme="light"] .btn-ghost:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+}
+
+:root[data-theme="light"] .btn-ghost:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.06);
 }
 
 :root[data-theme="light"] .btn-primary {
@@ -240,15 +238,19 @@ a {
   display: none !important;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+/* Smooth breathing bulb-on/off glow for centered project name & hero title */
+@keyframes bulbBreathe {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
 }
 
-/* Smooth breathing bulb-on/off glow for centered project name & hero title */
 @keyframes bulbGlowCycle {
   0%,
   100% {

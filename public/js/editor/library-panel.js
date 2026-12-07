@@ -212,7 +212,7 @@ function renderFlowsView(query) {
     ${chipsHtml}
     ${hintHtml}
     <div class="palette-group">
-      <div class="palette-group-title">${flows.length} flow${flows.length === 1 ? "" : "s"}</div>
+      <div class="palette-group-title">${flows.length > 80 ? `Showing 80 of ${flows.length} flows (refine search)` : `${flows.length} flow${flows.length === 1 ? "" : "s"}`}</div>
       ${itemsHtml || `<p class="library-empty">No flows match "${escapeHtml(query)}".</p>`}
     </div>
   `;
@@ -305,12 +305,8 @@ function renderStructuresView(query) {
   `;
 }
 
-export function renderLibraryPanel(handlersOrFn, legacyOnSelectTemplate) {
-  const handlers =
-    typeof handlersOrFn === "function"
-      ? { onAddCenterNode: handlersOrFn, onSelectTemplate: legacyOnSelectTemplate }
-      : handlersOrFn || {};
-  lastHandlers = handlers;
+export function renderLibraryPanel(handlers = {}) {
+  lastHandlers = handlers || {};
 
   const container = document.getElementById("library-panel");
   const searchInput = document.getElementById("library-search");

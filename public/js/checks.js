@@ -105,9 +105,22 @@ export function renderChecksDock({ onFocusNode, onFocusEdge }) {
       btn.addEventListener("click", () => {
         const issue = report.issues[Number(btn.dataset.issueIdx)];
         if (!issue) return;
-        if (issue.node_id && onFocusNode) onFocusNode(issue.node_id);
-        else if (issue.edge_index !== null && issue.edge_index !== undefined && onFocusEdge) {
+        const nodes = store.diagram?.nodes || [];
+        const edges = store.diagram?.edges || [];
+        if (issue.node_id && nodes.some((n) => n.id === issue.node_id) && onFocusNode) {
+          onFocusNode(issue.node_id);
+        } else if (
+          !store.isInSubDiagram() &&
+          issue.edge_index !== null &&
+          issue.edge_index !== undefined &&
+          edges[issue.edge_index] &&
+          onFocusEdge
+        ) {
           onFocusEdge(issue.edge_index);
+        } else if (store.isInSubDiagram() && issue.node_id && onFocusNode) {
+          const parts = String(issue.node_id).split("__");
+          const suffix = parts[parts.length - 1];
+          if (nodes.some((n) => n.id === suffix)) onFocusNode(suffix);
         }
       });
     });

@@ -36,7 +36,9 @@ export async function renderCompareView(container) {
   `;
 
   container.querySelector("#cmp-save-baseline")?.addEventListener("click", () => {
-    store.saveAsBaseline();
+    const active = store.getActiveDiagramForApi();
+    if (!active) return;
+    store.setBaseline(active, { silent: true });
     showToast("Saved current diagram as baseline.");
     renderCompareView(container);
   });
@@ -46,9 +48,8 @@ export async function renderCompareView(container) {
     if (!id) return;
     try {
       const tmpl = await api.getTemplate(id);
-      store.baseline = tmpl.diagram;
-      window.localStorage.setItem("ecolens_baseline_project_v1", JSON.stringify(store.baseline));
-      await runAndPaintComparison(container);
+      store.setBaseline(tmpl.diagram, { silent: true });
+      await renderCompareView(container);
     } catch (err) {
       showToast(err.message);
     }
@@ -63,19 +64,21 @@ export async function renderCompareView(container) {
 
 async function runAndPaintComparison(container) {
   const body = container.querySelector("#cmp-results-body");
-  if (!body || !store.baseline || !store.diagram) return;
+  const activeDiag = store.getActiveDiagramForApi();
+  if (!body || !store.baseline || !activeDiag) return;
 
   body.innerHTML = `<div class="card" style="color: var(--text-muted);">Comparing scenarios...</div>`;
   try {
-    const cmp = await api.compare(store.baseline, store.diagram);
+    const cmp = await api.compare(store.baseline, activeDiag);
     store.comparison = cmp;
 
     const improved = cmp.delta_impact < 0;
     const unchanged = Math.abs(cmp.delta_impact) < 1e-9;
     const badgeColor = unchanged ? "var(--text-secondary)" : improved ? "var(--ok)" : "var(--err)";
     const sign = cmp.delta_impact > 0 ? "+" : "";
-    const pctText = cmp.delta_pct !== null && cmp.delta_pct !== undefined
-      ? ` (${sign}${cmp.delta_pct.toFixed(1)}%)`
+    const pctNum = Number(cmp.delta_pct);
+    const pctText = cmp.delta_pct != null && Number.isFinite(pctNum)
+      ? ` (${sign}${pctNum.toFixed(1)}%)`
       : "";
 
     body.innerHTML = `
