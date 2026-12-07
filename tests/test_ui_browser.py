@@ -1,0 +1,342 @@
+from __future__ import annotations
+
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from typing import Any, Iterator
+
+import pytest
+from websockets.sync.client import connect as ws_connect
+
+_ROOT_DIR = Path(__file__).resolve().parents[1]
+
+
+def _http_get_json_status(host: str, port: int, path: str, timeout: float = 2.0) -> tuple[int, bytes]:
+    conn = http.client.HTTPConnection(host, port, timeout=timeout)
+    try:
+        conn.request("GET", path)
+        resp = conn.getresponse()
+        return resp.status, resp.read()
+    finally:
+        conn.close()
+
+
+def _find_chrome_binary() -> str | None:
+    candidates = [
+        os.environ.get("CHROME_BIN"),
+        shutil.which("google-chrome"),
+        shutil.which("chromium"),
+        shutil.which("chromium-browser"),
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    ]
+    for cand in candidates:
+        if cand and Path(cand).exists():
+            return cand
+    return None
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+class _BrowserSession:
+    """Minimal headless Chrome DevTools Protocol driver for end-to-end UI tests."""
+
+    def __init__(self, chrome_bin: str) -> None:
+        self.user_data_dir = tempfile.mkdtemp(prefix="ecolens_ui_chrome_")
+        self.proc = subprocess.Popen(
+            [
+                chrome_bin,
+                "--headless",
+                "--no-sandbox",
+                "--disable-gpu",
+                "--disable-dev-shm-usage",
+                "--disable-background-networking",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--window-size=1440,960",
+                "--remote-debugging-port=0",
+                f"--user-data-dir={self.user_data_dir}",
+                "about:blank",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        ws_browser_url = self._wait_for_devtools_ws()
+        self._browser_ws = ws_connect(ws_browser_url, max_size=16 * 1024 * 1024)
+        self._msg_id = 0
+        self.exceptions: list[str] = []
+
+        target_res = self._cmd_browser("Target.createTarget", {"url": "about:blank"})
+        target_id = target_res["targetId"]
+        devtools_port = int(ws_browser_url.split(":")[2].split("/")[0])
+        _, targets_json = _http_get_json_status("127.0.0.1", devtools_port, "/json/list", timeout=5.0)
+        pages = json.loads(targets_json.decode("utf-8"))
+        page_ws_url = next(
+            p["webSocketDebuggerUrl"] for p in pages if p.get("id") == target_id
+        )
+        self._ws = ws_connect(page_ws_url, max_size=16 * 1024 * 1024)
+        self._cmd("Page.enable")
+        self._cmd("Runtime.enable")
+
+    def _wait_for_devtools_ws(self) -> str:
+        assert self.proc.stderr is not None
+        deadline = time.time() + 15.0
+        lines: list[str] = []
+        while time.time() < deadline:
+            line = self.proc.stderr.readline()
+            if not line:
+                if self.proc.poll() is not None:
+                    break
+                time.sleep(0.05)
+                continue
+            lines.append(line)
+            match = re.search(r"DevTools listening on (ws://\S+)", line)
+            if match:
+                return match.group(1)
+        raise RuntimeError(f"Headless Chrome failed to open DevTools socket: {''.join(lines)}")
+
+    def _cmd_browser(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        self._msg_id += 1
+        cid = self._msg_id
+        self._browser_ws.send(json.dumps({"id": cid, "method": method, "params": params or {}}))
+        while True:
+            raw = self._browser_ws.recv(timeout=10)
+            msg = json.loads(raw)
+            if msg.get("id") == cid:
+                if "error" in msg:
+                    raise RuntimeError(f"CDP browser error in {method}: {msg['error']}")
+                return msg.get("result", {})
+
+    def _handle_event(self, msg: dict[str, Any]) -> None:
+        if msg.get("method") == "Runtime.exceptionThrown":
+            details = msg.get("params", {}).get("exceptionDetails", {})
+            text = details.get("exception", {}).get("description") or details.get("text") or str(details)
+            self.exceptions.append(text)
+
+    def _cmd(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        self._msg_id += 1
+        cid = self._msg_id
+        self._ws.send(json.dumps({"id": cid, "method": method, "params": params or {}}))
+        deadline = time.time() + 15.0
+        while time.time() < deadline:
+            raw = self._ws.recv(timeout=15)
+            msg = json.loads(raw)
+            if msg.get("id") == cid:
+                if "error" in msg:
+                    raise RuntimeError(f"CDP error in {method}: {msg['error']}")
+                return msg.get("result", {})
+            self._handle_event(msg)
+        raise TimeoutError(f"CDP call {method} timed out")
+
+    def goto(self, url: str) -> None:
+        self._cmd("Page.navigate", {"url": url})
+        self.wait_for("document.readyState === 'complete'")
+
+    def eval_js(self, expr: str) -> Any:
+        res = self._cmd(
+            "Runtime.evaluate",
+            {
+                "expression": expr,
+                "returnByValue": True,
+                "awaitPromise": True,
+            },
+        )
+        if "exceptionDetails" in res:
+            desc = res["exceptionDetails"].get("exception", {}).get("description") or str(res["exceptionDetails"])
+            raise AssertionError(f"Browser JS evaluation error: {desc}")
+        return res.get("result", {}).get("value")
+
+    def wait_for(self, predicate_js: str, timeout: float = 12.0) -> Any:
+        deadline = time.time() + timeout
+        last_val = None
+        while time.time() < deadline:
+            last_val = self.eval_js(f"Boolean({predicate_js})")
+            if last_val:
+                return True
+            time.sleep(0.08)
+        raise AssertionError(f"Timed out waiting for browser condition: {predicate_js} (last={last_val})")
+
+    def click(self, selector: str) -> None:
+        self.wait_for(f"document.querySelector({json.dumps(selector)})")
+        self.eval_js(f"document.querySelector({json.dumps(selector)}).click()")
+
+    def close(self) -> None:
+        for sock in (getattr(self, "_ws", None), getattr(self, "_browser_ws", None)):
+            if sock is not None:
+                try:
+                    sock.close()
+                except Exception:
+                    pass
+        if self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=4)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        shutil.rmtree(self.user_data_dir, ignore_errors=True)
+
+
+@pytest.fixture(scope="module")
+def live_server_url() -> Iterator[str]:
+    port = _free_port()
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "api.index:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            "--log-level",
+            "warning",
+        ],
+        cwd=str(_ROOT_DIR),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    base_url = f"http://127.0.0.1:{port}"
+    try:
+        deadline = time.time() + 15.0
+        while time.time() < deadline:
+            try:
+                status, _ = _http_get_json_status("127.0.0.1", port, "/api/health", timeout=1.0)
+                if status == 200:
+                    break
+            except Exception:
+                if proc.poll() is not None:
+                    out = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
+                    raise RuntimeError(f"Live server failed to start: {out}")
+                time.sleep(0.1)
+        else:
+            raise TimeoutError("Timed out waiting for live EcoLens server /api/health")
+        yield base_url
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+@pytest.fixture
+def browser() -> Iterator[_BrowserSession]:
+    chrome_bin = _find_chrome_binary()
+    if chrome_bin is None:
+        if os.environ.get("CI"):
+            pytest.fail("Chrome/Chromium binary not found in CI environment")
+        pytest.skip("Local Chrome/Chromium binary not available")
+    session = _BrowserSession(chrome_bin)
+    try:
+        yield session
+    finally:
+        session.close()
+
+
+def test_landing_page_loads_structures_and_templates_in_browser(
+    live_server_url: str,
+    browser: _BrowserSession,
+) -> None:
+    browser.goto(f"{live_server_url}/index.html")
+    browser.wait_for("document.querySelectorAll('.starter-grid .card, #starting-structures button, #starter-templates button').length > 0 || document.querySelector('#btn-try-demo')")
+    title = browser.eval_js("document.title")
+    assert "EcoLens" in title
+    has_demo_cta = browser.eval_js("Boolean(document.querySelector('#btn-try-demo'))")
+    assert has_demo_cta is True
+    assert not browser.exceptions
+
+
+def test_workspace_blueprints_scopes_calculate_ef_recipe_and_views_in_browser(
+    live_server_url: str,
+    browser: _BrowserSession,
+) -> None:
+    browser.goto(f"{live_server_url}/app.html?blueprint=cradle_to_gate")
+    browser.wait_for("window.__ECOLENS_READY__ === true")
+    browser.wait_for("document.querySelectorAll('#canvas-nodes-layer .flow-node').length >= 4")
+    browser.wait_for("document.querySelectorAll('#library-panel .palette-item').length >= 10")
+    browser.wait_for("document.getElementById('checks-summary').textContent.includes('Ready to calculate')")
+
+    # Inspect Project Settings impact methods dropdown: must include IPCC AR6, EF v3.1, and ReCiPe 2016
+    method_ids = browser.eval_js(
+        "Array.from(document.querySelectorAll('#prop-method option')).map(o => o.value)"
+    )
+    assert "gwp100_ar6" in method_ids
+    assert "ef31_acidification" in method_ids
+    assert "recipe2016_climate_change" in method_ids
+
+    # Click Calculate and inspect Results screen for Scope 1, Scope 2, Scope 3 & Multi-Category EF/ReCiPe
+    browser.click("#btn-calculate")
+    browser.wait_for("!document.getElementById('results-overlay').classList.contains('hidden')")
+    browser.wait_for("document.getElementById('results-overlay').textContent.includes('Scope 1')")
+
+    results_text = browser.eval_js("document.getElementById('results-overlay').textContent")
+    assert "Total Result:" in results_text
+    assert "Scope 1 • Direct On-Site" in results_text
+    assert "Scope 2 • Purchased Energy" in results_text
+    assert "Scope 3 • Value Chain" in results_text
+    s1_section = results_text.split("Scope 1 • Direct On-Site")[1].split("Scope 2 • Purchased Energy")[0]
+    s3_section = results_text.split("Scope 3 • Value Chain")[1].split("MULTI-CATEGORY")[0] if "MULTI-CATEGORY" in results_text else results_text.split("Scope 3 • Value Chain")[1]
+    assert "0.0% of footprint" not in s1_section
+    assert "0.0% •" not in s3_section
+    assert "EF v3.1" in results_text
+    assert "ReCiPe 2016" in results_text
+
+    # Verify Sankey Diagram and Show the Math views render cleanly in browser
+    browser.click('[data-res-tab="sankey"]')
+    browser.wait_for("document.querySelectorAll('#results-tab-body svg').length >= 1")
+    browser.click('[data-res-tab="explain"]')
+    browser.wait_for("document.getElementById('results-tab-body').textContent.includes('s = A^-1 f')")
+    assert not browser.exceptions
+
+
+def test_avoided_credit_negative_scaling_and_zero_factor_warning_in_browser(
+    live_server_url: str,
+    browser: _BrowserSession,
+) -> None:
+    browser.goto(f"{live_server_url}/app.html?blueprint=cradle_to_gate")
+    browser.wait_for("window.__ECOLENS_READY__ === true")
+    browser.wait_for("document.querySelectorAll('[data-edge-index=\"0\"]').length >= 1")
+
+    # Select first edge (raw_input -> core_process) and mark it as an avoided/substitution credit
+    browser.click('[data-edge-index="0"].edge-pill')
+    browser.wait_for("Boolean(document.getElementById('prop-edge-avoided'))")
+    browser.eval_js(
+        "(() => { const el = document.getElementById('prop-edge-avoided'); el.checked = true; el.dispatchEvent(new Event('change')); })()"
+    )
+    browser.wait_for("document.querySelector('[data-edge-index=\"0\"].edge-pill').textContent.includes('↩ -')")
+
+    browser.click("#btn-calculate")
+    browser.wait_for("!document.getElementById('results-overlay').classList.contains('hidden')")
+    browser.wait_for("document.getElementById('results-overlay').textContent.includes('negative scaling')")
+    credit_text = browser.eval_js("document.getElementById('results-overlay').innerText")
+    assert "Substitution / recycling credits active (negative scaling)" in credit_text
+    assert "• Credit" in credit_text
+
+    # Return to canvas, switch impact method to EF v3.1 Acidification (co2_fossil is uncharacterized -> warning!)
+    browser.click("#btn-back-to-canvas")
+    browser.click("#btn-clear-selection")
+    browser.wait_for("Boolean(document.getElementById('prop-method'))")
+    browser.eval_js(
+        "(() => { const el = document.getElementById('prop-method'); el.value = 'ef31_acidification'; el.dispatchEvent(new Event('change')); })()"
+    )
+    browser.click("#btn-calculate")
+    browser.wait_for("document.getElementById('results-overlay').textContent.includes('EF v3.1 Acidification')")
+    warn_text = browser.eval_js("document.getElementById('results-overlay').innerText")
+    assert "⚠" in warn_text
+    assert "characterization factor" in warn_text
+    assert not browser.exceptions

@@ -69,15 +69,47 @@ def classify_node_ghg_scope(
     if node.ghg_scope == "scope_2":
         return "scope_2", "scope_2", SCOPE_LABELS["scope_2"]
 
+    _FUEL_KEYWORDS = (
+        "natural_gas",
+        "natural gas",
+        "fuel_oil",
+        "fuel oil",
+        "diesel",
+        "petrol",
+        "gasoline",
+        "kerosene",
+        "lpg",
+        "propane",
+        "butane",
+        "coal",
+        "lignite",
+        "coke",
+        "biofuel",
+        "biodiesel",
+        "ethanol",
+        "biomass",
+        "wood",
+        "methane",
+        "fuel",
+    )
+
+    def _looks_like_fuel(flow_id: str) -> bool:
+        low = flow_id.lower()
+        return any(kw in low for kw in _FUEL_KEYWORDS)
+
     def _category_for_upstream() -> tuple[str, str]:
-        if node.type == "transport":
+        if node.type == "transport" or any(cats.get(e.flow) == "scope_3_cat4" for e in out_edges):
             return "scope_3_cat4", SCOPE_LABELS["scope_3_cat4"]
-        if any(cats.get(e.flow) == "scope_2" or e.kind == "energy" for e in out_edges):
+        if any(cats.get(e.flow) == "scope_2" for e in out_edges):
             return "scope_2", SCOPE_LABELS["scope_2"]
         if any(cats.get(e.flow) == "scope_3_cat3" for e in out_edges):
             return "scope_3_cat3", SCOPE_LABELS["scope_3_cat3"]
-        if any(cats.get(e.flow) == "scope_3_cat4" for e in out_edges):
-            return "scope_3_cat4", SCOPE_LABELS["scope_3_cat4"]
+        if any(cats.get(e.flow) == "scope_3_cat1" for e in out_edges):
+            return "scope_3_cat1", SCOPE_LABELS["scope_3_cat1"]
+        if any(e.kind == "energy" and _looks_like_fuel(e.flow) for e in out_edges):
+            return "scope_3_cat3", SCOPE_LABELS["scope_3_cat3"]
+        if any(e.kind == "energy" for e in out_edges):
+            return "scope_2", SCOPE_LABELS["scope_2"]
         return "scope_3_cat1", SCOPE_LABELS["scope_3_cat1"]
 
     if node.ghg_scope == "scope_3":

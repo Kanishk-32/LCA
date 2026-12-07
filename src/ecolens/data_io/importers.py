@@ -183,7 +183,12 @@ def parse_tabular_activity_bytes(
     added_edges = 0
     added_nodes = 0
 
-    def ensure_node(name_or_id: str, idx_hint: int) -> str:
+    def ensure_node(
+        name_or_id: str,
+        idx_hint: int,
+        forced_type: Optional[str] = None,
+        stage_hint: Optional[str] = None,
+    ) -> str:
         nonlocal added_nodes
         raw = name_or_id.strip()
         if raw in nodes_by_id:
@@ -197,7 +202,9 @@ def parse_tabular_activity_bytes(
                 suffix += 1
             nid = f"{nid}_{suffix}"
         low = raw.lower()
-        if "env" in low or "emission" in low or "atmosphere" in low:
+        if forced_type:
+            ntype = forced_type
+        elif "env" in low or "emission" in low or "atmosphere" in low:
             ntype = "environment"
         elif "product" in low:
             ntype = "product"
@@ -207,13 +214,14 @@ def parse_tabular_activity_bytes(
             ntype = "transport"
         else:
             ntype = "process"
+        valid_stage = stage_hint if stage_hint in {"cradle", "gate", "use", "grave"} else None
         new_node = Node(
             id=nid,
             type=ntype,
             name=raw,
             x=120.0 + (idx_hint % 4) * 240.0,
             y=120.0 + (idx_hint // 4) * 110.0,
-            stage="cradle" if ntype == "source" else "gate",
+            stage=valid_stage or ("cradle" if ntype == "source" else "grave" if ntype == "waste" else "gate"),
             data_quality="site_specific",
         )
         base.nodes.append(new_node)
@@ -222,17 +230,77 @@ def parse_tabular_activity_bytes(
         added_nodes += 1
         return nid
 
+    default_gate_step = next(
+        (
+            _pick_field(r, "step_name", "process", "step", "activity")
+            for r in raw_rows
+            if _pick_field(r, "step_name", "process", "step", "activity")
+            and _pick_field(r, "stage", "lifecycle_stage").lower() == "gate"
+        ),
+        None,
+    ) or next(
+        (
+            _pick_field(r, "step_name", "process", "step", "activity")
+            for r in raw_rows
+            if _pick_field(r, "step_name", "process", "step", "activity")
+            and _pick_field(r, "direction", "io", "in_out").lower() in {"out", "output", "produced"}
+        ),
+        "Core Process",
+    )
+
     for r_i, row in enumerate(raw_rows, start=1):
         flow = _pick_field(row, "flow", "flow_id", "material", "item", "stream")
         amt_str = _pick_field(row, "amount", "quantity", "qty", "value")
         unit = _pick_field(row, "unit", "uom") or "kg"
-        src = _pick_field(row, "from", "source_node", "supplier", "step_from") or _pick_field(row, "source")
+        step_name = _pick_field(row, "step_name", "process", "step", "activity")
+        direction = _pick_field(row, "direction", "io", "in_out").lower()
+        stage_hint = _pick_field(row, "stage", "lifecycle_stage").lower()
+        src = _pick_field(row, "from", "source_node", "supplier", "step_from")
         dst = _pick_field(row, "to", "target_node", "target", "consumer", "step_to")
         kind = (_pick_field(row, "kind", "flow_kind", "type") or "material").lower()
-        has_explicit_from = bool(_pick_field(row, "from", "source_node", "supplier", "step_from"))
+        has_explicit_from = bool(src)
+        if not src and not step_name and not direction and dst:
+            src = _pick_field(row, "source")
+        src_forced_type: Optional[str] = None
+        dst_forced_type: Optional[str] = None
+        src_stage: Optional[str] = None
+        dst_stage: Optional[str] = None
+        if not src and not dst and step_name and direction:
+            if direction in {"in", "input", "consumed"}:
+                if kind == "emission":
+                    warnings.append(f"Row {r_i}: skipped emission input row on '{step_name}'.")
+                    continue
+                if stage_hint == "cradle":
+                    src = step_name
+                    src_forced_type = "source"
+                    src_stage = "cradle"
+                    dst = default_gate_step
+                    dst_forced_type = "process"
+                    dst_stage = "gate"
+                else:
+                    src = f"{flow} supply"
+                    src_forced_type = "source"
+                    src_stage = "cradle"
+                    dst = step_name
+                    dst_forced_type = "process"
+                    dst_stage = stage_hint or "gate"
+            elif direction in {"out", "output", "produced"}:
+                src = step_name
+                src_forced_type = "process"
+                src_stage = stage_hint or "gate"
+                if kind == "emission":
+                    dst = "Environment"
+                    dst_forced_type = "environment"
+                    dst_stage = "gate"
+                else:
+                    dst = "Final Product"
+                    dst_forced_type = "product"
+                    dst_stage = stage_hint or "gate"
         ref = _pick_field(row, "source_ref", "reference", "citation", "data_source") or (
-            _pick_field(row, "source") if has_explicit_from else ""
+            _pick_field(row, "source") if (has_explicit_from or bool(step_name)) else ""
         ) or filename
+        raw_dt = _pick_field(row, "data_type", "data_quality").lower()
+        data_type = raw_dt if raw_dt in {"measured", "calculated", "estimated", "generic"} else None
         notes = _pick_field(row, "notes", "comment", "remarks") or None
 
         if kind not in {"material", "energy", "emission"}:
@@ -302,8 +370,8 @@ def parse_tabular_activity_bytes(
             if not src or not dst:
                 warnings.append(f"Row {r_i}: flow '{flow}' did not match an existing edge and lacks 'from'/'to' columns.")
                 continue
-            src_id = ensure_node(src, len(base.nodes))
-            dst_id = ensure_node(dst, len(base.nodes))
+            src_id = ensure_node(src, len(base.nodes), forced_type=src_forced_type, stage_hint=src_stage)
+            dst_id = ensure_node(dst, len(base.nodes), forced_type=dst_forced_type, stage_hint=dst_stage)
             flow_id = _slug(flow)
             new_edge = Edge.model_validate(
                 {
@@ -314,6 +382,7 @@ def parse_tabular_activity_bytes(
                     "amount": amt,
                     "unit": unit,
                     "source": ref,
+                    "data_type": data_type,
                     "notes": notes,
                 }
             )
@@ -333,13 +402,24 @@ def parse_tabular_activity_bytes(
                 )
             )
 
+    if existing_diagram is None and not parsed_rows:
+        raise ValueError(
+            "Could not map any rows into flow edges. Include 'from'/'to' columns (or 'step_name'/'direction') alongside 'flow' and 'amount'."
+        )
+
     # Set sensible functional unit if created from scratch
     if existing_diagram is None and base.nodes:
         prod = next((n for n in base.nodes if n.type == "product"), base.nodes[-1])
         first_in = next((e for e in base.edges if e.target_node == prod.id), None)
         base.project.functional_unit.node = prod.id
         if first_in is not None:
-            base.project.functional_unit.amount = first_in.amount or 1.0
+            if first_in.amount > 0:
+                base.project.functional_unit.amount = first_in.amount
+            else:
+                base.project.functional_unit.amount = 1.0
+                warnings.append(
+                    "No functional-unit amount was found in the import; defaulted to 1.0."
+                )
             base.project.functional_unit.unit = first_in.unit
 
     return ImportActivityResult(

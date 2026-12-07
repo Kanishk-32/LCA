@@ -12,16 +12,19 @@
     { "id": "manufacturing", "type": "process", "name": "Production (primary + recycled)", "x": 340, "y": 140, "stage": "gate", "data_quality": "site_specific" },
     { "id": "final_product", "type": "product", "name": "Delivered product (FU)", "x": 620, "y": 100, "stage": "gate", "data_quality": "site_specific" },
     { "id": "use_stage", "type": "process", "name": "Use & collection", "x": 880, "y": 100, "stage": "use", "data_quality": "generic" },
-    { "id": "recovery_step", "type": "process", "name": "Sorting & material recovery", "x": 620, "y": 280, "stage": "grave", "data_quality": "generic" },
-    { "id": "waste_sink", "type": "waste", "name": "Unrecovered loss sink", "x": 880, "y": 280, "stage": "grave", "data_quality": "generic" }
+    { "id": "recovery_step", "type": "process", "name": "Sorting & material recovery", "x": 620, "y": 280, "stage": "grave", "reference_amount": 1.0, "reference_unit": "kg", "data_quality": "generic" },
+    { "id": "waste_sink", "type": "waste", "name": "Unrecovered loss sink", "x": 880, "y": 280, "stage": "grave", "data_quality": "generic" },
+    { "id": "env", "type": "environment", "name": "Environment (direct emissions)", "x": 340, "y": 360, "stage": "gate", "data_quality": "generic" }
   ],
   "edges": [
     { "from": "primary_supply", "to": "manufacturing", "flow": "raw_material", "kind": "material", "amount": 0.7, "unit": "kg", "source": "starting structure placeholder — adjust recycled ratio" },
     { "from": "energy_supply", "to": "manufacturing", "flow": "electricity_grid", "kind": "energy", "amount": 1.0, "unit": "kWh", "source": "starting structure placeholder — replace with measured data" },
     { "from": "manufacturing", "to": "final_product", "flow": "finished_product", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" },
+    { "from": "manufacturing", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 0.4, "unit": "kg", "source": "starting structure placeholder — replace with measured data", "data_type": "estimated" },
     { "from": "final_product", "to": "use_stage", "flow": "finished_product", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" },
     { "from": "use_stage", "to": "recovery_step", "flow": "solid_waste", "kind": "material", "amount": 1.0, "unit": "kg", "source": "starting structure placeholder — replace with measured data" },
     { "from": "recovery_step", "to": "manufacturing", "flow": "recycled_material", "kind": "material", "amount": 0.3, "unit": "kg", "source": "starting structure placeholder — closed-loop recovered share" },
-    { "from": "recovery_step", "to": "waste_sink", "flow": "solid_waste", "kind": "material", "amount": 0.7, "unit": "kg", "source": "starting structure placeholder — residual non-recovered fraction" }
+    { "from": "recovery_step", "to": "waste_sink", "flow": "solid_waste", "kind": "material", "amount": 0.7, "unit": "kg", "source": "starting structure placeholder — residual non-recovered fraction" },
+    { "from": "recovery_step", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 0.2, "unit": "kg", "source": "starting structure placeholder — replace with measured data", "data_type": "estimated" }
   ]
 }

@@ -4,6 +4,12 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
+from ecolens.config import (
+    default_mc_iterations,
+    default_sensitivity_steps,
+    default_unit,
+    default_uncertainty_sd_pct,
+)
 from ecolens.engine import CalculationResult
 from ecolens.graph import ValidationReport
 from ecolens.models import ProjectDiagram
@@ -32,13 +38,15 @@ class CalculateResponse(BaseModel):
 class SensitivityRequest(BaseModel):
     diagram: ProjectDiagram
     param_names: Optional[list[str]] = None
-    steps: int = Field(default=7, ge=2, le=25)
+    steps: int = Field(default_factory=default_sensitivity_steps, ge=2, le=25)
 
 
 class MonteCarloRequest(BaseModel):
     diagram: ProjectDiagram
-    iterations: int = Field(default=250, ge=10, le=2000)
-    default_sd_pct: float = Field(default=10.0, ge=0.0, le=200.0)
+    iterations: int = Field(default_factory=default_mc_iterations, ge=10, le=2000)
+    default_sd_pct: float = Field(
+        default_factory=default_uncertainty_sd_pct, ge=0.0, le=200.0
+    )
     seed: Optional[int] = None
 
 
@@ -73,4 +81,4 @@ class InfrastructureAmortizationRequest(BaseModel):
     facilities: float = Field(default=1.0, gt=0.0)
     annual_production: float = Field(..., gt=0.0)
     lifetime_years: float = Field(..., gt=0.0)
-    production_unit: str = Field(default="kg", min_length=1)
+    production_unit: str = Field(default_factory=default_unit, min_length=1)

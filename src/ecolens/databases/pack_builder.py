@@ -64,10 +64,16 @@ def build_compact_pack(
     seed_patterns: Optional[Iterable[str]] = None,
     target_geos: Optional[set[str]] = None,
     method_names: Optional[Iterable[str]] = None,
-    max_processes: int = 5500,
-    max_depth: int = 20,
+    max_processes: Optional[int] = None,
+    max_depth: Optional[int] = None,
 ) -> Path:
     """Create a self-contained compact SQLite deployment pack with full upstream closures."""
+    from ecolens.config import default_pack_max_depth, default_pack_max_processes
+
+    if max_processes is None:
+        max_processes = default_pack_max_processes()
+    if max_depth is None:
+        max_depth = default_pack_max_depth()
     store.ensure_indexed()
     out_path = output_path or store.pack_path
     out_path.parent.mkdir(parents=True, exist_ok=True)

@@ -92,6 +92,17 @@ def execute_calculation(diagram: ProjectDiagram) -> CalculateResponse:
     except (MatrixBuildError, SolverError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    from ecolens.graph.validation import ValidationIssue
+
+    for warn_msg in result.warnings:
+        report.issues.append(
+            ValidationIssue(
+                severity="warning",
+                code="zero_scored_factors",
+                message=warn_msg,
+            )
+        )
+
     grid_source = grid_map[region].source if region in grid_map else None
     stamp = stamp_calculation(
         scoped,

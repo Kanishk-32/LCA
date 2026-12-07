@@ -28,12 +28,15 @@ export function renderHotspots(container, calculation, onFocusNode) {
                 ? " • Scope 1"
                 : "";
         const shareNum = Number(box.share_pct ?? 0);
+        const creditTag = box.impact < 0 ? " • Credit" : "";
         const color =
-          shareNum >= 40
-            ? "linear-gradient(90deg, #f97316, #e11d48)"
-            : shareNum >= 15
-              ? "linear-gradient(90deg, #f59e0b, #f97316)"
-              : "linear-gradient(90deg, #0d9488, #2563eb)";
+          box.impact < 0
+            ? "linear-gradient(90deg, #10b981, #059669)"
+            : shareNum >= 40
+              ? "linear-gradient(90deg, #f97316, #e11d48)"
+              : shareNum >= 15
+                ? "linear-gradient(90deg, #f59e0b, #f97316)"
+                : "linear-gradient(90deg, #0d9488, #2563eb)";
         return `
           <button
             class="hotspot-row"
@@ -42,7 +45,7 @@ export function renderHotspots(container, calculation, onFocusNode) {
             title="${escapeHtml(box.scope_detail || "Click to inspect step on canvas")}"
           >
             <div class="hotspot-row-head">
-              <span><strong>${escapeHtml(box.node_name)}</strong> <span style="color: var(--text-muted); font-size: 0.76rem;">(${escapeHtml(box.node_type)}${scopeTag})</span></span>
+              <span><strong>${escapeHtml(box.node_name)}</strong> <span style="color: var(--text-muted); font-size: 0.76rem;">(${escapeHtml(box.node_type)}${scopeTag}${creditTag})</span></span>
               <span class="mono">${formatNumber(box.impact)} ${escapeHtml(solution.impact_unit)} • ${shareNum.toFixed(1)}%</span>
             </div>
             <div class="hotspot-track">

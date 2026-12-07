@@ -6,6 +6,12 @@ from typing import Optional
 import numpy as np
 from pydantic import BaseModel, Field
 
+from ecolens.config import (
+    default_mc_iterations,
+    default_uncertainty_sd_pct,
+    max_mc_iterations,
+    min_mc_iterations,
+)
 from ecolens.engine.matrices import MatrixBuildError, build_matrices
 from ecolens.engine.parameters import resolve_diagram_parameters
 from ecolens.engine.solver import SolverError, solve_lca
@@ -103,19 +109,24 @@ def _sample_edge_amount(
 def run_montecarlo(
     diagram: ProjectDiagram,
     method: ImpactMethod,
-    iterations: int = 250,
-    default_sd_pct: float = 10.0,
+    iterations: Optional[int] = None,
+    default_sd_pct: Optional[float] = None,
     seed: Optional[int] = None,
     region: Optional[str] = None,
 ) -> MonteCarloResult:
     """Propagate flow uncertainty across N stochastic matrix solves (s = A^-1 f, g = Bs, h = Cg)."""
+    if iterations is None:
+        iterations = default_mc_iterations()
+    if default_sd_pct is None:
+        default_sd_pct = default_uncertainty_sd_pct()
+
     expanded = expand_sub_diagrams(diagram)
     resolved = resolve_diagram_parameters(expanded)
     base_matrices = build_matrices(resolved, method, region=region)
     base_sol = solve_lca(base_matrices)
     deterministic = base_sol.total_impact
 
-    n_iter = max(10, min(iterations, 2000))
+    n_iter = max(min_mc_iterations(), min(iterations, max_mc_iterations()))
     has_explicit_unc = any(e.uncertainty is not None for e in resolved.edges)
     use_default = not has_explicit_unc
     uncertain_count = sum(

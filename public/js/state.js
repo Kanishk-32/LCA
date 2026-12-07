@@ -18,8 +18,8 @@ export function createBlankDiagram(defaultMethodId = "gwp100_ar6", defaultUnit =
       description: "",
     },
     nodes: [
-      { id: "process_1", type: "process", name: "Main process", x: 300, y: 160, data_quality: "site_specific" },
-      { id: "product_1", type: "product", name: "Final product", x: 600, y: 160, data_quality: "site_specific" },
+      { id: "process_1", type: "process", name: "Main process", x: 300, y: 160, data_quality: "generic" },
+      { id: "product_1", type: "product", name: "Final product", x: 600, y: 160, data_quality: "generic" },
       { id: "env", type: "environment", name: "Environment", x: 300, y: 360, data_quality: "generic" },
     ],
     edges: [
@@ -51,6 +51,13 @@ class ProjectStore {
       gridRegions: [],
       blueprints: [],
       templates: [],
+    };
+    this.runtimeDefaults = {
+      default_method: "gwp100_ar6",
+      default_scope: "cradle_to_gate",
+      default_unit: "kg",
+      mass_balance_tolerance_pct: 5,
+      energy_balance_tolerance_pct: 10,
     };
     this.selection = { type: null, id: null };
     this.validation = null;
@@ -149,7 +156,7 @@ class ProjectStore {
             x: 120,
             y: 140,
             stage: node.stage || "gate",
-            data_quality: "site_specific",
+            data_quality: "generic",
           },
           {
             id: "sub_main",
@@ -158,7 +165,7 @@ class ProjectStore {
             x: 420,
             y: 140,
             stage: node.stage || "gate",
-            data_quality: "site_specific",
+            data_quality: "generic",
           },
           {
             id: "sub_env",
@@ -291,7 +298,29 @@ class ProjectStore {
     this.emit("library");
   }
 
-  setDiagram(diagram, { recordHistory = false, resetResults = true, clearSubStack = true } = {}) {
+  setRuntimeDefaults(defaults) {
+    if (!defaults || typeof defaults !== "object") return;
+    this.runtimeDefaults = { ...this.runtimeDefaults, ...defaults };
+    this.emit("config");
+  }
+
+  applyRuntimeDefaultsToBlank(diagram) {
+    if (!diagram || !diagram.project) return diagram;
+    const defaults = this.runtimeDefaults;
+    diagram.project.method = defaults.default_method || diagram.project.method;
+    diagram.project.scope = defaults.default_scope || diagram.project.scope;
+    if (diagram.project.functional_unit) {
+      diagram.project.functional_unit.unit =
+        defaults.default_unit || diagram.project.functional_unit.unit;
+    }
+    diagram.project.mass_balance_tolerance_pct =
+      defaults.mass_balance_tolerance_pct ?? diagram.project.mass_balance_tolerance_pct;
+    diagram.project.energy_balance_tolerance_pct =
+      defaults.energy_balance_tolerance_pct ?? diagram.project.energy_balance_tolerance_pct;
+    return diagram;
+  }
+
+  setDiagram(diagram, { recordHistory = false, resetResults = true, clearSubStack = true, persist = true } = {}) {
     if (clearSubStack) {
       this.subStack = [];
     }
@@ -305,7 +334,7 @@ class ProjectStore {
       this.calculation = null;
       this.comparison = null;
     }
-    this.persist();
+    if (persist) this.persist();
     this.emit("diagram");
   }
 

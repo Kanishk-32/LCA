@@ -234,10 +234,11 @@ export function renderEdges() {
     pill.title = heat
       ? `${edge.flow}: scaled ${formatNumber(heat.scaledAmount)} ${edge.unit} (base: ${formatNumber(edge.amount)} ${edge.unit}; double-click to edit)`
       : `${edge.flow}: ${formatNumber(edge.amount)} ${edge.unit} (click to inspect, double-click to edit)`;
+    const dispAmount = `${edge.avoided ? "↩ -" : ""}${formatNumber(heat ? heat.scaledAmount : edge.amount)} ${escapeHtml(edge.unit)}`;
     pill.innerHTML =
       store.labelMode === "clean" && !isSelected
-        ? `<span class="mono">${formatNumber(heat ? heat.scaledAmount : edge.amount)} ${escapeHtml(edge.unit)}</span>`
-        : `<span>${escapeHtml(edge.flow)}</span><span class="mono" style="color: var(--text-secondary);">${formatNumber(heat ? heat.scaledAmount : edge.amount)} ${escapeHtml(edge.unit)}</span>`;
+        ? `<span class="mono">${dispAmount}</span>`
+        : `<span>${escapeHtml(edge.flow)}</span><span class="mono" style="color: var(--text-secondary);">${dispAmount}</span>`;
 
     pill.addEventListener("keydown", (keyEvent) => {
       if (keyEvent.key === "Enter" || keyEvent.key === " ") {

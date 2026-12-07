@@ -125,7 +125,7 @@ export function renderProjectProperties(panel, titleEl, clearBtn) {
           </div>
           <div class="field" style="margin:0;">
             <label for="prop-iso-tol">Energy tol. (%)</label>
-            <input id="prop-iso-tol" class="input mono" type="number" min="0.1" max="100" step="0.5" value="${escapeHtml(project.energy_balance_tolerance_pct ?? 5)}" />
+            <input id="prop-iso-tol" class="input mono" type="number" min="0.1" max="100" step="0.5" value="${escapeHtml(project.energy_balance_tolerance_pct ?? 10)}" />
           </div>
         </div>
         <div class="field" style="margin:0;">

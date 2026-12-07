@@ -1,4 +1,10 @@
 flow_id,flow_unit,emission_flow,emission_unit,factor,source
+raw_material,kg,co2_fossil,kg,1.8,Generic starter material proxy (replace with supplier/material-specific LCI)
+component_part,item,co2_fossil,kg,2.5,Generic starter component proxy (replace with supplier LCI)
+packaging_input,kg,co2_fossil,kg,1.1,Generic starter packaging proxy (replace with supplier LCI)
+recycled_material,kg,co2_fossil,kg,0.45,Generic starter recycled feedstock proxy (replace with supplier LCI)
+thermal_energy,MJ,co2_fossil,kg,0.072,Generic starter thermal heat/steam proxy (replace with boiler LCI)
+renewable_electricity,kWh,co2_fossil,kg,0.032,Generic starter renewable lifecycle proxy (replace with PPA LCI)
 electricity_grid,MWh,co2_fossil,kg,740.0,Generic fossil-heavy power grid (Masjedi et al. / IEA)
 electricity_grid,MWh,ch4_fossil,kg,0.528,Generic fossil-heavy power grid (Masjedi et al. / Ecoinvent)
 electricity_grid,MWh,n2o,kg,0.0213,Generic fossil-heavy power grid (Masjedi et al. / Ecoinvent)

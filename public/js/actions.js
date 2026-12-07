@@ -69,16 +69,21 @@ export function createWorkspaceActions(canvas) {
       return;
     }
 
-    const defaultMethod = store.library.methods?.[0]?.id || "gwp100_ar6";
-    const defaultUnit = store.library.units?.[0]?.symbol || "kg";
-    store.setDiagram(createBlankDiagram(defaultMethod, defaultUnit));
+    const defaultMethod = store.runtimeDefaults?.default_method || "gwp100_ar6";
+    const defaultUnit = store.runtimeDefaults?.default_unit || "kg";
+    store.setDiagram(
+      store.applyRuntimeDefaultsToBlank(createBlankDiagram(defaultMethod, defaultUnit))
+    );
   }
 
   function loadBlankDiagram() {
-    const defaultMethod = store.library.methods?.[0]?.id || "gwp100_ar6";
-    const defaultUnit = store.library.units?.[0]?.symbol || "kg";
+    const defaultMethod = store.runtimeDefaults?.default_method || "gwp100_ar6";
+    const defaultUnit = store.runtimeDefaults?.default_unit || "kg";
     store.setViewMode("editor");
-    store.setDiagram(createBlankDiagram(defaultMethod, defaultUnit), { recordHistory: true });
+    store.setDiagram(
+      store.applyRuntimeDefaultsToBlank(createBlankDiagram(defaultMethod, defaultUnit)),
+      { recordHistory: true }
+    );
     canvas.fitToDiagram();
     showToast("Started blank custom project.");
   }
@@ -157,7 +162,7 @@ export function createWorkspaceActions(canvas) {
           x: 320,
           y: 160,
           stage: "gate",
-          data_quality: "site_specific",
+          data_quality: "generic",
         });
         selectedNode = store.diagram.nodes.find((n) => n.id === procId);
       }
@@ -236,7 +241,7 @@ export function createWorkspaceActions(canvas) {
 
   async function loadLibraryFromApi({ notifySuccess = false } = {}) {
     try {
-      const [processes, flows, units, methods, scopes, gridRegions, blueprints, templates] = await Promise.all([
+      const [processes, flows, units, methods, scopes, gridRegions, blueprints, templates, runtimeConfig] = await Promise.all([
         api.getLibrary("processes"),
         api.getLibrary("flows"),
         api.getLibrary("units"),
@@ -245,8 +250,10 @@ export function createWorkspaceActions(canvas) {
         api.getLibrary("grid_regions"),
         api.getBlueprints().catch(() => []),
         api.getTemplates().catch(() => []),
+        api.getConfig().catch(() => null),
       ]);
       store.apiOnline = true;
+      if (runtimeConfig) store.setRuntimeDefaults(runtimeConfig);
       store.setLibrary({ processes, flows, units, methods, scopes, gridRegions, blueprints, templates });
       if (notifySuccess) showToast("Connected to EcoLens API.");
       return true;

@@ -176,11 +176,21 @@ def expand_sub_diagrams(diagram: ProjectDiagram, _depth: int = 0) -> ProjectDiag
                 continue
             prefixed = f"{node.id}__{sn.id}"
             sub_id_map[sn.id] = prefixed
-            updates = {"id": prefixed}
-            if sn.stage is None and node.stage is not None:
-                updates["stage"] = node.stage
-            if sn.ghg_scope is None and node.ghg_scope is not None:
+            updates: dict[str, object] = {"id": prefixed}
+            parent_stage = node.stage or ("cradle" if node.type == "source" else "grave" if node.type == "waste" else None)
+            if parent_stage is not None and (sn.stage is None or (parent_stage != "gate" and sn.stage == "gate")):
+                updates["stage"] = parent_stage
+            if node.ghg_scope is not None and (sn.ghg_scope is None or parent_stage != "gate"):
                 updates["ghg_scope"] = node.ghg_scope
+            elif node.type == "source" and sn.ghg_scope is None:
+                parent_outs = [e for e in diagram.edges if e.source_node == node.id and e.kind != "emission"]
+                utility_flows = {"electricity_grid", "renewable_electricity", "steam_hp", "thermal_energy", "compressed_air"}
+                is_utility_source = bool(parent_outs) and all(
+                    e.flow in utility_flows
+                    or (e.kind == "energy" and any(k in e.flow.lower() for k in ("electricity", "steam", "power", "heat", "cooling")))
+                    for e in parent_outs
+                )
+                updates["ghg_scope"] = "scope_2" if is_utility_source else "scope_3"
             active_sub_nodes.append(sn.model_copy(update=updates))
 
         # Determine entry & exit sub-nodes cleanly (including treatment waste nodes)

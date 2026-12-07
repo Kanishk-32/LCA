@@ -20,6 +20,7 @@ dev = [
     "pytest",
     "httpx",
     "uvicorn",
+    "websockets",
 ]
 
 [tool.setuptools.packages.find]

@@ -4,6 +4,10 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from ecolens.config import (
+    default_energy_balance_tolerance_pct,
+    default_mass_balance_tolerance_pct,
+)
 from ecolens.models.edge import Edge
 from ecolens.models.node import Node
 from ecolens.models.parameters import ParameterDef
@@ -26,8 +30,12 @@ class ProjectMetadata(BaseModel):
     scope: Optional[str] = None
     description: Optional[str] = None
     grid_region: Optional[str] = None
-    mass_balance_tolerance_pct: float = Field(default=5.0, ge=0.0, le=100.0)
-    energy_balance_tolerance_pct: float = Field(default=10.0, ge=0.0, le=100.0)
+    mass_balance_tolerance_pct: float = Field(
+        default_factory=default_mass_balance_tolerance_pct, ge=0.0, le=100.0
+    )
+    energy_balance_tolerance_pct: float = Field(
+        default_factory=default_energy_balance_tolerance_pct, ge=0.0, le=100.0
+    )
 
     # ISO 14040/14044 Goal, Scope & Interpretation metadata
     intended_application: Optional[str] = None

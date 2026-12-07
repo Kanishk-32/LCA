@@ -152,13 +152,17 @@ def run_sensitivity(
     method: ImpactMethod,
     all_methods: Optional[list[ImpactMethod]] = None,
     param_names: Optional[list[str]] = None,
-    steps: int = 7,
+    steps: Optional[int] = None,
     region: Optional[str] = None,
 ) -> SensitivityResult:
     """Evaluate baseline impact and sweep each active parameter across [min_value, max_value]."""
+    from ecolens.config import default_sensitivity_steps, default_sensitivity_swing_pct
     from ecolens.engine.contributions import run_lca
 
+    if steps is None:
+        steps = default_sensitivity_steps()
     steps = max(2, min(steps, 25))
+    swing = default_sensitivity_swing_pct() / 100.0
     base_res = run_lca(diagram, method, all_methods, region=region)
     baseline_impact = base_res.solution.total_impact
     baseline_pu = base_res.impact_per_unit
@@ -171,8 +175,16 @@ def run_sensitivity(
 
     results: list[SensitivityParamResult] = []
     for p in target_params:
-        p_min = p.min_value if p.min_value is not None else (0.8 * p.value if p.value != 0 else 0.0)
-        p_max = p.max_value if p.max_value is not None else (1.2 * p.value if p.value != 0 else 1.0)
+        p_min = (
+            p.min_value
+            if p.min_value is not None
+            else (max(0.0, (1.0 - swing) * p.value) if p.value != 0 else 0.0)
+        )
+        p_max = (
+            p.max_value
+            if p.max_value is not None
+            else ((1.0 + swing) * p.value if p.value != 0 else 1.0)
+        )
         if p_max < p_min:
             p_min, p_max = p_max, p_min
 

@@ -56,10 +56,14 @@ def apply_boundary_scope(
             if existing is None or priority < existing[0]:
                 cut_incoming[edge.target_node] = (priority, edge.amount, edge.unit)
 
+    sink_node_ids = {n.id for n in diagram.nodes if n.type in _ALWAYS_INCLUDED_TYPES or n.type == "waste"}
     updated_nodes: list[Node] = []
     for node in kept_nodes:
         has_kept_in = any(e.target_node == node.id and e.kind != "emission" for e in kept_edges)
-        has_kept_out = any(e.source_node == node.id and e.kind != "emission" for e in kept_edges)
+        has_kept_out = any(
+            e.source_node == node.id and e.kind != "emission" and e.target_node not in sink_node_ids
+            for e in kept_edges
+        )
         if (
             node.reference_amount is None
             and not has_kept_in

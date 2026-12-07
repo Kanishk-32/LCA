@@ -24,10 +24,13 @@ jobs:
       - name: Compile Python sources
         run: python -m compileall -q src/ecolens api scripts
 
-      - name: Run tests
-        run: python -m pytest -q
+      - name: Run unit & API tests
+        run: python -m pytest -q --ignore=tests/test_ui_browser.py
 
-  frontend-syntax:
+      - name: Run openLCA shared parity benchmark
+        run: python scripts/benchmark_openlca.py
+
+  frontend-ui:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +39,22 @@ jobs:
         with:
           node-version: "20"
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
       - name: Check JavaScript syntax
         run: |
           find public/js -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: Verify Chrome binary for browser UI tests
+        run: command -v google-chrome || command -v chromium || command -v chromium-browser
+
+      - name: Run headless browser UI tests
+        run: python -m pytest tests/test_ui_browser.py -v

@@ -5,6 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
+from ecolens import config
 from ecolens.config import get_data_dir
 from ecolens.data_io import (
     TemplateEntry,
@@ -27,6 +28,31 @@ router = APIRouter()
 def health() -> dict[str, str]:
     """Liveness check for local development and serverless deployment."""
     return {"status": "ok"}
+
+
+@router.get("/api/config")
+def read_runtime_config() -> dict[str, Any]:
+    """Expose the env-driven defaults the UI should use for new projects."""
+    return {
+        "default_method": config.default_method_id(),
+        "default_scope": config.default_scope_id(),
+        "default_unit": config.default_unit(),
+        "grid_region": config.default_grid_region(),
+        "mass_balance_tolerance_pct": config.default_mass_balance_tolerance_pct(),
+        "energy_balance_tolerance_pct": config.default_energy_balance_tolerance_pct(),
+        "dqi_score": config.default_dqi_score(),
+        "uncertainty_sd95": config.default_uncertainty_sd95(),
+        "uncertainty_sd_pct": config.default_uncertainty_sd_pct(),
+        "mc_iterations": config.default_mc_iterations(),
+        "sensitivity_steps": config.default_sensitivity_steps(),
+        "sensitivity_swing_pct": config.default_sensitivity_swing_pct(),
+        "search_limit": config.default_search_limit(),
+        "max_search_limit": config.max_search_limit(),
+        "product_system_depth": config.default_product_system_depth(),
+        "product_system_max_processes": config.default_product_system_max_processes(),
+        "pack_max_processes": config.default_pack_max_processes(),
+        "pack_max_depth": config.default_pack_max_depth(),
+    }
 
 
 @router.get("/api/library/{kind}")

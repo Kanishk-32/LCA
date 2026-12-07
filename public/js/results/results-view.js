@@ -239,6 +239,8 @@ export function renderResultsView(canvas, onRunCalculate) {
         const sitePct = Number(res.site_specific_share_pct ?? 0);
         const topBox = res.contributions?.by_box?.[0];
         const unchar = sol.uncharacterized_flows || [];
+        const calcWarnings = res.warnings || [];
+        const creditedSteps = sol.credited_steps || [];
         return `
       <div style="width: 100%; display: grid; gap: 12px;">
         <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
@@ -250,9 +252,21 @@ export function renderResultsView(canvas, onRunCalculate) {
             </h2>
             <div style="font-size: 0.84rem; color: var(--text-secondary);">${escapeHtml(calc.data_notice)}</div>
             ${
-              unchar.length
-                ? `<div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">Uncharacterized in ${escapeHtml(sol.method_id)}: ${escapeHtml(unchar.slice(0, 6).join(", "))}${unchar.length > 6 ? ` (+${unchar.length - 6} more)` : ""}</div>`
+              creditedSteps.length
+                ? `<div style="font-size: 0.8rem; color: var(--ok); margin-top: 4px; padding: 5px 9px; border-radius: 6px; border: 1px solid rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.08);">↩ Substitution / recycling credits active (negative scaling): ${escapeHtml(creditedSteps.join(", "))}</div>`
                 : ""
+            }
+            ${
+              calcWarnings.length
+                ? calcWarnings
+                    .map(
+                      (w) =>
+                        `<div style="font-size: 0.8rem; color: var(--warn); margin-top: 4px; padding: 5px 9px; border-radius: 6px; border: 1px solid rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.08);">⚠ ${escapeHtml(w)}</div>`
+                    )
+                    .join("")
+                : unchar.length
+                  ? `<div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">Uncharacterized in ${escapeHtml(sol.method_id)}: ${escapeHtml(unchar.slice(0, 6).join(", "))}${unchar.length > 6 ? ` (+${unchar.length - 6} more)` : ""}</div>`
+                  : ""
             }
           </div>
           <div style="display: flex; gap: 8px;" class="no-print">

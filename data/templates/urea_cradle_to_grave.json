@@ -1,37 +1,233 @@
 {
   "project": {
-    "name": "Urea Fertilizer (Cradle-to-Grave Scope 1/2/3)",
-    "functional_unit": { "node": "urea_product", "amount": 1, "unit": "t" },
+    "name": "Urea Fertilizer (Illustrative Cradle-to-Grave Example)",
+    "functional_unit": {
+      "node": "urea_product",
+      "amount": 1,
+      "unit": "t"
+    },
     "method": "gwp100_ar6",
     "scope": "cradle_to_grave",
     "description": "Illustrative worked example (Scope 1/2/3) for 1 t granular urea. Values are generic/illustrative; replace with site-specific data before reporting."
   },
   "nodes": [
-    { "id": "gas_supply", "type": "source", "name": "Natural gas supply", "x": 60, "y": 100, "stage": "cradle", "data_quality": "generic" },
-    { "id": "grid", "type": "source", "name": "Electricity grid", "x": 60, "y": 280, "stage": "cradle", "data_quality": "generic" },
-    { "id": "ammonia_plant", "type": "process", "name": "Ammonia plant", "x": 320, "y": 140, "stage": "gate", "data_quality": "site_specific" },
-    { "id": "urea_plant", "type": "process", "name": "Urea synthesis & granulation", "x": 580, "y": 140, "stage": "gate", "data_quality": "site_specific" },
-    { "id": "urea_product", "type": "product", "name": "Granular Urea (46% N)", "x": 840, "y": 140, "stage": "gate", "data_quality": "site_specific" },
-    { "id": "field_use", "type": "process", "name": "Agricultural field application", "x": 1100, "y": 140, "stage": "use", "data_quality": "generic" },
-    { "id": "bag_disposal", "type": "process", "name": "Packaging end-of-life", "x": 1100, "y": 320, "stage": "grave", "data_quality": "generic" },
-    { "id": "env", "type": "environment", "name": "Environment", "x": 620, "y": 380, "stage": "gate", "data_quality": "generic" }
+    {
+      "id": "gas_supply",
+      "type": "source",
+      "name": "Natural gas supply",
+      "x": 60,
+      "y": 100,
+      "stage": "cradle",
+      "data_quality": "generic"
+    },
+    {
+      "id": "grid",
+      "type": "source",
+      "name": "Electricity grid",
+      "x": 60,
+      "y": 280,
+      "stage": "cradle",
+      "data_quality": "generic"
+    },
+    {
+      "id": "ammonia_plant",
+      "type": "process",
+      "name": "Ammonia plant",
+      "x": 320,
+      "y": 140,
+      "stage": "gate",
+      "data_quality": "generic"
+    },
+    {
+      "id": "urea_plant",
+      "type": "process",
+      "name": "Urea synthesis & granulation",
+      "x": 580,
+      "y": 140,
+      "stage": "gate",
+      "data_quality": "generic"
+    },
+    {
+      "id": "urea_product",
+      "type": "product",
+      "name": "Granular Urea (46% N)",
+      "x": 840,
+      "y": 140,
+      "stage": "gate",
+      "data_quality": "generic"
+    },
+    {
+      "id": "field_use",
+      "type": "process",
+      "name": "Agricultural field application",
+      "x": 1100,
+      "y": 140,
+      "stage": "use",
+      "data_quality": "generic"
+    },
+    {
+      "id": "bag_disposal",
+      "type": "process",
+      "name": "Packaging end-of-life",
+      "x": 1100,
+      "y": 320,
+      "stage": "grave",
+      "data_quality": "generic"
+    },
+    {
+      "id": "env",
+      "type": "environment",
+      "name": "Environment",
+      "x": 620,
+      "y": 380,
+      "stage": "gate",
+      "data_quality": "generic"
+    }
   ],
   "edges": [
-    { "from": "gas_supply", "to": "ammonia_plant", "flow": "natural_gas", "kind": "material", "amount": 680.0, "unit": "m3", "source": "Worked example / starter LCI" },
-    { "from": "grid", "to": "ammonia_plant", "flow": "electricity_grid", "kind": "energy", "amount": 165.0, "unit": "kWh", "source": "Table 1 scaled per t" },
-    { "from": "grid", "to": "urea_plant", "flow": "electricity_grid", "kind": "energy", "amount": 75.0, "unit": "kWh", "source": "Table 1 scaled per t" },
-    { "from": "ammonia_plant", "to": "urea_plant", "flow": "ammonia", "kind": "material", "amount": 0.57, "unit": "t", "source": "Stoichiometric feed" },
-    { "from": "ammonia_plant", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 720.0, "unit": "kg", "source": "Direct reforming & combustion" },
-    { "from": "ammonia_plant", "to": "env", "flow": "nox", "kind": "emission", "amount": 0.45, "unit": "kg", "source": "Stack monitoring" },
-    { "from": "urea_plant", "to": "urea_product", "flow": "urea", "kind": "material", "amount": 1.0, "unit": "t", "source": "Plant gate output" },
-    { "from": "urea_plant", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 180.0, "unit": "kg", "source": "Direct process venting" },
-    { "from": "urea_plant", "to": "env", "flow": "nh3_vent", "kind": "emission", "amount": 0.28, "unit": "kg", "source": "Table 1 scaled per t" },
-    { "from": "urea_product", "to": "field_use", "flow": "urea", "kind": "material", "amount": 1.0, "unit": "t", "source": "Agronomic application" },
-    { "from": "field_use", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 733.0, "unit": "kg", "source": "IPCC Tier 1 urea hydrolysis (44/60 t CO2/t)" },
-    { "from": "field_use", "to": "env", "flow": "n2o", "kind": "emission", "amount": 7.2, "unit": "kg", "source": "IPCC Tier 1 direct & indirect soil N2O" },
-    { "from": "field_use", "to": "env", "flow": "nh3_vent", "kind": "emission", "amount": 60.0, "unit": "kg", "source": "Field ammonia volatilization" },
-    { "from": "field_use", "to": "env", "flow": "nitrate_water", "kind": "emission", "amount": 120.0, "unit": "kg", "source": "Field nitrate leaching" },
-    { "from": "field_use", "to": "bag_disposal", "flow": "solid_waste", "kind": "material", "amount": 1.5, "unit": "kg", "source": "Woven bag disposal" },
-    { "from": "bag_disposal", "to": "env", "flow": "co2_fossil", "kind": "emission", "amount": 3.5, "unit": "kg", "source": "Incineration / EoL factor" }
+    {
+      "from": "gas_supply",
+      "to": "ammonia_plant",
+      "flow": "natural_gas",
+      "kind": "material",
+      "amount": 680.0,
+      "unit": "m3",
+      "source": "Worked example / starter LCI"
+    },
+    {
+      "from": "grid",
+      "to": "ammonia_plant",
+      "flow": "electricity_grid",
+      "kind": "energy",
+      "amount": 165.0,
+      "unit": "kWh",
+      "source": "Table 1 scaled per t"
+    },
+    {
+      "from": "grid",
+      "to": "urea_plant",
+      "flow": "electricity_grid",
+      "kind": "energy",
+      "amount": 75.0,
+      "unit": "kWh",
+      "source": "Table 1 scaled per t"
+    },
+    {
+      "from": "ammonia_plant",
+      "to": "urea_plant",
+      "flow": "ammonia",
+      "kind": "material",
+      "amount": 0.57,
+      "unit": "t",
+      "source": "Stoichiometric feed"
+    },
+    {
+      "from": "ammonia_plant",
+      "to": "env",
+      "flow": "co2_fossil",
+      "kind": "emission",
+      "amount": 720.0,
+      "unit": "kg",
+      "source": "Illustrative generic estimate"
+    },
+    {
+      "from": "ammonia_plant",
+      "to": "env",
+      "flow": "nox",
+      "kind": "emission",
+      "amount": 0.45,
+      "unit": "kg",
+      "source": "Illustrative generic estimate"
+    },
+    {
+      "from": "urea_plant",
+      "to": "urea_product",
+      "flow": "urea",
+      "kind": "material",
+      "amount": 1.0,
+      "unit": "t",
+      "source": "Plant gate output"
+    },
+    {
+      "from": "urea_plant",
+      "to": "env",
+      "flow": "co2_fossil",
+      "kind": "emission",
+      "amount": 180.0,
+      "unit": "kg",
+      "source": "Direct process venting"
+    },
+    {
+      "from": "urea_plant",
+      "to": "env",
+      "flow": "nh3_vent",
+      "kind": "emission",
+      "amount": 0.28,
+      "unit": "kg",
+      "source": "Table 1 scaled per t"
+    },
+    {
+      "from": "urea_product",
+      "to": "field_use",
+      "flow": "urea",
+      "kind": "material",
+      "amount": 1.0,
+      "unit": "t",
+      "source": "Agronomic application"
+    },
+    {
+      "from": "field_use",
+      "to": "env",
+      "flow": "co2_fossil",
+      "kind": "emission",
+      "amount": 733.0,
+      "unit": "kg",
+      "source": "IPCC Tier 1 urea hydrolysis (44/60 t CO2/t)"
+    },
+    {
+      "from": "field_use",
+      "to": "env",
+      "flow": "n2o",
+      "kind": "emission",
+      "amount": 7.2,
+      "unit": "kg",
+      "source": "IPCC Tier 1 direct & indirect soil N2O"
+    },
+    {
+      "from": "field_use",
+      "to": "env",
+      "flow": "nh3_vent",
+      "kind": "emission",
+      "amount": 60.0,
+      "unit": "kg",
+      "source": "Field ammonia volatilization"
+    },
+    {
+      "from": "field_use",
+      "to": "env",
+      "flow": "nitrate_water",
+      "kind": "emission",
+      "amount": 120.0,
+      "unit": "kg",
+      "source": "Field nitrate leaching"
+    },
+    {
+      "from": "field_use",
+      "to": "bag_disposal",
+      "flow": "solid_waste",
+      "kind": "material",
+      "amount": 1.5,
+      "unit": "kg",
+      "source": "Woven bag disposal"
+    },
+    {
+      "from": "bag_disposal",
+      "to": "env",
+      "flow": "co2_fossil",
+      "kind": "emission",
+      "amount": 3.5,
+      "unit": "kg",
+      "source": "Incineration / EoL factor"
+    }
   ]
 }

@@ -23,6 +23,7 @@ class LcaSolution(BaseModel):
     residual_error: float = 0.0
     condition_number: float = 1.0
     uncharacterized_flows: list[str] = Field(default_factory=list)
+    credited_steps: list[str] = Field(default_factory=list)
 
 
 def solve_lca(matrices: LcaMatrices) -> LcaSolution:
@@ -31,7 +32,7 @@ def solve_lca(matrices: LcaMatrices) -> LcaSolution:
     zero_steps = [
         matrices.process_names[i]
         for i, val in enumerate(diag)
-        if np.isclose(val, 0.0)
+        if abs(float(val)) <= 1e-18
     ]
     if zero_steps:
         joined = ", ".join(zero_steps)
@@ -57,16 +58,11 @@ def solve_lca(matrices: LcaMatrices) -> LcaSolution:
         ) from exc
 
     s = s_norm / col_scales
-    neg_steps = [
+    credited_steps = [
         matrices.process_names[i]
         for i, val in enumerate(s)
         if val < -1e-9
     ]
-    if neg_steps:
-        joined = ", ".join(neg_steps)
-        raise SolverError(
-            f"Flow network yields negative scaling for: {joined}. Check arrow directions or recycle balances."
-        )
     residual = float(np.max(np.abs(matrices.A @ s - matrices.f))) if matrices.f.size else 0.0
 
     g = matrices.B @ s if matrices.B.size else np.zeros(0, dtype=float)
@@ -75,7 +71,7 @@ def solve_lca(matrices: LcaMatrices) -> LcaSolution:
     uncharacterized = [
         flow_id
         for i, flow_id in enumerate(matrices.biosphere_flows)
-        if np.isclose(matrices.C[i], 0.0) and not np.isclose(g[i], 0.0)
+        if abs(float(matrices.C[i])) <= 1e-18 and abs(float(g[i])) > 1e-18
     ]
 
     scaling_vector = {
@@ -100,4 +96,5 @@ def solve_lca(matrices: LcaMatrices) -> LcaSolution:
         residual_error=residual,
         condition_number=cond,
         uncharacterized_flows=uncharacterized,
+        credited_steps=credited_steps,
     )

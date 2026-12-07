@@ -50,6 +50,9 @@ export const api = {
   getLibrary(kind) {
     return requestJson(`/api/library/${encodeURIComponent(kind)}`);
   },
+  getConfig() {
+    return requestJson("/api/config");
+  },
   getBlueprints() {
     return requestJson("/api/blueprints");
   },

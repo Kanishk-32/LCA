@@ -168,7 +168,8 @@ def _populate_supply_row(
         for edge in out_edges:
             if edge.target_node in node_index:
                 dst_idx = node_index[edge.target_node]
-                A[src_idx, dst_idx] -= alloc_shares[id(edge)]
+                sign = 1.0 if edge.avoided else -1.0
+                A[src_idx, dst_idx] += sign * alloc_shares[id(edge)]
         return
 
     all_compatible = True
@@ -189,7 +190,10 @@ def _populate_supply_row(
             if edge.target_node in node_index:
                 amount = _convert_edge_amount(edge, src_unit, f"Flow '{edge.flow}' from '{node.name}'")
                 dst_idx = node_index[edge.target_node]
-                A[src_idx, dst_idx] -= amount
+                if edge.avoided:
+                    A[src_idx, dst_idx] += amount
+                else:
+                    A[src_idx, dst_idx] -= amount
         return
 
     # Multi-output node with incompatible physical dimensions (e.g. MWh + ton, or Nm3 + kg).
@@ -221,7 +225,11 @@ def _populate_supply_row(
         for edge, amt in items:
             if edge.target_node in node_index:
                 dst_idx = node_index[edge.target_node]
-                A[src_idx, dst_idx] -= diag_scale * group_weight * (amt / group_total)
+                delta = diag_scale * group_weight * (amt / group_total)
+                if edge.avoided:
+                    A[src_idx, dst_idx] += delta
+                else:
+                    A[src_idx, dst_idx] -= delta
 
 
 def _build_demand_vector(
@@ -394,11 +402,16 @@ def _generate_background_emissions(
             factors = background_lci.get(edge.flow)
             if not factors:
                 continue
+            _fuel_lhv_mj_per_m3 = {
+                "natural_gas": 36.0,
+                "sweetened_natural_gas": 36.0,
+            }
             for bf in factors:
                 try:
                     qty = convert(edge.amount, edge.unit, bf.flow_unit)
                 except UnitError as exc:
                     density = densities.get(edge.flow)
+                    lhv_mj_per_m3 = _fuel_lhv_mj_per_m3.get(edge.flow)
                     ctx = f"Flow '{edge.flow}' from '{node.name}'"
                     if density and _safe_compatible(edge.unit, "kg", ctx) and _safe_compatible(bf.flow_unit, "m3", ctx):
                         mass_kg = convert(edge.amount, edge.unit, "kg")
@@ -406,6 +419,12 @@ def _generate_background_emissions(
                     elif density and _safe_compatible(edge.unit, "m3", ctx) and _safe_compatible(bf.flow_unit, "kg", ctx):
                         vol_m3 = convert(edge.amount, edge.unit, "m3")
                         qty = convert(vol_m3 * density, "kg", bf.flow_unit)
+                    elif lhv_mj_per_m3 and _safe_compatible(edge.unit, "MJ", ctx) and _safe_compatible(bf.flow_unit, "m3", ctx):
+                        mj_amt = convert(edge.amount, edge.unit, "MJ")
+                        qty = convert(mj_amt / lhv_mj_per_m3, "m3", bf.flow_unit)
+                    elif lhv_mj_per_m3 and density and _safe_compatible(edge.unit, "MJ", ctx) and _safe_compatible(bf.flow_unit, "kg", ctx):
+                        mj_amt = convert(edge.amount, edge.unit, "MJ")
+                        qty = convert((mj_amt / lhv_mj_per_m3) * density, "kg", bf.flow_unit)
                     else:
                         raise MatrixBuildError(
                             f"Flow '{edge.flow}' from '{node.name}': {exc}"
@@ -528,7 +547,10 @@ def build_matrices(
                     A[idx, idx] += amount
                 if edge.source_node in node_index:
                     src_idx = node_index[edge.source_node]
-                    A[idx, src_idx] -= amount
+                    if edge.avoided:
+                        A[idx, src_idx] += amount
+                    else:
+                        A[idx, src_idx] -= amount
             continue
 
         # Terminal downstream node (e.g. use_phase) with no outgoing supply edges.
@@ -593,8 +615,6 @@ def build_matrices(
     biosphere_flows: list[str] = []
     biosphere_units: list[str] = []
     bio_index: dict[str, int] = {}
-    bio_compatible: dict[str, bool] = {}
-
     for edge in all_biosphere_edges:
         if edge.flow not in bio_index:
             bio_index[edge.flow] = len(biosphere_flows)
@@ -606,10 +626,13 @@ def build_matrices(
                     declared_unit,
                     f"Emission '{edge.flow}' from '{edge.source_node}'",
                 )
-                bio_compatible[edge.flow] = compat
-                biosphere_units.append(declared_unit if compat else edge.unit)
+                if not compat:
+                    raise MatrixBuildError(
+                        f"Emission '{edge.flow}' from '{edge.source_node}' uses '{edge.unit}', "
+                        f"which is incompatible with method factor unit '{declared_unit}'."
+                    )
+                biosphere_units.append(declared_unit)
             else:
-                bio_compatible[edge.flow] = True
                 biosphere_units.append(edge.unit)
 
     m = len(biosphere_flows)
@@ -619,17 +642,18 @@ def build_matrices(
             continue
         row = bio_index[edge.flow]
         col = node_index[edge.source_node]
-        B[row, col] += _convert_edge_amount(
+        amt_bio = _convert_edge_amount(
             edge,
             biosphere_units[row],
             f"Emission '{edge.flow}' from '{edge.source_node}'",
         )
+        if edge.avoided:
+            B[row, col] -= amt_bio
+        else:
+            B[row, col] += amt_bio
 
     C = np.array(
-        [
-            method.get_factor(flow_id) if bio_compatible.get(flow_id, True) else 0.0
-            for flow_id in biosphere_flows
-        ],
+        [method.get_factor(flow_id) for flow_id in biosphere_flows],
         dtype=float,
     )
 
