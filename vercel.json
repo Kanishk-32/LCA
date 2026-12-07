@@ -1,10 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "outputDirectory": "public",
   "functions": {
     "api/index.py": {
       "includeFiles": "{data/starter/**,data/templates/**,data/packs/**,docs/**,src/**}",
-      "excludeFiles": "tests/**"
+      "excludeFiles": "{tests/**,data/databases/**,data/external/**,.venv/**}"
     }
   },
   "rewrites": [
