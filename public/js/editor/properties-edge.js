@@ -93,9 +93,9 @@ export function renderEdgeProperties(panel, titleEl, clearBtn, edgeIndex, fallba
       </div>
     </div>
 
-    <div class="field" style="display:flex;align-items:center;gap:8px;margin-top:-2px;">
+    <div class="field field-checkbox">
       <input id="prop-edge-avoided" type="checkbox" ${edge.avoided ? "checked" : ""} />
-      <label for="prop-edge-avoided" style="margin:0;cursor:pointer;font-size:0.78rem;">Avoided / substitution credit (negative scaling)</label>
+      <label for="prop-edge-avoided">Avoided / substitution credit (negative scaling)</label>
     </div>
 
     <div class="field">
