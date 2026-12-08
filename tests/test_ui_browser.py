@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 from typing import Any, Iterator
+import zipfile
 
 import pytest
 from websockets.sync.client import connect as ws_connect
@@ -195,9 +196,66 @@ class _BrowserSession:
         shutil.rmtree(self.user_data_dir, ignore_errors=True)
 
 
+def _has_local_database_bundle(data_dir: Path) -> bool:
+    db_dir = data_dir / "databases"
+    packs_dir = data_dir / "packs"
+    has_zip = db_dir.exists() and any(p.suffix.lower() == ".zip" for p in db_dir.iterdir())
+    has_pack = (packs_dir / "ecolens_pack.sqlite").exists() or (packs_dir / "ecolens_pack.sqlite.gz").exists()
+    return has_zip or has_pack
+
+
+def _create_ci_synth_data_dir() -> tempfile.TemporaryDirectory[str]:
+    """Create an isolated data dir with a tiny EcoSpold zip when CI omits gitignored DB archives."""
+    tmp = tempfile.TemporaryDirectory(prefix="ecolens_ui_data_")
+    data_dir = Path(tmp.name)
+    for sub in ("starter", "templates"):
+        src = _ROOT_DIR / "data" / sub
+        if src.exists():
+            shutil.copytree(src, data_dir / sub)
+    db_dir = data_dir / "databases"
+    db_dir.mkdir(parents=True, exist_ok=True)
+    elec_xml = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold01">'
+        '<dataset number="1" generator="ci-test"><metaInformation><processInformation>'
+        '<referenceFunction name="Electricity, medium voltage" unit="kWh" amount="1.0" category="Energy" subCategory="Grid"/>'
+        '<geography location="IN"/>'
+        '<technology text="Grid mix"/><timePeriod startDate="2024-01-01" endDate="2026-12-31"/>'
+        '<dataSetInformation generalComment="CI synthetic process"/>'
+        '</processInformation></metaInformation><flowData>'
+        '<exchange number="1" name="Electricity, medium voltage" unit="kWh" meanValue="1.0" category="Energy" subCategory="Grid"><outputGroup>0</outputGroup></exchange>'
+        '<exchange number="2" name="Carbon dioxide, fossil" unit="kg" meanValue="0.82" category="air" subCategory="unspecified"><outputGroup>4</outputGroup></exchange>'
+        '</flowData></dataset></ecoSpold>'
+    ).encode("utf-8")
+    urea_xml = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<ecoSpold xmlns="http://www.EcoInvent.org/EcoSpold01">'
+        '<dataset number="2" generator="ci-test"><metaInformation><processInformation>'
+        '<referenceFunction name="Urea, as N, at plant" unit="kg" amount="1.0" category="Chemicals" subCategory="Fertilizers"/>'
+        '<geography location="IN"/>'
+        '<technology text="Synthesis"/><timePeriod startDate="2024-01-01" endDate="2026-12-31"/>'
+        '<dataSetInformation generalComment="CI synthetic process"/>'
+        '</processInformation></metaInformation><flowData>'
+        '<exchange number="1" name="Urea, as N, at plant" unit="kg" meanValue="1.0" category="Chemicals" subCategory="Fertilizers"><outputGroup>0</outputGroup></exchange>'
+        '<exchange number="2" name="Electricity, medium voltage" unit="kWh" meanValue="1.8" category="Energy" subCategory="Grid" location="IN"><inputGroup>5</inputGroup></exchange>'
+        '<exchange number="3" name="Carbon dioxide, fossil" unit="kg" meanValue="1.35" category="air" subCategory="unspecified"><outputGroup>4</outputGroup></exchange>'
+        '</flowData></dataset></ecoSpold>'
+    ).encode("utf-8")
+    with zipfile.ZipFile(db_dir / "ci_synth_bafu.zip", "w") as zf:
+        zf.writestr("ecoSpold files/process_0001.xml", elec_xml)
+        zf.writestr("ecoSpold files/process_0002.xml", urea_xml)
+    return tmp
+
+
 @pytest.fixture(scope="module")
 def live_server_url() -> Iterator[str]:
     port = _free_port()
+    env = dict(os.environ)
+    active_data_dir = Path(env["ECOLENS_DATA_DIR"]) if env.get("ECOLENS_DATA_DIR") else (_ROOT_DIR / "data")
+    synth_tmp = None if _has_local_database_bundle(active_data_dir) else _create_ci_synth_data_dir()
+    if synth_tmp is not None:
+        env["ECOLENS_DATA_DIR"] = synth_tmp.name
+
     proc = subprocess.Popen(
         [
             sys.executable,
@@ -212,6 +270,7 @@ def live_server_url() -> Iterator[str]:
             "warning",
         ],
         cwd=str(_ROOT_DIR),
+        env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
@@ -238,6 +297,8 @@ def live_server_url() -> Iterator[str]:
                 proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 proc.kill()
+        if synth_tmp is not None:
+            synth_tmp.cleanup()
 
 
 @pytest.fixture
