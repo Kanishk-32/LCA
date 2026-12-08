@@ -4,9 +4,14 @@ import os
 import sys
 from pathlib import Path
 
-_SRC_DIR = Path(__file__).resolve().parent.parent / "src"
-if str(_SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(_SRC_DIR))
+_ROOT_DIR = Path(__file__).resolve().parent.parent
+for _src_candidate in (_ROOT_DIR / "src", Path.cwd() / "src"):
+    if _src_candidate.exists() and str(_src_candidate) not in sys.path:
+        sys.path.insert(0, str(_src_candidate))
+
+_DATA_DIR = _ROOT_DIR / "data"
+if _DATA_DIR.exists() and not os.environ.get("ECOLENS_DATA_DIR"):
+    os.environ["ECOLENS_DATA_DIR"] = str(_DATA_DIR)
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,6 +26,7 @@ app = FastAPI(
     title="EcoLens API",
     version="0.1.0",
     description="Stateless visual flow-based LCA calculation, validation, and database API.",
+    redirect_slashes=False,
 )
 
 
