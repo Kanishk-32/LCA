@@ -3,249 +3,610 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EcoLens — Visual Flow-Based LCA</title>
-  <link rel="stylesheet" href="/css/base.css?v=20261206" />
-  <link rel="stylesheet" href="/css/layout.css?v=20261206" />
-  <link rel="stylesheet" href="/css/components.css?v=20261206" />
+  <title>EcoLens — Transparent Life Cycle Assessment</title>
+  <link rel="stylesheet" href="/css/base.css?v=20261208" />
+  <link rel="stylesheet" href="/css/components.css?v=20261208" />
+  <link rel="stylesheet" href="/css/landing.css?v=20261208" />
 </head>
-<body class="landing-shell">
-  <!-- Sculpted drifting violet ribbon backdrop -->
-  <div class="landing-ribbon-bg" aria-hidden="true">
-    <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
-      <defs>
-        <linearGradient id="ribbon-tube-1" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#170f2b" />
-          <stop offset="45%" stop-color="#412475" />
-          <stop offset="80%" stop-color="#22133d" />
-          <stop offset="100%" stop-color="#0a0814" />
-        </linearGradient>
-        <linearGradient id="ribbon-tube-2" x1="100%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#0d0a19" />
-          <stop offset="50%" stop-color="#532d94" />
-          <stop offset="100%" stop-color="#130d24" />
-        </linearGradient>
-        <filter id="ribbon-soft" x="-15%" y="-15%" width="130%" height="130%">
-          <feGaussianBlur stdDeviation="8" />
-        </filter>
-      </defs>
-      <path
-        d="M -180 740 C 120 460, 290 80, 690 140 C 1020 190, 1180 460, 920 620 C 680 765, 290 520, 480 280 C 660 60, 1150 220, 1580 560"
-        fill="none"
-        stroke="url(#ribbon-tube-1)"
-        stroke-width="195"
-        stroke-linecap="round"
-        filter="url(#ribbon-soft)"
-      />
-      <path
-        d="M -120 840 C 340 620, 760 880, 1160 690 C 1410 570, 1520 340, 1340 160"
-        fill="none"
-        stroke="url(#ribbon-tube-2)"
-        stroke-width="145"
-        stroke-linecap="round"
-        opacity="0.78"
-        filter="url(#ribbon-soft)"
-      />
-    </svg>
-  </div>
+<body class="landing-redesign">
+  <!-- Minimal Editorial Top Navigation -->
+  <header class="site-nav" id="site-nav">
+    <div class="site-nav-inner">
+      <a class="site-brand" href="/index.html">
+        <span class="site-brand-mark" aria-hidden="true">E</span>
+        <span>ECO Lens</span>
+      </a>
 
-  <header class="landing-nav glass-surface">
-    <a class="brand" href="/index.html">
-      <span class="brand-mark">E</span>
-      <span>EcoLens</span>
-    </a>
+      <nav class="site-nav-links" aria-label="Landing navigation">
+        <a class="site-nav-item is-active" href="#hero" data-nav-target="hero">Home</a>
+        <a class="site-nav-item" href="#starting-structures" data-nav-target="starting-structures">Structures</a>
+        <a class="site-nav-item" href="#how-it-works" data-nav-target="how-it-works">How It Works</a>
+        <a class="site-nav-item" href="#starter-templates" data-nav-target="starter-templates">Examples</a>
+        <button class="site-nav-item" id="btn-landing-glossary" type="button">Glossary</button>
+      </nav>
 
-    <nav class="landing-nav-links" aria-label="Landing navigation">
-      <a class="btn btn-sm" href="#starting-structures">Structures</a>
-      <a class="btn btn-sm" href="#how-it-works">How It Works</a>
-      <a class="btn btn-sm" href="#starter-templates">Examples</a>
-      <button class="btn btn-sm" id="btn-landing-glossary" type="button">Glossary</button>
-    </nav>
-
-    <div class="topbar-right">
-      <button class="btn btn-sm" id="btn-theme-toggle" type="button" title="Switch to Light Mode">☀ Light</button>
-      <button class="btn btn-sm" id="btn-import-landing" type="button">Import JSON</button>
-      <a class="btn btn-pill-cta" style="height:36px;padding:0 18px;font-size:0.84rem;" href="/app.html">Open Editor</a>
-      <input id="landing-file-input" type="file" accept=".json,application/json" class="hidden" />
+      <div class="site-nav-actions">
+        <button class="el-btn el-btn-sm nav-import-btn nav-desktop-only" id="btn-import-landing" type="button">Import JSON</button>
+        <a class="el-btn el-btn-sm nav-editor-btn" href="/app.html">Open Editor</a>
+        <button
+          class="nav-mobile-toggle"
+          id="btn-mobile-menu"
+          type="button"
+          aria-expanded="false"
+          aria-controls="mobile-drawer"
+          aria-label="Toggle navigation menu"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+        <input id="landing-file-input" type="file" accept=".json,application/json" class="hidden" />
+      </div>
     </div>
   </header>
 
-  <main class="landing-hero">
-    <section class="hero-centerpiece">
-      <div class="project-bulb-wrap">
-        <span class="hero-bulb-dot" aria-hidden="true"></span>
-        <span id="landing-project-pill" style="font-size:0.78rem;font-weight:650;color:var(--text-primary);">
-          Universal Visual LCA Workspace
-        </span>
+  <!-- Mobile Navigation Drawer -->
+  <div class="mobile-drawer" id="mobile-drawer" aria-hidden="true">
+    <a class="mobile-drawer-link" href="#hero">Home <span>↗</span></a>
+    <a class="mobile-drawer-link" href="#starting-structures">Structures <span>↗</span></a>
+    <a class="mobile-drawer-link" href="#how-it-works">How It Works <span>↗</span></a>
+    <a class="mobile-drawer-link" href="#starter-templates">Examples <span>↗</span></a>
+    <button class="mobile-drawer-link" id="btn-mobile-glossary" type="button">Glossary <span>↗</span></button>
+    <button class="mobile-drawer-link" id="btn-mobile-import" type="button">Import JSON <span>↗</span></button>
+    <a class="el-btn el-btn-lime" style="margin-top: 8px;" href="/app.html">Open Editor →</a>
+  </div>
+
+  <main>
+    <!-- 1. Full-Screen Cinematic Hero Slideshow -->
+    <section class="hero-cinematic" id="hero" data-nav-tone="dark" aria-roledescription="carousel" aria-label="EcoLens Environmental Impact Highlights" tabindex="0">
+      <div class="hero-slides" aria-hidden="true">
+        <div class="hero-slide is-active" data-slide-index="0">
+          <img class="hero-slide-media" src="/assets/hero-forest.jpg" alt="Misty ancient conifer forest canopy at dawn" />
+        </div>
+        <div class="hero-slide" data-slide-index="1">
+          <img class="hero-slide-media" src="/assets/hero-supply.jpg" alt="Modern solar energy facility nestled across green valleys" />
+        </div>
+        <div class="hero-slide" data-slide-index="2">
+          <img class="hero-slide-media" src="/assets/hero-renewable.jpg" alt="Offshore wind turbines and solar array across emerald hills" />
+        </div>
+        <div class="hero-slide" data-slide-index="3">
+          <img class="hero-slide-media" src="/assets/hero-circular.jpg" alt="Underwater sunlight filtering through natural marine kelp ecosystem" />
+        </div>
       </div>
+      <div class="hero-scrim" aria-hidden="true"></div>
 
-      <h1 class="hero-wordmark hero-bulb-text">
-        <span class="hero-wordmark-light">Eco</span><span class="hero-lens-prism"><span class="hero-wordmark-gradient">Lens</span></span>
-      </h1>
+      <div class="el-container hero-content-grid">
+        <div class="hero-copy-stage">
+          <article class="hero-slide-copy is-active" data-copy-index="0">
+            <span class="el-eyebrow">Understand Your Environmental Impact</span>
+            <h1 class="hero-title">See the Impact<br />Behind Everything.</h1>
+            <p class="hero-sub">
+              Understand the environmental footprint of products, processes, and entire supply chains with transparent Life Cycle Assessment.
+            </p>
+          </article>
 
-      <p class="hero-subtitle">
-        Model any product, supply chain, operation, or service on a clean visual flow canvas.
-        Start with a universal structure, pull verified EcoSpold &amp; openLCA factors, and solve full matrix LCA transparently.
-      </p>
+          <article class="hero-slide-copy" data-copy-index="1" aria-hidden="true">
+            <span class="el-eyebrow">Visualize Every Lifecycle</span>
+            <h1 class="hero-title">From Raw Materials<br />to Real Impact.</h1>
+            <p class="hero-sub">
+              Build complete lifecycle models and visualize every input, process, transportation stage, and output.
+            </p>
+          </article>
 
-      <div class="hero-actions">
-        <button class="btn btn-pill-cta" id="btn-try-demo" type="button">Start Cradle-to-Gate</button>
-        <button class="btn btn-lg" id="btn-new-blank" type="button">Blank Canvas</button>
-        <a class="btn btn-lg" href="#starting-structures">All Starting Structures</a>
-        <button class="btn btn-lg" id="btn-resume-saved" type="button">Resume Saved Work</button>
-      </div>
+          <article class="hero-slide-copy" data-copy-index="2" aria-hidden="true">
+            <span class="el-eyebrow">Data-Driven Sustainability</span>
+            <h1 class="hero-title">Turn Environmental Data<br />Into Decisions.</h1>
+            <p class="hero-sub">
+              Connect verified environmental datasets with transparent calculations and meaningful impact analysis.
+            </p>
+          </article>
 
-      <div class="hero-pillars">
-        <span class="hero-pillar-chip">Built for Every Industry &amp; Scope</span>
-        <span class="hero-pillar-chip">EcoSpold &amp; openLCA Explorer</span>
-        <span class="hero-pillar-chip">Transparent A · B · C · f Solver</span>
-      </div>
-    </section>
+          <article class="hero-slide-copy" data-copy-index="3" aria-hidden="true">
+            <span class="el-eyebrow">Transparency in Every Calculation</span>
+            <h1 class="hero-title">Every Flow. Every Factor.<br />Every Impact.</h1>
+            <p class="hero-sub">
+              Explore your LCA calculations through visual process flows and transparent matrix mathematics.
+            </p>
+          </article>
+        </div>
 
-    <section class="hero-preview" aria-label="Interactive matrix flow preview">
-      <div class="hero-flow-card glass-surface glass-spotlight">
-        <div class="hero-flow-head">
-          <div>
-            <div class="panel-title" style="margin-bottom: 4px;">Live Flow-to-Matrix Pipeline</div>
-            <div id="hero-flow-subtitle" style="font-size: 0.82rem; color: var(--text-secondary);">
-              Click any step below to see how your flow diagram turns into transparent matrix LCA math.
+        <div class="hero-cta-row">
+          <button class="el-btn el-btn-lime" id="btn-start-lca" type="button">
+            Start Your LCA
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </button>
+          <a class="el-btn el-btn-outline-dark" href="#how-it-works">Explore How It Works</a>
+        </div>
+
+        <div class="hero-utility-bar">
+          <div class="hero-workspace-pills">
+            <span class="hero-project-status">
+              <span class="hero-status-dot" aria-hidden="true"></span>
+              <span id="landing-project-pill">Universal Visual LCA Workspace</span>
+            </span>
+            <button class="el-btn el-btn-sm el-btn-outline-dark" id="btn-try-demo" type="button">Start Cradle-to-Gate</button>
+            <button class="el-btn el-btn-sm el-btn-outline-dark" id="btn-new-blank" type="button">Blank Canvas</button>
+            <button class="el-btn el-btn-sm el-btn-outline-dark" id="btn-resume-saved" type="button">Resume Saved Work</button>
+          </div>
+
+          <div class="hero-slider-controls">
+            <div class="hero-dots" role="tablist" aria-label="Hero slide selector">
+              <button class="hero-dot is-active" data-goto-slide="0" type="button" aria-label="Slide 1: Understand Your Environmental Impact" aria-selected="true"></button>
+              <button class="hero-dot" data-goto-slide="1" type="button" aria-label="Slide 2: Visualize Every Lifecycle" aria-selected="false"></button>
+              <button class="hero-dot" data-goto-slide="2" type="button" aria-label="Slide 3: Data-Driven Sustainability" aria-selected="false"></button>
+              <button class="hero-dot" data-goto-slide="3" type="button" aria-label="Slide 4: Transparency in Every Calculation" aria-selected="false"></button>
+            </div>
+            <div class="hero-arrows">
+              <button class="hero-arrow" id="btn-hero-prev" type="button" aria-label="Previous slide">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <button class="hero-arrow" id="btn-hero-next" type="button" aria-label="Next slide">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
             </div>
           </div>
-          <div class="hero-flow-tabs" role="tablist" aria-label="Pipeline stages">
-            <button class="hero-flow-tab is-active" data-flow-stage="inputs" type="button" role="tab" aria-selected="true">1. Inputs</button>
-            <button class="hero-flow-tab" data-flow-stage="process" type="button" role="tab" aria-selected="false">2. Operations</button>
-            <button class="hero-flow-tab" data-flow-stage="product" type="button" role="tab" aria-selected="false">3. System &amp; FU</button>
-            <button class="hero-flow-tab" data-flow-stage="matrix" type="button" role="tab" aria-selected="false">4. Solve</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Introduction / Value Proposition (Warm Off-White) -->
+    <section class="el-section section-light" id="introduction" data-nav-tone="light">
+      <div class="el-container intro-split">
+        <div class="intro-sticky reveal">
+          <span class="el-eyebrow">Life Cycle Intelligence</span>
+          <h2 class="el-h2">Understand the Life Cycle. Rethink the Impact.</h2>
+          <p class="el-lead" style="color: var(--el-on-light-muted);">
+            ECO Lens bridges visual systems thinking and verifiable matrix mathematics—so sustainability engineers, researchers, and product teams can audit every kilogram and kilowatt-hour without black boxes.
+          </p>
+          <div style="margin-top: 26px; display: flex; flex-wrap: wrap; gap: 12px;">
+            <a class="el-btn el-btn-emerald" href="#pipeline">Inspect Matrix Engine</a>
+            <a class="el-btn el-btn-outline-light" href="#starting-structures">Browse Structures</a>
           </div>
         </div>
 
-        <div class="hero-flow-visual">
-          <svg class="hero-flow-svg" viewBox="0 0 880 185" role="img" aria-label="Visual flow from materials and energy through process step to functional unit and LCA matrix equations">
-            <defs>
-              <linearGradient id="conduit-mat" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.35" />
-                <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.9" />
-              </linearGradient>
-              <linearGradient id="conduit-out" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.9" />
-                <stop offset="100%" stop-color="#f6b26b" stop-opacity="0.9" />
-              </linearGradient>
-              <linearGradient id="conduit-env" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.85" />
-                <stop offset="100%" stop-color="#fb7185" stop-opacity="0.88" />
-              </linearGradient>
-            </defs>
+        <div class="intro-pillars">
+          <article class="intro-pillar-card reveal reveal-delay-1">
+            <div class="intro-pillar-num">01</div>
+            <div>
+              <h3>Model</h3>
+              <p>
+                Build visual lifecycle models for products, services, operations, and supply chains—nesting multi-tier sub-diagrams and tracking exact unit conversions cleanly.
+              </p>
+            </div>
+          </article>
 
-            <path class="hero-conduit-flow" d="M 190 50 C 245 50, 260 88, 315 88" fill="none" stroke="url(#conduit-mat)" stroke-width="2.5" stroke-dasharray="7 6" />
-            <path class="hero-conduit-flow" d="M 190 135 C 245 135, 260 104, 315 104" fill="none" stroke="url(#conduit-mat)" stroke-width="2.5" stroke-dasharray="7 6" />
-            <path class="hero-conduit-flow" d="M 495 88 C 545 88, 560 54, 610 54" fill="none" stroke="url(#conduit-out)" stroke-width="2.6" stroke-dasharray="7 6" />
-            <path class="hero-conduit-flow" d="M 495 108 C 545 108, 560 136, 610 136" fill="none" stroke="url(#conduit-env)" stroke-width="2.2" stroke-dasharray="5 6" />
+          <article class="intro-pillar-card reveal reveal-delay-2">
+            <div class="intro-pillar-num">02</div>
+            <div>
+              <h3>Analyse</h3>
+              <p>
+                Connect measured facility inputs and CSV/Excel sheets directly with EcoSpold v1 &amp; openLCA datasets, complete with mass and energy balance validation.
+              </p>
+            </div>
+          </article>
 
-            <g class="hero-flow-node" data-flow-stage="inputs" transform="translate(20, 22)">
-              <rect width="170" height="56" rx="12" fill="rgba(45, 212, 191, 0.08)" stroke="#2dd4bf" stroke-width="1.4" />
-              <text x="14" y="23" fill="currentColor" font-size="11.5" font-weight="700">Materials &amp; Parts</text>
-              <text x="14" y="41" fill="var(--text-secondary)" font-size="10.5">BAFU / openLCA / custom</text>
-            </g>
-            <g class="hero-flow-node" data-flow-stage="inputs" transform="translate(20, 106)">
-              <rect width="170" height="56" rx="12" fill="rgba(245, 158, 11, 0.08)" stroke="#f59e0b" stroke-width="1.4" />
-              <text x="14" y="23" fill="currentColor" font-size="11.5" font-weight="700">Energy &amp; Logistics</text>
-              <text x="14" y="41" fill="var(--text-secondary)" font-size="10.5">Live unit checking</text>
-            </g>
-
-            <g class="hero-flow-node" data-flow-stage="process" transform="translate(315, 58)">
-              <rect width="180" height="72" rx="14" fill="rgba(139, 92, 246, 0.14)" stroke="#8b5cf6" stroke-width="1.8" />
-              <text x="16" y="27" fill="currentColor" font-size="12" font-weight="700">Activity / Operation</text>
-              <text x="16" y="45" fill="var(--text-secondary)" font-size="10.5">Production, service, use, EoL</text>
-              <text x="16" y="60" fill="var(--process)" font-size="10" font-family="var(--font-mono)">balance · parameters</text>
-            </g>
-
-            <g class="hero-flow-node" data-flow-stage="product" transform="translate(610, 22)">
-              <rect width="248" height="58" rx="12" fill="rgba(59, 130, 246, 0.10)" stroke="#3b82f6" stroke-width="1.4" />
-              <text x="15" y="23" fill="currentColor" font-size="11.5" font-weight="700">Functional Unit Output (f)</text>
-              <text x="15" y="41" fill="var(--text-secondary)" font-size="10.5">Any product, mass, energy, or service</text>
-            </g>
-
-            <g class="hero-flow-node" data-flow-stage="matrix" transform="translate(610, 104)">
-              <rect width="248" height="60" rx="12" fill="rgba(251, 113, 133, 0.09)" stroke="#fb7185" stroke-width="1.4" />
-              <text x="15" y="24" fill="currentColor" font-size="11.5" font-weight="700">Audit-Ready LCA Engine</text>
-              <text x="15" y="43" fill="var(--text-secondary)" font-size="10.5" font-family="var(--font-mono)">s = A⁻¹f · g = Bs · h = Cg</text>
-            </g>
-          </svg>
+          <article class="intro-pillar-card reveal reveal-delay-3">
+            <div class="intro-pillar-num">03</div>
+            <div>
+              <h3>Understand</h3>
+              <p>
+                Explore environmental impacts through transparent matrix LCA calculations across IPCC AR6, EF v3.1, and ReCiPe 2016, complete with Scope 1/2/3 breakdowns and uncertainty ranges.
+              </p>
+            </div>
+          </article>
         </div>
+      </div>
+    </section>
 
-        <div class="hero-flow-detail">
-          <div class="hero-flow-detail-text" id="hero-flow-description">
-            <strong>1. Inputs &amp; Sources:</strong> Add raw materials, energy, logistics, or service inputs—using your measured data or real EcoSpold / openLCA datasets.
+    <!-- 3. Interactive Live Flow-to-Matrix Pipeline (Deep Forest) -->
+    <section class="el-section section-forest" id="pipeline" data-nav-tone="dark" aria-label="Interactive matrix flow preview">
+      <div class="el-container">
+        <div class="pipeline-shell reveal">
+          <div class="pipeline-head">
+            <div>
+              <span class="el-eyebrow">Live Flow-to-Matrix Pipeline</span>
+              <h2 class="el-h2" style="font-size: clamp(1.75rem, 3.2vw, 2.55rem);">From Visual Process Graph to Exact Matrix Solve</h2>
+              <div id="hero-flow-subtitle" style="margin-top: 10px; font-size: 0.94rem; color: var(--el-on-dark-muted);">
+                Click any step below to see how your flow diagram turns into transparent matrix LCA math.
+              </div>
+            </div>
+
+            <div class="hero-flow-tabs" role="tablist" aria-label="Pipeline stages">
+              <button class="hero-flow-tab is-active" data-flow-stage="inputs" type="button" role="tab" aria-selected="true">1. Inputs</button>
+              <button class="hero-flow-tab" data-flow-stage="process" type="button" role="tab" aria-selected="false">2. Operations</button>
+              <button class="hero-flow-tab" data-flow-stage="product" type="button" role="tab" aria-selected="false">3. System &amp; FU</button>
+              <button class="hero-flow-tab" data-flow-stage="matrix" type="button" role="tab" aria-selected="false">4. Solve</button>
+            </div>
           </div>
-          <div class="hero-flow-formula" id="hero-flow-formula">Column j → Technosphere A</div>
+
+          <div class="pipeline-stage-grid">
+            <div class="hero-flow-visual">
+              <svg class="hero-flow-svg" viewBox="0 0 880 190" role="img" aria-label="Visual flow from materials and energy through process step to functional unit and LCA matrix equations">
+                <defs>
+                  <linearGradient id="conduit-mat" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#1E7550" stop-opacity="0.55" />
+                    <stop offset="100%" stop-color="#B7E47B" stop-opacity="0.95" />
+                  </linearGradient>
+                  <linearGradient id="conduit-out" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#B7E47B" stop-opacity="0.9" />
+                    <stop offset="100%" stop-color="#F6F5EF" stop-opacity="0.9" />
+                  </linearGradient>
+                  <linearGradient id="conduit-env" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#1E7550" stop-opacity="0.9" />
+                    <stop offset="100%" stop-color="#fb7185" stop-opacity="0.88" />
+                  </linearGradient>
+                  <marker id="pipe-arrow-lime" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#B7E47B" />
+                  </marker>
+                  <marker id="pipe-arrow-cream" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#F6F5EF" />
+                  </marker>
+                  <marker id="pipe-arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185" />
+                  </marker>
+                </defs>
+
+                <path class="hero-conduit-flow" d="M 192 50 C 248 50, 260 88, 314 88" fill="none" stroke="url(#conduit-mat)" stroke-width="2.6" marker-end="url(#pipe-arrow-lime)" />
+                <path class="hero-conduit-flow" d="M 192 138 C 248 138, 260 106, 314 106" fill="none" stroke="url(#conduit-mat)" stroke-width="2.6" marker-end="url(#pipe-arrow-lime)" />
+                <path class="hero-conduit-flow" d="M 502 88 C 550 88, 560 54, 608 54" fill="none" stroke="url(#conduit-out)" stroke-width="2.6" marker-end="url(#pipe-arrow-cream)" />
+                <path class="hero-conduit-flow" d="M 502 108 C 550 108, 560 138, 608 138" fill="none" stroke="url(#conduit-env)" stroke-width="2.4" marker-end="url(#pipe-arrow-rose)" />
+
+                <g class="hero-flow-node" data-flow-stage="inputs" transform="translate(18, 22)">
+                  <rect width="174" height="58" rx="14" fill="rgba(30, 117, 80, 0.24)" stroke="#B7E47B" stroke-width="1.5" />
+                  <circle cx="154" cy="18" r="4" fill="#B7E47B" />
+                  <text x="15" y="25" fill="#F6F5EF" font-size="12" font-weight="700">Materials &amp; Parts</text>
+                  <text x="15" y="43" fill="rgba(246,245,239,0.72)" font-size="10.5">BAFU / openLCA / custom</text>
+                </g>
+
+                <g class="hero-flow-node" data-flow-stage="inputs" transform="translate(18, 108)">
+                  <rect width="174" height="58" rx="14" fill="rgba(30, 117, 80, 0.24)" stroke="#B7E47B" stroke-width="1.5" />
+                  <circle cx="154" cy="18" r="4" fill="#B7E47B" />
+                  <text x="15" y="25" fill="#F6F5EF" font-size="12" font-weight="700">Energy &amp; Logistics</text>
+                  <text x="15" y="43" fill="rgba(246,245,239,0.72)" font-size="10.5">Live unit checking</text>
+                </g>
+
+                <g class="hero-flow-node" data-flow-stage="process" transform="translate(318, 58)">
+                  <rect width="184" height="76" rx="16" fill="rgba(16, 35, 29, 0.88)" stroke="#B7E47B" stroke-width="2" />
+                  <circle cx="164" cy="20" r="4.5" fill="#B7E47B" />
+                  <text x="16" y="28" fill="#F6F5EF" font-size="12.5" font-weight="700">Activity / Operation</text>
+                  <text x="16" y="47" fill="rgba(246,245,239,0.74)" font-size="10.5">Production, service, use, EoL</text>
+                  <text x="16" y="63" fill="#B7E47B" font-size="10" font-family="ui-monospace, monospace">balance · parameters</text>
+                </g>
+
+                <g class="hero-flow-node" data-flow-stage="product" transform="translate(612, 22)">
+                  <rect width="248" height="60" rx="14" fill="rgba(246, 245, 239, 0.1)" stroke="rgba(246, 245, 239, 0.72)" stroke-width="1.5" />
+                  <circle cx="228" cy="18" r="4" fill="#F6F5EF" />
+                  <text x="16" y="25" fill="#F6F5EF" font-size="12" font-weight="700">Functional Unit Output (f)</text>
+                  <text x="16" y="44" fill="rgba(246,245,239,0.74)" font-size="10.5">Any product, mass, energy, or service</text>
+                </g>
+
+                <g class="hero-flow-node" data-flow-stage="matrix" transform="translate(612, 106)">
+                  <rect width="248" height="62" rx="14" fill="rgba(251, 113, 133, 0.12)" stroke="#fb7185" stroke-width="1.5" />
+                  <circle cx="228" cy="18" r="4" fill="#fb7185" />
+                  <text x="16" y="26" fill="#F6F5EF" font-size="12" font-weight="700">Audit-Ready LCA Engine</text>
+                  <text x="16" y="45" fill="#B7E47B" font-size="10.8" font-family="ui-monospace, monospace">s = A⁻¹f · g = Bs · h = Cg</text>
+                </g>
+              </svg>
+            </div>
+
+            <div class="pipeline-math-card" aria-label="Live matrix equation breakdown">
+              <div class="pipeline-eq-row is-highlighted" data-eq-stage="inputs">
+                <span>A[:, j] ← Flow Inputs</span>
+                <span class="pipeline-eq-badge">Technosphere</span>
+              </div>
+              <div class="pipeline-eq-row" data-eq-stage="process">
+                <span>a_ij = flow_ij / ref_j</span>
+                <span class="pipeline-eq-badge">Scaling Basis</span>
+              </div>
+              <div class="pipeline-eq-row" data-eq-stage="product">
+                <span>f = [0, …, FU, …]ᵀ</span>
+                <span class="pipeline-eq-badge">Demand Vector</span>
+              </div>
+              <div class="pipeline-eq-row" data-eq-stage="matrix">
+                <span>s = A⁻¹f · g = Bs · h = Cg</span>
+                <span class="pipeline-eq-badge">Impact Solve</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-flow-detail">
+            <div class="hero-flow-detail-text" id="hero-flow-description">
+              <strong>1. Inputs &amp; Sources:</strong> Add raw materials, energy, logistics, or service inputs—using your measured data or real EcoSpold / openLCA datasets.
+            </div>
+            <div class="hero-flow-formula" id="hero-flow-formula">Column j → Technosphere A</div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="starting-structures">
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; flex-wrap: wrap;">
-        <div>
-          <h2 style="margin: 0; font-size: 1.25rem;">Choose a Starting Structure</h2>
-          <p style="margin: 4px 0 0; font-size: 0.85rem; color: var(--text-secondary);">
-            Ready-to-edit lifecycle skeletons for any product, facility, logistics network, recycling loop, or service.
+    <!-- 4. Starting Structures (Warm Off-White) -->
+    <section class="el-section section-light" id="starting-structures" data-nav-tone="light">
+      <div class="el-container">
+        <div class="section-header-row reveal">
+          <div>
+            <span class="el-eyebrow">Universal Skeletons</span>
+            <h2 class="el-h2">Choose a Starting Structure</h2>
+            <p class="el-lead" style="color: var(--el-on-light-muted);">
+              Ready-to-edit lifecycle skeletons for any product, facility, logistics network, recycling loop, or service.
+            </p>
+          </div>
+          <span class="el-mono-pill" id="blueprint-status">Loading structures...</span>
+        </div>
+
+        <div class="template-grid" id="blueprint-grid"></div>
+      </div>
+    </section>
+
+    <!-- 5. How EcoLens Works (Almost-Black) -->
+    <section class="el-section section-ink" id="how-it-works" data-nav-tone="dark">
+      <div class="el-container">
+        <div class="section-header-row reveal">
+          <div>
+            <span class="el-eyebrow">Workflow</span>
+            <h2 class="el-h2">How EcoLens Works</h2>
+            <p class="el-lead" style="color: var(--el-on-dark-muted);">
+              Three transparent steps from lifecycle boundary to verifiable, audit-ready results.
+            </p>
+          </div>
+        </div>
+
+        <div class="steps-timeline">
+          <article class="step-editorial-card reveal reveal-delay-1">
+            <span class="step-num-badge">Step 01 · Pick Structure</span>
+            <h3>Pick Structure</h3>
+            <p>
+              Start with Cradle-to-Gate, Cradle-to-Grave, Gate-to-Gate, Circular, or Service lifecycle structures—or open a clean custom canvas and drag blocks from the Library.
+            </p>
+          </article>
+
+          <article class="step-editorial-card reveal reveal-delay-2">
+            <span class="step-num-badge">Step 02 · Enter Your Data</span>
+            <h3>Enter Your Data</h3>
+            <p>
+              Add measured flow quantities directly on edges, import CSV or Excel inventory tables, define parameters, or connect environmental datasets from EcoSpold &amp; openLCA.
+            </p>
+          </article>
+
+          <article class="step-editorial-card reveal reveal-delay-3">
+            <span class="step-num-badge">Step 03 · Calculate &amp; Verify</span>
+            <h3>Calculate &amp; Verify</h3>
+            <p>
+              Analyse environmental hotspots, inspect interactive Sankey diagrams, review Scope 1/2/3 breakdowns, run Monte Carlo uncertainty ranges, and inspect every matrix equation.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Verified Capabilities / Features (Warm Off-White) -->
+    <section class="el-section section-light" id="features" data-nav-tone="light">
+      <div class="el-container">
+        <div class="section-header-row reveal">
+          <div>
+            <span class="el-eyebrow">Platform Capabilities</span>
+            <h2 class="el-h2">Scientific Rigor Without Black Boxes</h2>
+            <p class="el-lead" style="color: var(--el-on-light-muted);">
+              Every capability shown below runs natively inside EcoLens’s matrix engine and interactive workspace.
+            </p>
+          </div>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h4a3 3 0 0 1 3 3V14"/></svg>
+            </div>
+            <h3>Visual LCA Modelling</h3>
+            <p>Drag, connect, nest sub-diagrams, edit edge amounts inline, and model multi-output co-products with physical or economic allocation.</p>
+          </article>
+
+          <article class="feature-card reveal reveal-delay-1">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
+            </div>
+            <h3>EcoSpold &amp; openLCA Integration</h3>
+            <p>Search indexed EcoSpold v1 &amp; openLCA unit processes, inspect exchanges and DQI scores, and solve upstream product systems directly.</p>
+          </article>
+
+          <article class="feature-card reveal reveal-delay-2">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 14 4-4 4 3 5-6"/></svg>
+            </div>
+            <h3>Transparent Matrix Solver</h3>
+            <p>Inspect every value in the Technosphere A, Biosphere B, Characterization C, scaling vector s = A⁻¹f, and missing-factor notices.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+            </div>
+            <h3>Environmental Impact Analysis</h3>
+            <p>Evaluate 24 built-in impact methods across IPCC AR6, EF v3.1, and ReCiPe 2016 with optional normalization and weighting sets.</p>
+          </article>
+
+          <article class="feature-card reveal reveal-delay-1">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+            </div>
+            <h3>Process Hotspot Analysis</h3>
+            <p>Rank contributing processes and flows, identify avoided substitution credits, and compare baseline vs. alternative scenarios side by side.</p>
+          </article>
+
+          <article class="feature-card reveal reveal-delay-2">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h5c4 0 4 12 8 12h5"/><path d="M3 18h5c4 0 4-12 8-12h5"/></svg>
+            </div>
+            <h3>Sankey Diagrams</h3>
+            <p>Visualize cumulative environmental burden flowing across upstream extraction, utilities, operations, and end-of-life stages.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/></svg>
+            </div>
+            <h3>Scope 1, 2 &amp; 3 Analysis</h3>
+            <p>Automatically classify direct on-site operational emissions, purchased grid electricity/heat, and upstream/downstream value-chain burdens.</p>
+          </article>
+
+          <article class="feature-card reveal reveal-delay-1">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16c2-6 6-10 11-9"/></svg>
+            </div>
+            <h3>Monte Carlo &amp; Sensitivity</h3>
+            <p>Propagate Pedigree DQI uncertainty and run one-at-a-time tornado parameter sweeps to test result robustness.</p>
+          </article>
+
+          <article class="feature-card reveal reveal-delay-2">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+            </div>
+            <h3>CSV / Excel / JSON Import</h3>
+            <p>Bring structured inventory spreadsheets, parameter sweeps, or full EcoLens project JSON diagrams straight onto the live canvas.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Worked Example Studies Carousel (Light Gray Tint) -->
+    <section class="el-section section-tint" id="starter-templates" data-nav-tone="light">
+      <div class="el-container">
+        <div class="section-header-row reveal">
+          <div>
+            <span class="el-eyebrow">Reference Models</span>
+            <h2 class="el-h2">Worked Example Studies</h2>
+            <p class="el-lead" style="color: var(--el-on-light-muted);">
+              Complete reference models to explore EcoLens calculations before building your own.
+            </p>
+          </div>
+          <div class="carousel-header-actions">
+            <span class="el-mono-pill" id="template-status">Loading examples...</span>
+            <button class="carousel-nav-btn" id="btn-examples-prev" type="button" aria-label="Scroll examples left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <button class="carousel-nav-btn" id="btn-examples-next" type="button" aria-label="Scroll examples right">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="examples-carousel" id="template-grid" aria-label="Worked example studies carousel"></div>
+      </div>
+    </section>
+
+    <!-- 8. Domain Knowledge & FAQ (Warm Off-White) -->
+    <section class="el-section section-light" id="knowledge" data-nav-tone="light">
+      <div class="el-container knowledge-grid">
+        <div class="reveal">
+          <span class="el-eyebrow">Methodology &amp; Reference</span>
+          <h2 class="el-h2">Clarity Across ISO LCA Concepts</h2>
+          <p class="el-lead" style="color: var(--el-on-light-muted);">
+            Every term in the EcoLens workspace corresponds cleanly to matrix LCA definitions and documented mass/energy rules.
           </p>
+          <div style="margin-top: 26px; display: flex; flex-wrap: wrap; gap: 12px;">
+            <button class="el-btn el-btn-emerald" id="btn-knowledge-glossary" type="button">Open Full LCA Glossary</button>
+            <a class="el-btn el-btn-outline-light" href="/app.html">Try Guided Checklist</a>
+          </div>
         </div>
-        <span style="font-size: 0.84rem; color: var(--text-muted);" id="blueprint-status">Loading structures...</span>
+
+        <div class="faq-list reveal reveal-delay-1" id="faq-accordion">
+          <article class="faq-item is-open">
+            <button class="faq-trigger" type="button" aria-expanded="true">
+              <span>How do Functional Unit (FU) and scaling vector s = A⁻¹f work?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-panel">
+              <div class="faq-panel-inner">
+                <div class="faq-panel-body">
+                  The Functional Unit defines the quantified reference output delivered by your product system (for example, 1 t granular urea or 1 kWh grid electricity). EcoLens places that demand in vector <code>f</code> and solves <code>s = A⁻¹f</code> so every upstream material, utility, and transport step scales automatically—including loops and avoided substitution credits.
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false">
+              <span>How does EcoLens separate GHG Scope 1, Scope 2, and Scope 3?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-panel">
+              <div class="faq-panel-inner">
+                <div class="faq-panel-body">
+                  Direct on-site emissions from operational facilities are classified as Scope 1, purchased grid electricity and thermal energy inputs fall under Scope 2, and upstream material supply chains, logistics, use phase, and end-of-life stages resolve to Scope 3—computed dynamically from node stages and exchange classifications.
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false">
+              <span>What happens if an elementary flow has no characterization factor?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-panel">
+              <div class="faq-panel-inner">
+                <div class="faq-panel-body">
+                  Instead of silently dropping uncharacterized exchanges to zero, EcoLens checks every solved inventory flow against the active impact method (IPCC AR6, EF v3.1, or ReCiPe 2016) and surfaces explicit warnings in Results and Show-the-Math whenever characterization factors are missing.
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false">
+              <span>How are mass balances, unit conversions, and uncertainty handled?</span>
+              <span class="faq-plus" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-panel">
+              <div class="faq-panel-inner">
+                <div class="faq-panel-body">
+                  Convertible physical units (kg, t, g, kWh, MJ, m³, tkm) are resolved automatically via Pint with explicit mismatch errors rather than silent raw-number fallbacks. Mass and energy conservation checks run continuously per process box, while 5-criterion Pedigree DQI scores drive Monte Carlo confidence intervals.
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
       </div>
-      <div class="template-grid" id="blueprint-grid"></div>
     </section>
 
-    <section id="how-it-works">
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; flex-wrap: wrap;">
-        <h2 style="margin: 0; font-size: 1.2rem;">How EcoLens Works</h2>
-        <span style="font-size: 0.84rem; color: var(--text-muted);">Three simple steps from structure to audit-ready results</span>
-      </div>
-      <div class="hero-steps-grid" style="font-size: 0.86rem;">
-        <div class="card glass-surface glass-spotlight" style="border-left: 3px solid var(--material);">
-          <span class="step-card-badge" style="color: var(--material);">Step 01 · Pick Structure</span>
-          <strong style="display: block; font-size: 0.98rem; margin-bottom: 6px;">Start Simple &amp; Generic</strong>
-          <span style="color: var(--text-secondary); line-height: 1.5; display: block;">
-            Open a Cradle-to-Gate, Cradle-to-Grave, Gate-to-Gate, Circular, or Service skeleton—or add blocks cleanly from the Library.
-          </span>
-        </div>
-        <div class="card glass-surface glass-spotlight" style="border-left: 3px solid var(--energy);">
-          <span class="step-card-badge" style="color: var(--energy);">Step 02 · Enter Your Data</span>
-          <strong style="display: block; font-size: 0.98rem; margin-bottom: 6px;">Double-Click &amp; Link Databases</strong>
-          <span style="color: var(--text-secondary); line-height: 1.5; display: block;">
-            Type measured flow quantities right on flow pills, import CSV/Excel tables, or pull real processes from BAFU-2026 &amp; openLCA.
-          </span>
-        </div>
-        <div class="card glass-surface glass-spotlight" style="border-left: 3px solid var(--emission);">
-          <span class="step-card-badge" style="color: var(--emission);">Step 03 · Calculate &amp; Verify</span>
-          <strong style="display: block; font-size: 0.98rem; margin-bottom: 6px;">Inspect Hotspots &amp; Equations</strong>
-          <span style="color: var(--text-secondary); line-height: 1.5; display: block;">
-            Review process hotspots, Sankey diagrams, Scope 1/2/3 breakdowns, Monte Carlo ranges, and inspect every matrix number.
-          </span>
-        </div>
-      </div>
-    </section>
+    <!-- 9. Final Call-to-Action & Footer (Deep Forest to Ink) -->
+    <section class="section-cta-dark" id="cta" data-nav-tone="dark">
+      <svg class="cta-orbit-bg" viewBox="0 0 1440 680" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <g transform="translate(720, 330)">
+          <circle class="cta-orbit-ring" r="210" fill="none" stroke="rgba(183, 228, 123, 0.22)" stroke-width="1.2" stroke-dasharray="6 14" />
+          <circle class="cta-orbit-ring-rev" r="340" fill="none" stroke="rgba(30, 117, 80, 0.36)" stroke-width="1.4" stroke-dasharray="10 18" />
+          <circle r="480" fill="none" stroke="rgba(246, 245, 239, 0.08)" stroke-width="1" />
+          <circle cx="210" cy="0" r="4.5" fill="#B7E47B" />
+          <circle cx="-240" cy="240" r="5" fill="#1E7550" />
+          <circle cx="340" cy="0" r="4" fill="#F6F5EF" opacity="0.65" />
+        </g>
+      </svg>
 
-    <section id="starter-templates">
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; flex-wrap: wrap;">
-        <div>
-          <h2 style="margin: 0; font-size: 1.2rem;">Worked Example Studies</h2>
-          <p style="margin: 4px 0 0; font-size: 0.84rem; color: var(--text-secondary);">
-            Complete reference models to explore EcoLens calculations before building your own.
+      <div class="el-container">
+        <div class="cta-card reveal">
+          <span class="el-eyebrow">Ready to Model</span>
+          <h2>Make Better Decisions.<br />Build a More Sustainable Future.</h2>
+          <p>
+            Start exploring environmental impact through transparent, data-driven Life Cycle Assessment.
           </p>
+          <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 8px;">
+            <button class="el-btn el-btn-lime" id="btn-cta-start" type="button">Start Your LCA →</button>
+            <a class="el-btn el-btn-outline-dark" href="/app.html">Open Editor</a>
+          </div>
         </div>
-        <span style="font-size: 0.84rem; color: var(--text-muted);" id="template-status">Loading examples...</span>
-      </div>
-      <div class="template-grid" id="template-grid"></div>
-    </section>
 
-    <footer class="landing-footer glass-surface">
-      <span>Transparent visual LCA workspace — built for every use case, zero hidden factors.</span>
-      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <button class="btn btn-sm" id="btn-footer-glossary" type="button">LCA Glossary</button>
-        <a class="btn btn-primary btn-sm" href="/app.html">Launch Canvas →</a>
+        <footer class="landing-footer-bar">
+          <span>ECO Lens · Transparent visual LCA workspace — zero hidden factors.</span>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <button class="el-btn el-btn-sm el-btn-outline-dark" id="btn-footer-glossary" type="button">LCA Glossary</button>
+            <a class="el-btn el-btn-sm el-btn-lime" href="/app.html">Launch Canvas →</a>
+          </div>
+        </footer>
       </div>
-    </footer>
+    </section>
   </main>
 
-  <script type="module" src="/js/landing.js?v=20261206"></script>
+  <script type="module" src="/js/landing.js?v=20261208"></script>
 </body>
 </html>

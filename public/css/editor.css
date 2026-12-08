@@ -112,6 +112,15 @@
   z-index: 0;
 }
 
+.flow-node[data-type="boundary"].is-selected {
+  pointer-events: auto;
+  cursor: move;
+  border-style: solid;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22);
+  z-index: 1;
+}
+
 .flow-node[data-type="boundary"].is-foreground {
   border-color: rgba(251, 113, 133, 0.7);
   background: rgba(251, 113, 133, 0.05);
@@ -136,6 +145,79 @@
   pointer-events: auto;
   cursor: move;
   box-shadow: var(--shadow-sm);
+  z-index: 2;
+}
+
+.flow-node[data-type="boundary"].is-selected .boundary-badge {
+  border-color: var(--accent);
+}
+
+.boundary-drag-strip {
+  position: absolute;
+  pointer-events: auto;
+  cursor: move;
+}
+
+.boundary-drag-top {
+  top: -8px;
+  left: 0;
+  right: 0;
+  height: 24px;
+}
+
+.boundary-drag-right {
+  top: 0;
+  right: -8px;
+  bottom: 14px;
+  width: 16px;
+}
+
+.boundary-drag-bottom {
+  left: 0;
+  right: 14px;
+  bottom: -8px;
+  height: 16px;
+}
+
+.boundary-drag-left {
+  top: 0;
+  left: -8px;
+  bottom: 0;
+  width: 16px;
+}
+
+.boundary-resize-handle {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-strong);
+  pointer-events: auto;
+  cursor: nwse-resize;
+  opacity: 0.55;
+  transition: opacity 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  z-index: 2;
+}
+
+.boundary-resize-handle::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid var(--text-secondary);
+  border-bottom: 2px solid var(--text-secondary);
+}
+
+.flow-node[data-type="boundary"]:hover .boundary-resize-handle,
+.flow-node[data-type="boundary"].is-selected .boundary-resize-handle,
+.boundary-resize-handle:hover {
+  opacity: 1;
+  border-color: var(--accent);
 }
 
 .flow-node-body {
@@ -457,6 +539,10 @@
 }
 
 :root[data-theme="light"] .boundary-badge {
+  background: #ffffff;
+}
+
+:root[data-theme="light"] .boundary-resize-handle {
   background: #ffffff;
 }
 

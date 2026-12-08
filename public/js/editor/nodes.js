@@ -103,9 +103,18 @@ export function renderNodes({
     });
 
     if (isBoundary) {
-      el.innerHTML = `<div class="boundary-badge">${escapeHtml(node.name)}</div>`;
-      el.querySelector(".boundary-badge").addEventListener("mousedown", (event) => {
+      el.innerHTML = `
+        <div class="boundary-drag-strip boundary-drag-top" title="Drag to move boundary"></div>
+        <div class="boundary-drag-strip boundary-drag-right" title="Drag to move boundary"></div>
+        <div class="boundary-drag-strip boundary-drag-bottom" title="Drag to move boundary"></div>
+        <div class="boundary-drag-strip boundary-drag-left" title="Drag to move boundary"></div>
+        <div class="boundary-badge">${escapeHtml(node.name)}</div>
+        <div class="boundary-resize-handle" title="Drag to resize boundary"></div>
+      `;
+
+      el.addEventListener("mousedown", (event) => {
         if (event.button !== 0) return;
+        if (event.target.closest(".boundary-resize-handle")) return;
         event.stopPropagation();
         store.select("node", node.id);
 
@@ -147,6 +156,51 @@ export function renderNodes({
         window.addEventListener("mousemove", onMouseMove);
         window.addEventListener("mouseup", onMouseUp);
       });
+
+      el.querySelector(".boundary-resize-handle").addEventListener("mousedown", (event) => {
+        if (event.button !== 0) return;
+        event.stopPropagation();
+        store.select("node", node.id);
+
+        const startMouseX = event.clientX;
+        const startMouseY = event.clientY;
+        const startW = node.width || 420;
+        const startH = node.height || 260;
+        let resized = false;
+
+        const onMouseMove = (moveEvent) => {
+          const scale = getScale();
+          const dx = (moveEvent.clientX - startMouseX) / scale;
+          const dy = (moveEvent.clientY - startMouseY) / scale;
+          if (Math.abs(dx) > 2 || Math.abs(dy) > 2) resized = true;
+          node.width = Math.max(120, Math.round((startW + dx) / 10) * 10);
+          node.height = Math.max(100, Math.round((startH + dy) / 10) * 10);
+          el.style.width = `${node.width}px`;
+          el.style.height = `${node.height}px`;
+        };
+
+        const onMouseUp = () => {
+          window.removeEventListener("mousemove", onMouseMove);
+          window.removeEventListener("mouseup", onMouseUp);
+          if (resized) {
+            const finalW = node.width;
+            const finalH = node.height;
+            node.width = startW;
+            node.height = startH;
+            store.mutate((draft) => {
+              const target = draft.nodes.find((n) => n.id === node.id);
+              if (target) {
+                target.width = finalW;
+                target.height = finalH;
+              }
+            });
+          }
+        };
+
+        window.addEventListener("mousemove", onMouseMove);
+        window.addEventListener("mouseup", onMouseUp);
+      });
+
       (boundariesLayer || layer).appendChild(el);
       continue;
     }

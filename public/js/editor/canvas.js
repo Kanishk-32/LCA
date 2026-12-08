@@ -1,6 +1,6 @@
 import { store } from "../state.js?v=20261206";
 import { renderEdges } from "./edges.js?v=20261206";
-import { NODE_HEIGHT, NODE_WIDTH, renderNodes } from "./nodes.js?v=20261206";
+import { NODE_HEIGHT, NODE_WIDTH, renderNodes } from "./nodes.js?v=20261208";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 

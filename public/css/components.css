@@ -485,11 +485,46 @@
   overflow: hidden;
 }
 
+.db-sources-shell {
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.db-sources-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  flex-wrap: wrap;
+}
+
+.db-sources-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.db-sources-summary strong {
+  color: var(--text-primary);
+}
+
 .db-sources-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  flex-shrink: 0;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--border);
+  max-height: 150px;
+  overflow-y: auto;
 }
 
 .db-source-pill {
@@ -497,12 +532,32 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 5px 10px;
+  padding: 4px 9px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg-subtle);
-  font-size: 0.76rem;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-primary);
+  font-size: 0.74rem;
   max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-align: left;
+}
+
+button.db-source-pill {
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+button.db-source-pill:hover {
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+button.db-source-pill.is-active {
+  border-color: var(--accent);
+  background: rgba(139, 92, 246, 0.18);
 }
 
 .db-source-pill.is-pending {
@@ -524,16 +579,16 @@
 }
 
 .db-toolbar > .select {
-  flex: 1 1 140px;
+  flex: 1 1 150px;
   min-width: 0;
 }
 
 .db-split {
-  flex: 1;
-  min-height: 0;
+  flex: 1 1 auto;
+  min-height: 280px;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(250px, 0.95fr) minmax(0, 1.85fr);
+  grid-template-columns: minmax(270px, 0.95fr) minmax(0, 1.85fr);
   gap: 12px;
 }
 
@@ -554,6 +609,15 @@
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
   background: rgba(20, 18, 36, 0.75);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.db-detail-header .badge {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .db-tabs {
@@ -570,13 +634,17 @@
 .db-detail-scroll {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 12px;
+  overflow-wrap: anywhere;
 }
 
 .db-proc-row {
   width: 100%;
+  min-width: 0;
+  overflow: hidden;
   text-align: left;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.02);
@@ -586,6 +654,7 @@
   margin-bottom: 6px;
   cursor: pointer;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
@@ -650,6 +719,8 @@
   border-radius: var(--radius-sm);
   padding: 9px 11px;
   background: rgba(255, 255, 255, 0.03);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 900px) {

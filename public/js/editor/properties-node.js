@@ -89,7 +89,7 @@ export function renderNodeProperties(panel, titleEl, clearBtn, nodeId, handlers 
           ${
             node.sub_diagram?.provider_meta
               ? `
-            <div style="padding: 7px 9px; border-radius: var(--radius-sm); border: 1px solid var(--brand); background: var(--brand-soft); font-size: 0.76rem; display: grid; gap: 4px;">
+            <div style="padding: 7px 9px; border-radius: var(--radius-sm); border: 1px solid var(--brand); background: var(--brand-soft); font-size: 0.76rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; overflow-wrap: anywhere; word-break: break-word;">
               <strong>${escapeHtml(node.sub_diagram.provider_meta.name)}</strong>
               <span style="color: var(--text-secondary);">
                 ${escapeHtml(node.sub_diagram.provider_meta.db_id)} · ${escapeHtml(node.sub_diagram.provider_meta.geography || "GLO")} · Ref: 1 ${escapeHtml(node.sub_diagram.provider_meta.unit || "kg")}
@@ -309,11 +309,11 @@ export function renderNodeProperties(panel, titleEl, clearBtn, nodeId, handlers 
       dbResultsEl.innerHTML = hits
         .map(
           (h) => `
-          <div style="padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-surface);display:grid;gap:4px;">
-            <div style="font-size:0.76rem;font-weight:650;line-height:1.25;">${escapeHtml(h.name)}</div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:0.7rem;color:var(--text-secondary);">
-              <span>${escapeHtml(h.db_id)} · ${escapeHtml(h.geography || "GLO")} · ${escapeHtml(h.unit)}</span>
-              <button class="btn btn-sm btn-primary" data-link-db="${escapeHtml(h.db_id)}" data-link-proc="${escapeHtml(h.process_id)}" data-link-name="${escapeHtml(h.name)}" type="button" style="height:24px;padding:0 8px;font-size:0.72rem;">Link</button>
+          <div style="padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-surface);display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0;">
+            <div style="font-size:0.76rem;font-weight:650;line-height:1.25;overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(h.name)}</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:0.7rem;color:var(--text-secondary);min-width:0;">
+              <span style="min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(`${h.db_id} · ${h.geography || "GLO"} · ${h.unit}`)}">${escapeHtml(h.db_id)} · ${escapeHtml(h.geography || "GLO")} · ${escapeHtml(h.unit)}</span>
+              <button class="btn btn-sm btn-primary" data-link-db="${escapeHtml(h.db_id)}" data-link-proc="${escapeHtml(h.process_id)}" data-link-name="${escapeHtml(h.name)}" type="button" style="height:24px;padding:0 8px;font-size:0.72rem;flex-shrink:0;">Link</button>
             </div>
           </div>
         `
