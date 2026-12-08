@@ -6,11 +6,5 @@
       "includeFiles": "{data/**,docs/**,src/**}",
       "excludeFiles": "{tests/**,data/databases/**,data/external/**,.venv/**}"
     }
-  },
-  "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/index.py"
-    }
-  ]
+  }
 }
