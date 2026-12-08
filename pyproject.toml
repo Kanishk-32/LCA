@@ -7,6 +7,7 @@ name = "ecolens"
 version = "0.1.0"
 description = "Visual, flow-based Life Cycle Assessment (LCA) platform"
 readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.9"
 dependencies = [
     "fastapi",
