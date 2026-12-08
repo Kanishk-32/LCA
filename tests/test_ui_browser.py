@@ -173,6 +173,12 @@ class _BrowserSession:
         self.wait_for(f"document.querySelector({json.dumps(selector)})")
         self.eval_js(f"document.querySelector({json.dumps(selector)}).click()")
 
+    def drag(self, x1: float, y1: float, x2: float, y2: float) -> None:
+        self._cmd("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x1, "y": y1, "button": "left", "clickCount": 1})
+        self._cmd("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": (x1 + x2) / 2, "y": (y1 + y2) / 2, "button": "left"})
+        self._cmd("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x2, "y": y2, "button": "left"})
+        self._cmd("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": x2, "y": y2, "button": "left", "clickCount": 1})
+
     def close(self) -> None:
         for sock in (getattr(self, "_ws", None), getattr(self, "_browser_ws", None)):
             if sock is not None:
@@ -339,4 +345,187 @@ def test_avoided_credit_negative_scaling_and_zero_factor_warning_in_browser(
     warn_text = browser.eval_js("document.getElementById('results-overlay').innerText")
     assert "⚠" in warn_text
     assert "characterization factor" in warn_text
+    assert not browser.exceptions
+
+
+def test_databases_modal_layout_and_database_filter_in_browser(
+    live_server_url: str,
+    browser: _BrowserSession,
+) -> None:
+    browser.goto(f"{live_server_url}/app.html?blueprint=cradle_to_gate")
+    browser.wait_for("window.__ECOLENS_READY__ === true")
+
+    browser.click("#btn-databases")
+    browser.wait_for("document.querySelectorAll('#db-process-list .db-proc-row').length > 0")
+
+    # Sources strip starts collapsed so the split explorer keeps full height
+    metrics = browser.eval_js(
+        """(() => {
+          const split = document.querySelector('.db-split')?.getBoundingClientRect();
+          const list = document.querySelector('.db-list-pane')?.getBoundingClientRect();
+          const detail = document.querySelector('.db-detail-pane')?.getBoundingClientRect();
+          const strip = document.querySelector('#db-sources-strip');
+          const dbOpts = document.querySelectorAll('#db-filter-db option').length;
+          return {
+            splitH: split ? split.height : 0,
+            listH: list ? list.height : 0,
+            detailH: detail ? detail.height : 0,
+            stripHidden: strip ? strip.classList.contains('hidden') : false,
+            dbOpts,
+          };
+        })()"""
+    )
+    assert metrics["stripHidden"] is True
+    assert metrics["splitH"] >= 280
+    assert metrics["listH"] >= 280
+    assert metrics["detailH"] >= 280
+    assert metrics["dbOpts"] >= 2
+
+    # Expanding sources stays bounded and keeps the split pane tall
+    browser.click("#db-sources-toggle")
+    browser.wait_for("!document.querySelector('#db-sources-strip').classList.contains('hidden')")
+    expanded = browser.eval_js(
+        """(() => {
+          const shell = document.querySelector('.db-sources-shell')?.getBoundingClientRect();
+          const split = document.querySelector('.db-split')?.getBoundingClientRect();
+          return { shellH: shell ? shell.height : 0, splitH: split ? split.height : 0 };
+        })()"""
+    )
+    assert expanded["shellH"] <= 220
+    assert expanded["splitH"] >= 240
+
+    # Filtering by database updates the process list cleanly
+    target_db = browser.eval_js(
+        "Array.from(document.querySelectorAll('#db-filter-db option')).find(o => o.value)?.value || ''"
+    )
+    assert target_db
+    browser.eval_js(
+        f"(() => {{ const s = document.getElementById('db-filter-db'); s.value = {json.dumps(target_db)}; s.dispatchEvent(new Event('change')); }})()"
+    )
+    browser.wait_for("document.querySelectorAll('#db-process-list .db-proc-row').length > 0")
+    row_dbs = browser.eval_js(
+        "Array.from(document.querySelectorAll('#db-process-list .db-proc-row')).map(el => el.dataset.dbId)"
+    )
+    assert row_dbs and all(d == target_db for d in row_dbs)
+    overflow_check = browser.eval_js(
+        """(() => {
+          const list = document.querySelector('#db-process-list');
+          const detail = document.querySelector('#db-detail-pane');
+          return {
+            listOverflow: list.scrollWidth > list.clientWidth + 1,
+            detailOverflow: detail.scrollWidth > detail.clientWidth + 1,
+          };
+        })()"""
+    )
+    assert overflow_check["listOverflow"] is False
+    assert overflow_check["detailOverflow"] is False
+    assert not browser.exceptions
+
+
+def test_system_boundary_is_movable_and_resizable_in_browser(
+    live_server_url: str,
+    browser: _BrowserSession,
+) -> None:
+    browser.goto(f"{live_server_url}/app.html?template=granular_urea_boundaries")
+    browser.wait_for("window.__ECOLENS_READY__ === true")
+    browser.wait_for("document.querySelectorAll('#canvas-boundaries-layer .flow-node[data-type=\"boundary\"]').length >= 2")
+
+    # Grab the left drag strip of fg_boundary and move it
+    before = browser.eval_js(
+        """(() => {
+          const el = document.querySelector('#canvas-boundaries-layer .flow-node[data-node-id="fg_boundary"]');
+          const strip = el.querySelector('.boundary-drag-left').getBoundingClientRect();
+          return {
+            x: parseFloat(el.style.left),
+            y: parseFloat(el.style.top),
+            w: parseFloat(el.style.width),
+            h: parseFloat(el.style.height),
+            sx: strip.left + strip.width / 2,
+            sy: strip.top + strip.height / 2,
+          };
+        })()"""
+    )
+    browser.drag(before["sx"], before["sy"], before["sx"] + 60, before["sy"] + 40)
+    after_move = browser.eval_js(
+        """(() => {
+          const el = document.querySelector('#canvas-boundaries-layer .flow-node[data-node-id="fg_boundary"]');
+          const resize = el.querySelector('.boundary-resize-handle').getBoundingClientRect();
+          const badge = el.querySelector('.boundary-badge').getBoundingClientRect();
+          return {
+            x: parseFloat(el.style.left),
+            y: parseFloat(el.style.top),
+            selected: el.classList.contains('is-selected'),
+            rx: resize.left + resize.width / 2,
+            ry: resize.top + resize.height / 2,
+            bx: badge.left + badge.width / 2,
+            by: badge.top + badge.height / 2,
+          };
+        })()"""
+    )
+    assert after_move["selected"] is True
+    assert after_move["x"] > before["x"]
+    assert after_move["y"] > before["y"]
+
+    # Also drag via the badge
+    browser.drag(after_move["bx"], after_move["by"], after_move["bx"] + 40, after_move["by"] + 30)
+    after_badge_move = browser.eval_js(
+        """(() => {
+          const el = document.querySelector('#canvas-boundaries-layer .flow-node[data-node-id="fg_boundary"]');
+          const resize = el.querySelector('.boundary-resize-handle').getBoundingClientRect();
+          return {
+            x: parseFloat(el.style.left),
+            y: parseFloat(el.style.top),
+            rx: resize.left + resize.width / 2,
+            ry: resize.top + resize.height / 2,
+          };
+        })()"""
+    )
+    assert after_badge_move["x"] > after_move["x"]
+    assert after_badge_move["y"] > after_move["y"]
+
+    # Resize fg_boundary via its bottom-right handle
+    browser.drag(after_badge_move["rx"], after_badge_move["ry"], after_badge_move["rx"] + 50, after_badge_move["ry"] + 40)
+    after_resize = browser.eval_js(
+        """(() => {
+          const el = document.querySelector('#canvas-boundaries-layer .flow-node[data-node-id="fg_boundary"]');
+          return { w: parseFloat(el.style.width), h: parseFloat(el.style.height) };
+        })()"""
+    )
+    assert after_resize["w"] > before["w"]
+    assert after_resize["h"] > before["h"]
+
+    # Newly added boundary on a blueprint is selected and movable from its interior
+    browser.goto(f"{live_server_url}/app.html?blueprint=cradle_to_gate")
+    browser.wait_for("window.__ECOLENS_READY__ === true")
+    browser.eval_js(
+        """(() => {
+          const btn = Array.from(document.querySelectorAll('#library-panel .palette-item')).find(b => /boundary/i.test(b.textContent));
+          if (!btn) throw new Error('System boundary button not found in library');
+          btn.click();
+        })()"""
+    )
+    browser.wait_for("document.querySelectorAll('#canvas-boundaries-layer .flow-node[data-type=\"boundary\"]').length === 1")
+    new_b = browser.eval_js(
+        """(() => {
+          const el = document.querySelector('#canvas-boundaries-layer .flow-node[data-type="boundary"]');
+          const rect = el.getBoundingClientRect();
+          return {
+            x: parseFloat(el.style.left),
+            y: parseFloat(el.style.top),
+            cx: rect.left + rect.width / 2,
+            cy: rect.top + rect.height / 2,
+            selected: el.classList.contains('is-selected'),
+          };
+        })()"""
+    )
+    assert new_b["selected"] is True
+    browser.drag(new_b["cx"], new_b["cy"], new_b["cx"] + 80, new_b["cy"] + 60)
+    moved_new_b = browser.eval_js(
+        """(() => {
+          const el = document.querySelector('#canvas-boundaries-layer .flow-node[data-type="boundary"]');
+          return { x: parseFloat(el.style.left), y: parseFloat(el.style.top) };
+        })()"""
+    )
+    assert moved_new_b["x"] > new_b["x"]
+    assert moved_new_b["y"] > new_b["y"]
     assert not browser.exceptions

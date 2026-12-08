@@ -1,6 +1,6 @@
 import { store } from "../state.js?v=20261206";
 import { renderEdgeGroupProperties, renderEdgeProperties } from "./properties-edge.js?v=20261206";
-import { renderNodeProperties } from "./properties-node.js?v=20261206";
+import { renderNodeProperties } from "./properties-node.js?v=20261209";
 import { renderProjectProperties } from "./properties-project.js?v=20261206";
 
 let lastTargetKey = null;

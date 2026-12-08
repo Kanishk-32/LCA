@@ -3,7 +3,11 @@ import { store } from "./state.js?v=20261206";
 import { createModal } from "./ui/modal.js?v=20261206";
 import { escapeHtml, formatNumber, showToast } from "./utils.js?v=20261206";
 
-function renderDbInventoryPills(databases) {
+function isSearchableProcessDb(db) {
+  return Boolean(db?.indexed && db.process_count > 0 && db.format !== "lcia_xlsx");
+}
+
+function renderDbInventoryPills(databases, activeDbId = "") {
   if (!databases?.length) {
     return `<span class="db-source-pill is-pending">No database archives detected in data/databases or data/packs.</span>`;
   }
@@ -14,19 +18,47 @@ function renderDbInventoryPills(databases) {
       if (db.method_count) counts.push(`${db.method_count} methods`);
       if (db.category_count) counts.push(`${db.category_count} categories`);
       const badgeText = counts.length ? counts.join(" · ") : db.format;
-      const cls = db.indexed ? "db-source-pill" : "db-source-pill is-pending";
       const statusDot = db.indexed ? "●" : "○";
       const statusColor = db.indexed ? "var(--ok)" : "var(--warn)";
       const title = db.note ? ` title="${escapeHtml(db.note)}"` : "";
-      return `
-        <span class="${cls}"${title}>
-          <span style="color:${statusColor};font-weight:700;">${statusDot}</span>
-          <strong>${escapeHtml(db.name)}</strong>
-          <span style="color:var(--text-secondary);">${escapeHtml(badgeText)}</span>
-        </span>
+      const searchable = isSearchableProcessDb(db);
+      const activeCls = searchable && activeDbId === db.id ? " is-active" : "";
+      const cls = db.indexed ? `db-source-pill${activeCls}` : "db-source-pill is-pending";
+      const inner = `
+        <span style="color:${statusColor};font-weight:700;">${statusDot}</span>
+        <strong>${escapeHtml(db.name)}</strong>
+        <span style="color:var(--text-secondary);">${escapeHtml(badgeText)}</span>
       `;
+      if (searchable) {
+        return `<button type="button" class="${cls}" data-filter-db-id="${escapeHtml(db.id)}"${title}>${inner}</button>`;
+      }
+      return `<span class="${cls}"${title}>${inner}</span>`;
     })
     .join("");
+}
+
+function renderDbSourcesSummary(databases, methods, activeDbId = "") {
+  const indexed = (databases || []).filter((d) => d.indexed);
+  const pending = (databases || []).filter((d) => !d.indexed);
+  const totalProcs = indexed
+    .filter((d) => d.format !== "lcia_xlsx")
+    .reduce((acc, d) => acc + (d.process_count || 0), 0);
+  const totalMethods = methods?.length ?? indexed.reduce((acc, d) => acc + (d.method_count || 0), 0);
+  const activeDb = activeDbId ? indexed.find((d) => d.id === activeDbId) : null;
+
+  return `
+    <span><strong>${indexed.length}</strong> indexed</span>
+    <span>·</span>
+    <span><strong>${totalProcs.toLocaleString()}</strong> processes</span>
+    <span>·</span>
+    <span><strong>${totalMethods}</strong> LCIA methods</span>
+    ${pending.length ? `<span>·</span><span>${pending.length} .zolca export needed</span>` : ""}
+    ${
+      activeDb
+        ? `<span class="badge" style="padding:2px 8px;font-size:0.72rem;">Filtered: ${escapeHtml(activeDb.name)}</span>`
+        : ""
+    }
+  `;
 }
 
 export async function openDatabasesModal({ onImportDiagram }) {
@@ -40,7 +72,7 @@ export async function openDatabasesModal({ onImportDiagram }) {
   card.setAttribute("aria-label", "LCA Databases Explorer");
 
   card.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0;">
         <div>
           <span class="badge">openLCA Database &amp; Matrix Engine</span>
           <h3 style="margin:6px 0 2px;">Unit Process &amp; LCIA Explorer</h3>
@@ -48,12 +80,19 @@ export async function openDatabasesModal({ onImportDiagram }) {
         <button class="btn btn-sm btn-ghost" id="db-modal-close" type="button">✕</button>
       </div>
 
-      <div id="db-sources-strip" class="db-sources-strip">
-        <span class="db-source-pill">Loading database index...</span>
+      <div class="db-sources-shell">
+        <div class="db-sources-bar">
+          <div id="db-sources-summary" class="db-sources-summary">Loading database index...</div>
+          <button id="db-sources-toggle" class="btn btn-sm btn-ghost" type="button" aria-expanded="false">Sources ▾</button>
+        </div>
+        <div id="db-sources-strip" class="db-sources-strip hidden"></div>
       </div>
 
       <div class="db-toolbar">
         <input id="db-search-q" class="input" type="search" placeholder="Search unit processes (e.g., urea, ammonia, electricity, polyethylene)..." />
+        <select id="db-filter-db" class="select" aria-label="Filter by database">
+          <option value="">All databases</option>
+        </select>
         <select id="db-filter-geo" class="select" aria-label="Filter by geography">
           <option value="">All geographies</option>
         </select>
@@ -86,8 +125,11 @@ export async function openDatabasesModal({ onImportDiagram }) {
 
   backdrop.querySelector("#db-modal-close")?.addEventListener("click", close);
 
+  const summaryEl = backdrop.querySelector("#db-sources-summary");
+  const sourcesToggleBtn = backdrop.querySelector("#db-sources-toggle");
   const stripEl = backdrop.querySelector("#db-sources-strip");
   const qInput = backdrop.querySelector("#db-search-q");
+  const dbSelect = backdrop.querySelector("#db-filter-db");
   const geoSelect = backdrop.querySelector("#db-filter-geo");
   const catSelect = backdrop.querySelector("#db-filter-cat");
   const searchBtn = backdrop.querySelector("#db-search-btn");
@@ -95,8 +137,14 @@ export async function openDatabasesModal({ onImportDiagram }) {
   const countEl = backdrop.querySelector("#db-list-count");
   const detailEl = backdrop.querySelector("#db-detail-pane");
 
+  const PAGE_SIZE = 60;
   const state = {
+    databases: [],
     methods: [],
+    items: [],
+    offset: 0,
+    hasMore: false,
+    sourcesOpen: false,
     selectedKey: null,
     selectedDetail: null,
     lastSolve: null,
@@ -108,54 +156,115 @@ export async function openDatabasesModal({ onImportDiagram }) {
     detailSeq: 0,
   };
 
-  async function runSearch() {
+  function syncSourcesUi() {
+    summaryEl.innerHTML = renderDbSourcesSummary(state.databases, state.methods, dbSelect.value);
+    stripEl.innerHTML = renderDbInventoryPills(state.databases, dbSelect.value);
+    stripEl.classList.toggle("hidden", !state.sourcesOpen);
+    sourcesToggleBtn.setAttribute("aria-expanded", state.sourcesOpen ? "true" : "false");
+    sourcesToggleBtn.textContent = state.sourcesOpen
+      ? `Hide sources (${state.databases.length}) ▴`
+      : `Sources (${state.databases.length}) ▾`;
+
+    stripEl.querySelectorAll("[data-filter-db-id]").forEach((pillBtn) => {
+      pillBtn.addEventListener("click", () => {
+        const nextId = pillBtn.dataset.filterDbId || "";
+        dbSelect.value = dbSelect.value === nextId ? "" : nextId;
+        syncSourcesUi();
+        runSearch({ append: false });
+      });
+    });
+  }
+
+  sourcesToggleBtn?.addEventListener("click", () => {
+    state.sourcesOpen = !state.sourcesOpen;
+    syncSourcesUi();
+  });
+
+  function renderProcessRows() {
+    if (!state.items.length) {
+      listEl.innerHTML = `<div style="padding:14px;color:var(--text-secondary);font-size:0.84rem;">No matching unit processes found. Try broadening your search or clearing filters.</div>`;
+      return;
+    }
+
+    const rowsHtml = state.items
+      .map((p) => {
+        const key = `${p.db_id}::${p.process_id}`;
+        const activeCls = state.selectedKey === key ? " is-selected" : "";
+        const geoBadge = p.geography
+          ? `<span class="badge" style="flex-shrink:0;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.geography)}</span>`
+          : "";
+        return `
+          <button type="button" class="db-proc-row${activeCls}" data-db-id="${escapeHtml(p.db_id)}" data-proc-id="${escapeHtml(p.process_id)}">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px;min-width:0;width:100%;">
+              <span style="font-size:0.84rem;font-weight:650;line-height:1.3;min-width:0;flex:1 1 auto;overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(p.name)}</span>
+              ${geoBadge}
+            </div>
+            <div style="font-size:0.74rem;color:var(--text-secondary);display:flex;justify-content:space-between;gap:8px;align-items:center;min-width:0;width:100%;">
+              <span style="min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml([p.db_id, p.category].filter(Boolean).join(" · "))}">${escapeHtml(p.db_id)}${p.category ? ` · ${escapeHtml(p.category)}` : ""}</span>
+              <span class="mono" style="flex-shrink:0;white-space:nowrap;">${formatNumber(p.amount)} ${escapeHtml(p.unit)}</span>
+            </div>
+          </button>
+        `;
+      })
+      .join("");
+
+    const loadMoreHtml = state.hasMore
+      ? `<button id="db-load-more" class="btn btn-sm" type="button" style="width:100%;margin-top:4px;">Load next ${PAGE_SIZE} processes</button>`
+      : "";
+
+    listEl.innerHTML = rowsHtml + loadMoreHtml;
+
+    listEl.querySelectorAll(".db-proc-row").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        loadDetail(btn.dataset.dbId, btn.dataset.procId);
+      });
+    });
+
+    listEl.querySelector("#db-load-more")?.addEventListener("click", () => {
+      runSearch({ append: true });
+    });
+  }
+
+  async function runSearch({ append = false } = {}) {
     const seq = ++state.searchSeq;
-    listEl.innerHTML = `<div style="padding:14px;color:var(--text-secondary);font-size:0.84rem;">Searching...</div>`;
+    const nextOffset = append ? state.offset : 0;
+    if (!append) {
+      state.items = [];
+      state.offset = 0;
+      state.hasMore = false;
+      listEl.innerHTML = `<div style="padding:14px;color:var(--text-secondary);font-size:0.84rem;">Searching...</div>`;
+    } else {
+      const moreBtn = listEl.querySelector("#db-load-more");
+      if (moreBtn) {
+        moreBtn.disabled = true;
+        moreBtn.textContent = "Loading...";
+      }
+    }
     try {
-      const items = await api.searchDatabaseProcesses({
+      const batch = await api.searchDatabaseProcesses({
         q: qInput.value.trim(),
+        db_id: dbSelect.value,
         geography: geoSelect.value,
         category: catSelect.value,
-        limit: 60,
-        offset: 0,
+        limit: PAGE_SIZE,
+        offset: nextOffset,
       });
       if (seq !== state.searchSeq) return;
-      countEl.textContent = `${items.length} shown`;
-      if (!items.length) {
-        listEl.innerHTML = `<div style="padding:14px;color:var(--text-secondary);font-size:0.84rem;">No matching unit processes found. Try broadening your search or clearing filters.</div>`;
-        return;
-      }
-      listEl.innerHTML = items
-        .map((p) => {
-          const key = `${p.db_id}::${p.process_id}`;
-          const activeCls = state.selectedKey === key ? " is-selected" : "";
-          const geoBadge = p.geography ? `<span class="badge">${escapeHtml(p.geography)}</span>` : "";
-          return `
-            <button type="button" class="db-proc-row${activeCls}" data-db-id="${escapeHtml(p.db_id)}" data-proc-id="${escapeHtml(p.process_id)}">
-              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px;">
-                <span style="font-size:0.84rem;font-weight:650;line-height:1.3;">${escapeHtml(p.name)}</span>
-                ${geoBadge}
-              </div>
-              <div style="font-size:0.74rem;color:var(--text-secondary);display:flex;justify-content:space-between;gap:8px;">
-                <span>${escapeHtml(p.category || "Uncategorized")}</span>
-                <span class="mono">${formatNumber(p.amount)} ${escapeHtml(p.unit)}</span>
-              </div>
-            </button>
-          `;
-        })
-        .join("");
+      state.items = append ? [...state.items, ...batch] : batch;
+      state.offset = nextOffset + batch.length;
+      state.hasMore = batch.length === PAGE_SIZE;
+      countEl.textContent = state.hasMore ? `${state.items.length}+ shown` : `${state.items.length} shown`;
+      renderProcessRows();
 
-      listEl.querySelectorAll(".db-proc-row").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          loadDetail(btn.dataset.dbId, btn.dataset.procId);
-        });
-      });
-
-      if (!state.selectedKey && items.length) {
-        loadDetail(items[0].db_id, items[0].process_id);
+      if (!append && !state.selectedKey && state.items.length) {
+        loadDetail(state.items[0].db_id, state.items[0].process_id);
       }
     } catch (err) {
-      listEl.innerHTML = `<div style="padding:14px;color:var(--err);font-size:0.84rem;">${escapeHtml(err.message)}</div>`;
+      if (!append) {
+        listEl.innerHTML = `<div style="padding:14px;color:var(--err);font-size:0.84rem;">${escapeHtml(err.message)}</div>`;
+      } else {
+        showToast(err.message);
+      }
     }
   }
 
@@ -405,6 +514,7 @@ export async function openDatabasesModal({ onImportDiagram }) {
             <div style="font-size:0.75rem;color:var(--text-secondary);">${escapeHtml([p.category, p.sub_category].filter(Boolean).join(" / ") || "Unit Process")}</div>
             <h3 style="margin:2px 0 4px;font-size:1rem;line-height:1.3;word-break:break-word;">${escapeHtml(p.name)}</h3>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:0.78rem;color:var(--text-secondary);">
+              <span class="badge">${escapeHtml(p.db_id)}</span>
               <span class="badge">${escapeHtml(p.geography || "GLO")}</span>
               <span class="mono">Ref: ${formatNumber(p.amount)} ${escapeHtml(p.unit)}</span>
             </div>
@@ -519,20 +629,32 @@ export async function openDatabasesModal({ onImportDiagram }) {
     });
   }
 
-  searchBtn?.addEventListener("click", runSearch);
-  geoSelect?.addEventListener("change", runSearch);
-  catSelect?.addEventListener("change", runSearch);
+  searchBtn?.addEventListener("click", () => runSearch({ append: false }));
+  dbSelect?.addEventListener("change", () => {
+    syncSourcesUi();
+    runSearch({ append: false });
+  });
+  geoSelect?.addEventListener("change", () => runSearch({ append: false }));
+  catSelect?.addEventListener("change", () => runSearch({ append: false }));
   qInput?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      runSearch();
+      runSearch({ append: false });
     }
   });
 
   try {
     const meta = await api.getDatabases();
-    stripEl.innerHTML = renderDbInventoryPills(meta.databases || []);
+    state.databases = meta.databases || [];
     state.methods = meta.methods || [];
+    state.databases
+      .filter(isSearchableProcessDb)
+      .forEach((db) => {
+        const opt = document.createElement("option");
+        opt.value = db.id;
+        opt.textContent = `${db.name} (${db.process_count.toLocaleString()})`;
+        dbSelect.appendChild(opt);
+      });
     (meta.geographies || []).forEach((g) => {
       const opt = document.createElement("option");
       opt.value = g;
@@ -545,9 +667,10 @@ export async function openDatabasesModal({ onImportDiagram }) {
       opt.textContent = c;
       catSelect.appendChild(opt);
     });
-    await runSearch();
+    syncSourcesUi();
+    await runSearch({ append: false });
   } catch (err) {
-    stripEl.innerHTML = `<span class="db-source-pill is-pending">Failed to load databases: ${escapeHtml(err.message)}</span>`;
+    summaryEl.innerHTML = `<span style="color:var(--err);">Failed to load databases: ${escapeHtml(err.message)}</span>`;
     listEl.innerHTML = "";
   }
 }

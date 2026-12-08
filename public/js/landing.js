@@ -32,9 +32,369 @@ const FLOW_STAGES = {
   },
 };
 
+function getBlueprintThumbnailSvg(blueprintId) {
+  switch (blueprintId) {
+    case "cradle_to_grave":
+      return `
+        <svg viewBox="0 0 260 110" aria-hidden="true">
+          <path d="M24 55 H236" stroke="rgba(183,228,123,0.38)" stroke-width="2" stroke-dasharray="4 4"/>
+          <rect x="16" y="38" width="42" height="34" rx="8" fill="#1E7550" stroke="#B7E47B" stroke-width="1.3"/>
+          <rect x="76" y="34" width="46" height="42" rx="9" fill="#10231D" stroke="#B7E47B" stroke-width="1.6"/>
+          <rect x="140" y="38" width="42" height="34" rx="8" fill="rgba(246,245,239,0.14)" stroke="#F6F5EF" stroke-width="1.3"/>
+          <rect x="200" y="38" width="44" height="34" rx="8" fill="rgba(251,113,133,0.18)" stroke="#fb7185" stroke-width="1.3"/>
+          <circle cx="37" cy="55" r="4" fill="#B7E47B"/>
+          <circle cx="99" cy="55" r="5" fill="#B7E47B"/>
+          <circle cx="161" cy="55" r="4" fill="#F6F5EF"/>
+          <circle cx="222" cy="55" r="4" fill="#fb7185"/>
+        </svg>`;
+    case "gate_to_gate":
+      return `
+        <svg viewBox="0 0 260 110" aria-hidden="true">
+          <rect x="70" y="20" width="120" height="70" rx="14" fill="none" stroke="rgba(183,228,123,0.45)" stroke-width="1.4" stroke-dasharray="5 4"/>
+          <path d="M26 55 H86 M174 55 H234" stroke="#B7E47B" stroke-width="2"/>
+          <rect x="86" y="34" width="88" height="42" rx="10" fill="#1E7550" stroke="#B7E47B" stroke-width="1.6"/>
+          <circle cx="130" cy="55" r="6" fill="#B7E47B"/>
+        </svg>`;
+    case "circular_recycling":
+      return `
+        <svg viewBox="0 0 260 110" aria-hidden="true">
+          <path d="M74 36 H186 C206 36, 206 74, 186 74 H74 C54 74, 54 36, 74 36 Z" fill="none" stroke="rgba(183,228,123,0.52)" stroke-width="2"/>
+          <rect x="52" y="24" width="54" height="26" rx="8" fill="#1E7550" stroke="#B7E47B" stroke-width="1.4"/>
+          <rect x="154" y="24" width="54" height="26" rx="8" fill="#10231D" stroke="#F6F5EF" stroke-width="1.4"/>
+          <rect x="103" y="62" width="54" height="26" rx="8" fill="rgba(183,228,123,0.22)" stroke="#B7E47B" stroke-width="1.4"/>
+        </svg>`;
+    case "service_operations":
+      return `
+        <svg viewBox="0 0 260 110" aria-hidden="true">
+          <path d="M36 74 C76 32, 126 32, 166 56 S212 72, 230 34" fill="none" stroke="#B7E47B" stroke-width="2"/>
+          <circle cx="52" cy="60" r="14" fill="#1E7550" stroke="#B7E47B" stroke-width="1.5"/>
+          <circle cx="130" cy="44" r="18" fill="#10231D" stroke="#B7E47B" stroke-width="1.7"/>
+          <circle cx="208" cy="54" r="14" fill="rgba(246,245,239,0.16)" stroke="#F6F5EF" stroke-width="1.5"/>
+        </svg>`;
+    case "blank":
+      return `
+        <svg viewBox="0 0 260 110" aria-hidden="true">
+          <g stroke="rgba(246,245,239,0.12)" stroke-width="1">
+            <line x1="20" y1="30" x2="240" y2="30"/><line x1="20" y1="55" x2="240" y2="55"/><line x1="20" y1="80" x2="240" y2="80"/>
+            <line x1="65" y1="15" x2="65" y2="95"/><line x1="130" y1="15" x2="130" y2="95"/><line x1="195" y1="15" x2="195" y2="95"/>
+          </g>
+          <rect x="92" y="37" width="76" height="36" rx="10" fill="rgba(183,228,123,0.14)" stroke="#B7E47B" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <path d="M130 48 V62 M123 55 H137" stroke="#B7E47B" stroke-width="2" stroke-linecap="round"/>
+        </svg>`;
+    default:
+      return `
+        <svg viewBox="0 0 260 110" aria-hidden="true">
+          <path d="M40 34 L120 55 M40 76 L120 55 M140 55 L218 55" stroke="#B7E47B" stroke-width="2"/>
+          <rect x="24" y="22" width="44" height="24" rx="7" fill="#1E7550" stroke="#B7E47B" stroke-width="1.4"/>
+          <rect x="24" y="64" width="44" height="24" rx="7" fill="#1E7550" stroke="#B7E47B" stroke-width="1.4"/>
+          <rect x="104" y="36" width="54" height="38" rx="9" fill="#10231D" stroke="#B7E47B" stroke-width="1.7"/>
+          <rect x="192" y="40" width="44" height="30" rx="8" fill="rgba(246,245,239,0.14)" stroke="#F6F5EF" stroke-width="1.4"/>
+        </svg>`;
+  }
+}
+
+function getTemplateThumbnailSvg(tmpl) {
+  const id = String(tmpl?.id || tmpl?.name || "").toLowerCase();
+  const isEnergy = /solar|wind|power|grid|electric|battery|hydrogen/.test(id);
+  const isChem = /ammonia|urea|polymer|plastic|cement|steel|chemical/.test(id);
+  const accent = isEnergy ? "#B7E47B" : isChem ? "#F6F5EF" : "#6ee7b7";
+  return `
+    <svg viewBox="0 0 260 110" aria-hidden="true">
+      <defs>
+        <linearGradient id="tgrad-${escapeHtml(id.replace(/[^a-z0-9]/g, "") || "x")}" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#1E7550" stop-opacity="0.5"/>
+          <stop offset="100%" stop-color="${accent}" stop-opacity="0.18"/>
+        </linearGradient>
+      </defs>
+      <path d="M22 76 Q 76 28, 130 56 T 238 38" fill="none" stroke="${accent}" stroke-width="2" stroke-opacity="0.72"/>
+      <rect x="30" y="34" width="52" height="42" rx="10" fill="url(#tgrad-${escapeHtml(id.replace(/[^a-z0-9]/g, "") || "x")})" stroke="${accent}" stroke-width="1.4"/>
+      <rect x="106" y="28" width="52" height="54" rx="10" fill="#10231D" stroke="#B7E47B" stroke-width="1.6"/>
+      <rect x="182" y="36" width="48" height="38" rx="10" fill="rgba(246,245,239,0.12)" stroke="#F6F5EF" stroke-width="1.4"/>
+      <circle cx="56" cy="55" r="4.5" fill="${accent}"/>
+      <circle cx="132" cy="55" r="5.5" fill="#B7E47B"/>
+      <circle cx="206" cy="55" r="4.5" fill="#F6F5EF"/>
+    </svg>`;
+}
+
+function initHeroSlideshow() {
+  const hero = document.getElementById("hero");
+  const sliderControls = hero?.querySelector(".hero-slider-controls");
+  const slides = Array.from(document.querySelectorAll(".hero-slide[data-slide-index]"));
+  const copies = Array.from(document.querySelectorAll(".hero-slide-copy[data-copy-index]"));
+  const dots = Array.from(document.querySelectorAll(".hero-dot[data-goto-slide]"));
+  const prevBtn = document.getElementById("btn-hero-prev");
+  const nextBtn = document.getElementById("btn-hero-next");
+  if (!hero || !slides.length) return;
+
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  let current = 0;
+  let timer = null;
+  let hoveredControls = false;
+
+  function showSlide(nextIdx) {
+    const idx = ((nextIdx % slides.length) + slides.length) % slides.length;
+    current = idx;
+
+    slides.forEach((s, i) => {
+      s.classList.remove("is-active");
+      if (i === idx) {
+        void s.offsetWidth;
+        s.classList.add("is-active");
+      }
+    });
+    copies.forEach((c, i) => {
+      const active = i === idx;
+      c.classList.toggle("is-active", active);
+      c.setAttribute("aria-hidden", active ? "false" : "true");
+    });
+    dots.forEach((d, i) => {
+      d.classList.remove("is-active");
+      d.setAttribute("aria-selected", i === idx ? "true" : "false");
+    });
+    const activeDot = dots[idx];
+    if (activeDot) {
+      void activeDot.offsetWidth;
+      activeDot.classList.add("is-active");
+    }
+  }
+
+  function startAutoplay() {
+    if (reducedMotion || hoveredControls || document.hidden || timer) return;
+    timer = window.setInterval(() => {
+      showSlide(current + 1);
+    }, 5000);
+  }
+
+  function stopAutoplay() {
+    if (timer) {
+      window.clearInterval(timer);
+      timer = null;
+    }
+  }
+
+  function restartAutoplay() {
+    hoveredControls = false;
+    hero.classList.remove("is-paused");
+    stopAutoplay();
+    startAutoplay();
+  }
+
+  prevBtn?.addEventListener("click", () => {
+    showSlide(current - 1);
+    restartAutoplay();
+  });
+
+  nextBtn?.addEventListener("click", () => {
+    showSlide(current + 1);
+    restartAutoplay();
+  });
+
+  dots.forEach((dot) => {
+    dot.addEventListener("click", () => {
+      showSlide(Number(dot.dataset.gotoSlide || 0));
+      restartAutoplay();
+    });
+  });
+
+  // Only pause while directly hovering the tiny slide dots/arrows so resting
+  // the mouse over the full-screen hero canvas never freezes the slideshow.
+  sliderControls?.addEventListener("mouseenter", () => {
+    hoveredControls = true;
+    hero.classList.add("is-paused");
+    stopAutoplay();
+  });
+
+  sliderControls?.addEventListener("mouseleave", () => {
+    hoveredControls = false;
+    hero.classList.remove("is-paused");
+    startAutoplay();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      stopAutoplay();
+    } else {
+      startAutoplay();
+    }
+  });
+
+  hero.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") {
+      showSlide(current + 1);
+      restartAutoplay();
+    } else if (e.key === "ArrowLeft") {
+      showSlide(current - 1);
+      restartAutoplay();
+    }
+  });
+
+  let touchStartX = null;
+  hero.addEventListener(
+    "touchstart",
+    (e) => {
+      touchStartX = e.touches?.[0]?.clientX ?? null;
+    },
+    { passive: true }
+  );
+  hero.addEventListener(
+    "touchend",
+    (e) => {
+      if (touchStartX === null) return;
+      const dx = (e.changedTouches?.[0]?.clientX ?? touchStartX) - touchStartX;
+      touchStartX = null;
+      if (Math.abs(dx) > 45) {
+        showSlide(dx < 0 ? current + 1 : current - 1);
+        restartAutoplay();
+      }
+    },
+    { passive: true }
+  );
+
+  showSlide(0);
+  startAutoplay();
+}
+
+function initNavigation() {
+  const nav = document.getElementById("site-nav");
+  const navLinks = Array.from(document.querySelectorAll(".site-nav-item[data-nav-target]"));
+  const sections = Array.from(document.querySelectorAll("section[data-nav-tone]"));
+  const mobileBtn = document.getElementById("btn-mobile-menu");
+  const drawer = document.getElementById("mobile-drawer");
+
+  function closeDrawer() {
+    if (!drawer || !mobileBtn) return;
+    drawer.classList.remove("is-open");
+    drawer.setAttribute("aria-hidden", "true");
+    mobileBtn.setAttribute("aria-expanded", "false");
+  }
+
+  mobileBtn?.addEventListener("click", () => {
+    const open = !drawer.classList.contains("is-open");
+    drawer.classList.toggle("is-open", open);
+    drawer.setAttribute("aria-hidden", open ? "false" : "true");
+    mobileBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+
+  drawer?.querySelectorAll("a, button").forEach((el) => {
+    el.addEventListener("click", closeDrawer);
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeDrawer();
+  });
+
+  function updateNavOnScroll() {
+    if (!nav) return;
+    const scrolled = window.scrollY > 32;
+    nav.classList.toggle("is-scrolled", scrolled);
+
+    const probeY = 92;
+    let activeSection = sections[0];
+    for (const sec of sections) {
+      const rect = sec.getBoundingClientRect();
+      if (rect.top <= probeY && rect.bottom > probeY) {
+        activeSection = sec;
+        break;
+      }
+    }
+
+    if (activeSection) {
+      const onLight = scrolled && activeSection.dataset.navTone === "light";
+      nav.classList.toggle("is-on-light", onLight);
+
+      const id = activeSection.id;
+      const mapped =
+        id === "introduction" || id === "pipeline"
+          ? "hero"
+          : id === "features"
+            ? "how-it-works"
+            : id === "knowledge" || id === "cta"
+              ? "starter-templates"
+              : id;
+
+      navLinks.forEach((link) => {
+        link.classList.toggle("is-active", link.dataset.navTarget === mapped);
+      });
+    }
+  }
+
+  let ticking = false;
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(() => {
+        updateNavOnScroll();
+        ticking = false;
+      });
+    },
+    { passive: true }
+  );
+  updateNavOnScroll();
+}
+
+function initScrollReveals() {
+  const items = Array.from(document.querySelectorAll(".reveal"));
+  if (!items.length) return;
+
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  if (reduced || typeof IntersectionObserver === "undefined") {
+    items.forEach((el) => el.classList.add("is-visible"));
+    return;
+  }
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.12, rootMargin: "0px 0px -30px 0px" }
+  );
+
+  items.forEach((el) => observer.observe(el));
+}
+
+function initFaqAccordion() {
+  const items = Array.from(document.querySelectorAll(".faq-item"));
+  items.forEach((item) => {
+    const trigger = item.querySelector(".faq-trigger");
+    trigger?.addEventListener("click", () => {
+      const opening = !item.classList.contains("is-open");
+      items.forEach((other) => {
+        other.classList.remove("is-open");
+        other.querySelector(".faq-trigger")?.setAttribute("aria-expanded", "false");
+      });
+      if (opening) {
+        item.classList.add("is-open");
+        trigger.setAttribute("aria-expanded", "true");
+      }
+    });
+  });
+}
+
+function initExamplesCarousel() {
+  const carousel = document.getElementById("template-grid");
+  const prevBtn = document.getElementById("btn-examples-prev");
+  const nextBtn = document.getElementById("btn-examples-next");
+  if (!carousel) return;
+
+  prevBtn?.addEventListener("click", () => {
+    carousel.scrollBy({ left: -370, behavior: "smooth" });
+  });
+  nextBtn?.addEventListener("click", () => {
+    carousel.scrollBy({ left: 370, behavior: "smooth" });
+  });
+}
+
 function initHeroFlowPreview() {
   const tabs = Array.from(document.querySelectorAll("[data-flow-stage].hero-flow-tab"));
   const nodes = Array.from(document.querySelectorAll("[data-flow-stage].hero-flow-node"));
+  const eqRows = Array.from(document.querySelectorAll("[data-eq-stage]"));
   const descEl = document.getElementById("hero-flow-description");
   const formulaEl = document.getElementById("hero-flow-formula");
   if (!tabs.length || !descEl || !formulaEl) return;
@@ -49,6 +409,9 @@ function initHeroFlowPreview() {
     nodes.forEach((node) => {
       const matches = node.dataset.flowStage === stageKey;
       node.classList.toggle("is-dimmed", !matches);
+    });
+    eqRows.forEach((row) => {
+      row.classList.toggle("is-highlighted", row.dataset.eqStage === stageKey);
     });
 
     descEl.innerHTML = "";
@@ -71,7 +434,9 @@ function initHeroFlowPreview() {
 function initLandingGlossary() {
   const handleOpen = () => openGlossaryModal();
   document.getElementById("btn-landing-glossary")?.addEventListener("click", handleOpen);
+  document.getElementById("btn-knowledge-glossary")?.addEventListener("click", handleOpen);
   document.getElementById("btn-footer-glossary")?.addEventListener("click", handleOpen);
+  document.getElementById("btn-mobile-glossary")?.addEventListener("click", handleOpen);
 }
 
 function renderBlueprintCards(grid, statusEl, blueprints) {
@@ -98,19 +463,18 @@ function renderBlueprintCards(grid, statusEl, blueprints) {
       const fu = bp.diagram.project.functional_unit;
       const scopeLabel = (bp.diagram.project.scope || "all").replace(/_/g, "-");
       return `
-        <article class="card card-interactive glass-surface glass-spotlight template-card">
+        <article class="el-card template-card">
           <div>
-            <div class="badge" style="margin-bottom: 10px;">
-              ${escapeHtml(scopeLabel)} · ${escapeHtml(bp.diagram.nodes.length)} steps
+            <div class="el-card-visual">${getBlueprintThumbnailSvg(bp.id)}</div>
+            <div style="margin-top: 14px;">
+              <span class="el-badge">${escapeHtml(scopeLabel)} · ${escapeHtml(bp.diagram.nodes.length)} steps</span>
             </div>
             <h3>${escapeHtml(bp.name.replace(/\s+Structure$/i, ""))}</h3>
             <p>${escapeHtml(bp.description || "Clean generic structure ready for your measured inputs.")}</p>
           </div>
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px; gap: 8px; flex-wrap: wrap;">
-            <span class="mono" style="font-size: 0.76rem; color: var(--text-muted);">
-              FU: ${escapeHtml(fu.amount)} ${escapeHtml(fu.unit)}
-            </span>
-            <button class="btn btn-primary btn-sm" data-open-blueprint="${escapeHtml(bp.id)}" type="button">
+          <div class="el-card-foot">
+            <span class="el-mono-pill">FU: ${escapeHtml(fu.amount)} ${escapeHtml(fu.unit)}</span>
+            <button class="el-btn el-btn-sm el-btn-emerald" data-open-blueprint="${escapeHtml(bp.id)}" type="button">
               Use Structure →
             </button>
           </div>
@@ -120,15 +484,18 @@ function renderBlueprintCards(grid, statusEl, blueprints) {
     .join("");
 
   const blankCardHtml = `
-    <article class="card card-interactive glass-surface glass-spotlight template-card">
+    <article class="el-card template-card">
       <div>
-        <div class="badge" style="margin-bottom: 10px;">custom · blank start</div>
+        <div class="el-card-visual">${getBlueprintThumbnailSvg("blank")}</div>
+        <div style="margin-top: 14px;">
+          <span class="el-badge">custom · blank start</span>
+        </div>
         <h3>Blank Custom Canvas</h3>
         <p>Start completely clean with a single Main Process and Final Product, then drag any blocks from the Library.</p>
       </div>
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px; gap: 8px; flex-wrap: wrap;">
-        <span class="mono" style="font-size: 0.76rem; color: var(--text-muted);">Minimal canvas</span>
-        <button class="btn btn-sm" id="card-new-blank" type="button">Start Blank →</button>
+      <div class="el-card-foot">
+        <span class="el-mono-pill">Minimal canvas</span>
+        <button class="el-btn el-btn-sm el-btn-outline-light" id="card-new-blank" type="button">Start Blank →</button>
       </div>
     </article>
   `;
@@ -151,8 +518,13 @@ async function initLanding() {
     initCursorFlow();
   } catch {}
   try {
+    initNavigation();
+    initHeroSlideshow();
     initHeroFlowPreview();
     initLandingGlossary();
+    initFaqAccordion();
+    initExamplesCarousel();
+    initScrollReveals();
   } catch {}
 
   const blueprintGrid = document.getElementById("blueprint-grid");
@@ -160,10 +532,13 @@ async function initLanding() {
   const grid = document.getElementById("template-grid");
   const status = document.getElementById("template-status");
   const flowSubtitle = document.getElementById("hero-flow-subtitle");
+  const btnStartLca = document.getElementById("btn-start-lca");
+  const btnCtaStart = document.getElementById("btn-cta-start");
   const btnTryDemo = document.getElementById("btn-try-demo");
   const btnBlank = document.getElementById("btn-new-blank");
   const btnResume = document.getElementById("btn-resume-saved");
   const btnImport = document.getElementById("btn-import-landing");
+  const btnMobileImport = document.getElementById("btn-mobile-import");
   const fileInput = document.getElementById("landing-file-input");
 
   let primaryBlueprintId = "cradle_to_gate";
@@ -174,10 +549,12 @@ async function initLanding() {
     pillLabel.textContent = `Saved Project: ${saved.project.name}`;
   }
   if (!saved) {
-    btnResume.disabled = true;
-    btnResume.title = "No saved diagram found in browser storage";
+    if (btnResume) {
+      btnResume.disabled = true;
+      btnResume.title = "No saved diagram found in browser storage";
+    }
   } else {
-    btnResume.addEventListener("click", () => {
+    btnResume?.addEventListener("click", () => {
       window.location.href = "/app.html";
     });
   }
@@ -191,9 +568,13 @@ async function initLanding() {
     window.location.href = "/app.html";
   };
 
-  btnTryDemo?.addEventListener("click", () => {
+  const launchPrimaryBlueprint = () => {
     window.location.href = `/app.html?blueprint=${encodeURIComponent(primaryBlueprintId)}`;
-  });
+  };
+
+  btnStartLca?.addEventListener("click", launchPrimaryBlueprint);
+  btnCtaStart?.addEventListener("click", launchPrimaryBlueprint);
+  btnTryDemo?.addEventListener("click", launchPrimaryBlueprint);
 
   async function fetchLandingPayloads() {
     const calls = [
@@ -245,39 +626,47 @@ async function initLanding() {
       flowSubtitle.textContent = `${blueprints.length} universal starting structures and ${templates.length} worked examples ready — open any structure to customize.`;
     }
 
-    status.textContent = partialError
-      ? `${templates.length} example${templates.length === 1 ? "" : "s"} (${partialError})`
-      : `${templates.length} worked example${templates.length === 1 ? "" : "s"}`;
-    grid.innerHTML = templates
-      .map(
-        (tmpl) => `
-        <article class="card card-interactive glass-surface glass-spotlight template-card">
-          <div>
-            <div class="badge" style="margin-bottom: 10px;">
-              ${escapeHtml(tmpl.diagram.nodes.length)} steps • ${escapeHtml(tmpl.diagram.edges.length)} flows
-            </div>
-            <h3>${escapeHtml(tmpl.name)}</h3>
-            <p>${escapeHtml(tmpl.description || "Explore this worked example footprint.")}</p>
-          </div>
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px; gap: 8px; flex-wrap: wrap;">
-            <span class="mono" style="font-size: 0.76rem; color: var(--text-muted);">
-              FU: ${escapeHtml(tmpl.diagram.project.functional_unit.amount)} ${escapeHtml(tmpl.diagram.project.functional_unit.unit)}
-            </span>
-            <button class="btn btn-sm" data-open-template="${escapeHtml(tmpl.id)}" type="button">
-              Open Example →
-            </button>
-          </div>
-        </article>
-      `
-      )
-      .join("");
+    if (status) {
+      status.textContent = partialError
+        ? `${templates.length} example${templates.length === 1 ? "" : "s"} (${partialError})`
+        : `${templates.length} worked example${templates.length === 1 ? "" : "s"}`;
+    }
 
-    grid.querySelectorAll("[data-open-template]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const tmplId = btn.dataset.openTemplate;
-        window.location.href = `/app.html?template=${encodeURIComponent(tmplId)}`;
+    if (grid) {
+      grid.innerHTML = templates
+        .map(
+          (tmpl) => `
+          <article class="el-card template-card">
+            <div>
+              <div class="el-card-visual">${getTemplateThumbnailSvg(tmpl)}</div>
+              <div style="margin-top: 14px;">
+                <span class="el-badge">
+                  ${escapeHtml(tmpl.diagram.nodes.length)} steps · ${escapeHtml(tmpl.diagram.edges.length)} flows
+                </span>
+              </div>
+              <h3>${escapeHtml(tmpl.name)}</h3>
+              <p>${escapeHtml(tmpl.description || "Explore this worked example footprint.")}</p>
+            </div>
+            <div class="el-card-foot">
+              <span class="el-mono-pill">
+                FU: ${escapeHtml(tmpl.diagram.project.functional_unit.amount)} ${escapeHtml(tmpl.diagram.project.functional_unit.unit)}
+              </span>
+              <button class="el-btn el-btn-sm el-btn-emerald" data-open-template="${escapeHtml(tmpl.id)}" type="button">
+                Open Example →
+              </button>
+            </div>
+          </article>
+        `
+        )
+        .join("");
+
+      grid.querySelectorAll("[data-open-template]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const tmplId = btn.dataset.openTemplate;
+          window.location.href = `/app.html?template=${encodeURIComponent(tmplId)}`;
+        });
       });
-    });
+    }
   } catch (err) {
     const isLocalHost = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
     const detail = err?.message || "Unknown API error";
@@ -287,24 +676,27 @@ async function initLanding() {
     renderBlueprintCards(blueprintGrid, blueprintStatus, []);
     blueprintGrid?.querySelector("#card-new-blank")?.addEventListener("click", openBlank);
     if (blueprintStatus) blueprintStatus.textContent = "API error";
-    status.textContent = "API error";
-    grid.innerHTML = `
-      <div class="card glass-surface">
-        <strong>Could not load structures or examples from API.</strong>
-        <p style="margin-top: 6px; color: var(--text-secondary);">
-          ${hint}
-        </p>
-        <p class="mono" style="margin-top: 8px; font-size: 0.78rem; color: var(--text-muted);">
-          Detail: ${escapeHtml(detail)}
-        </p>
-      </div>
-    `;
+    if (status) status.textContent = "API error";
+    if (grid) {
+      grid.innerHTML = `
+        <div class="el-card" style="min-width: min(520px, 100%);">
+          <strong>Could not load structures or examples from API.</strong>
+          <p style="margin-top: 6px; color: var(--el-on-light-muted);">
+            ${hint}
+          </p>
+          <p class="el-mono-pill" style="margin-top: 8px;">
+            Detail: ${escapeHtml(detail)}
+          </p>
+        </div>
+      `;
+    }
   }
 
-  btnBlank.addEventListener("click", openBlank);
+  btnBlank?.addEventListener("click", openBlank);
+  btnImport?.addEventListener("click", () => fileInput?.click());
+  btnMobileImport?.addEventListener("click", () => fileInput?.click());
 
-  btnImport.addEventListener("click", () => fileInput.click());
-  fileInput.addEventListener("change", async () => {
+  fileInput?.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
     if (!file) return;
     try {

@@ -195,6 +195,18 @@
   background: rgba(109, 40, 217, 0.08);
 }
 
+:root[data-theme="light"] .db-source-pill {
+  background: #ffffff;
+}
+
+:root[data-theme="light"] button.db-source-pill:hover {
+  background: #f1f5f9;
+}
+
+:root[data-theme="light"] button.db-source-pill.is-active {
+  background: rgba(109, 40, 217, 0.1);
+}
+
 *,
 *::before,
 *::after {

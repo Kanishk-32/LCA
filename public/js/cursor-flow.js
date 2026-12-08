@@ -34,18 +34,18 @@ export function initCursorFlow() {
 
   const stop1 = document.createElementNS(ns, "stop");
   stop1.setAttribute("offset", "0%");
-  stop1.setAttribute("stop-color", "#8b5cf6");
+  stop1.setAttribute("stop-color", "#1E7550");
   stop1.setAttribute("stop-opacity", "0");
 
   const stop2 = document.createElementNS(ns, "stop");
   stop2.setAttribute("offset", "45%");
-  stop2.setAttribute("stop-color", "#a78bfa");
-  stop2.setAttribute("stop-opacity", "0.26");
+  stop2.setAttribute("stop-color", "#2E9E6B");
+  stop2.setAttribute("stop-opacity", "0.28");
 
   const stop3 = document.createElementNS(ns, "stop");
   stop3.setAttribute("offset", "100%");
-  stop3.setAttribute("stop-color", "#f6b26b");
-  stop3.setAttribute("stop-opacity", "0.48");
+  stop3.setAttribute("stop-color", "#B7E47B");
+  stop3.setAttribute("stop-opacity", "0.52");
 
   grad.append(stop1, stop2, stop3);
   defs.appendChild(grad);

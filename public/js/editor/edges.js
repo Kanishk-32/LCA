@@ -1,7 +1,7 @@
 import { getEdgeHeatThickness } from "../results/heatmap.js?v=20261206";
 import { store } from "../state.js?v=20261206";
 import { escapeHtml, formatNumber } from "../utils.js?v=20261206";
-import { NODE_HEIGHT, NODE_WIDTH } from "./nodes.js?v=20261206";
+import { NODE_HEIGHT, NODE_WIDTH } from "./nodes.js?v=20261208";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
