@@ -579,7 +579,7 @@
   display: none;
 }
 
-.node-quickbar {
+:root[data-theme="light"] .node-quickbar {
   background: #ffffff;
 }
 

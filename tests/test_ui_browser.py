@@ -491,7 +491,7 @@ def test_system_boundary_is_movable_and_resizable_in_browser(
     browser.wait_for("window.__ECOLENS_READY__ === true")
     browser.wait_for("document.querySelectorAll('#canvas-boundaries-layer .flow-node[data-type=\"boundary\"]').length >= 2")
 
-    # Grab the left drag strip of fg_boundary and move it
+    # Grab the left drag strip of fg_boundary and move it into open space (left & up, away from urea_synthesis)
     before = browser.eval_js(
         """(() => {
           const el = document.querySelector('#canvas-boundaries-layer .flow-node[data-node-id="fg_boundary"]');
@@ -506,7 +506,7 @@ def test_system_boundary_is_movable_and_resizable_in_browser(
           };
         })()"""
     )
-    browser.drag(before["sx"], before["sy"], before["sx"] + 60, before["sy"] + 40)
+    browser.drag(before["sx"], before["sy"], before["sx"] - 40, before["sy"] - 30)
     after_move = browser.eval_js(
         """(() => {
           const el = document.querySelector('#canvas-boundaries-layer .flow-node[data-node-id="fg_boundary"]');
@@ -524,11 +524,11 @@ def test_system_boundary_is_movable_and_resizable_in_browser(
         })()"""
     )
     assert after_move["selected"] is True
-    assert after_move["x"] > before["x"]
-    assert after_move["y"] > before["y"]
+    assert after_move["x"] < before["x"]
+    assert after_move["y"] < before["y"]
 
-    # Also drag via the badge
-    browser.drag(after_move["bx"], after_move["by"], after_move["bx"] + 40, after_move["by"] + 30)
+    # Also drag via the badge (stays above interior nodes regardless of OS font metrics)
+    browser.drag(after_move["bx"], after_move["by"], after_move["bx"] + 40, after_move["by"] + 15)
     after_badge_move = browser.eval_js(
         """(() => {
           const el = document.querySelector('#canvas-boundaries-layer .flow-node[data-node-id="fg_boundary"]');
