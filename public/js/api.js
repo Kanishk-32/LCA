@@ -15,7 +15,7 @@ async function requestJson(path, options = {}) {
     options.timeoutMs ??
     (path.startsWith("/api/databases") || path.startsWith("/api/montecarlo") || path.startsWith("/api/sensitivity")
       ? 30000
-      : 8000);
+      : 25000);
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = controller ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
 

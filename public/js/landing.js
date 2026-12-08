@@ -195,13 +195,41 @@ async function initLanding() {
     window.location.href = `/app.html?blueprint=${encodeURIComponent(primaryBlueprintId)}`;
   });
 
-  try {
-    const [blueprints, templates, methods, units] = await Promise.all([
-      api.getBlueprints().catch(() => []),
-      api.getTemplates().catch(() => []),
+  async function fetchLandingPayloads() {
+    const calls = [
+      api.getBlueprints(),
+      api.getTemplates(),
       api.getLibrary("methods"),
       api.getLibrary("units"),
-    ]);
+    ];
+    let settled = await Promise.allSettled(calls);
+    if (settled.every((res) => res.status === "rejected")) {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      settled = await Promise.allSettled([
+        api.getBlueprints(),
+        api.getTemplates(),
+        api.getLibrary("methods"),
+        api.getLibrary("units"),
+      ]);
+    }
+    const [bpRes, tmplRes, methRes, unitRes] = settled;
+    const errors = settled
+      .filter((res) => res.status === "rejected")
+      .map((res) => res.reason?.message || String(res.reason || "Request failed"));
+    if (errors.length === settled.length) {
+      throw new Error(errors[0] || "All API requests failed");
+    }
+    return {
+      blueprints: bpRes.status === "fulfilled" ? bpRes.value : [],
+      templates: tmplRes.status === "fulfilled" ? tmplRes.value : [],
+      methods: methRes.status === "fulfilled" ? methRes.value : [],
+      units: unitRes.status === "fulfilled" ? unitRes.value : [],
+      partialError: errors.length ? errors[0] : "",
+    };
+  }
+
+  try {
+    const { blueprints, templates, methods, units, partialError } = await fetchLandingPayloads();
 
     if (methods.length) defaultMethodId = methods[0].id;
     if (units.length) defaultUnit = units[0].symbol;
@@ -217,7 +245,9 @@ async function initLanding() {
       flowSubtitle.textContent = `${blueprints.length} universal starting structures and ${templates.length} worked examples ready — open any structure to customize.`;
     }
 
-    status.textContent = `${templates.length} worked example${templates.length === 1 ? "" : "s"}`;
+    status.textContent = partialError
+      ? `${templates.length} example${templates.length === 1 ? "" : "s"} (${partialError})`
+      : `${templates.length} worked example${templates.length === 1 ? "" : "s"}`;
     grid.innerHTML = templates
       .map(
         (tmpl) => `
@@ -249,16 +279,23 @@ async function initLanding() {
       });
     });
   } catch (err) {
+    const isLocalHost = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
+    const detail = err?.message || "Unknown API error";
+    const hint = isLocalHost
+      ? `Start the Python API server (<span class="mono">.venv/bin/python api/index.py</span>) and reload this page.`
+      : `Verify <span class="mono">/api/health</span> responds OK and check the deployment Runtime Logs in your Vercel dashboard.`;
     renderBlueprintCards(blueprintGrid, blueprintStatus, []);
     blueprintGrid?.querySelector("#card-new-blank")?.addEventListener("click", openBlank);
-    if (blueprintStatus) blueprintStatus.textContent = "API offline";
-    status.textContent = "API offline";
+    if (blueprintStatus) blueprintStatus.textContent = "API error";
+    status.textContent = "API error";
     grid.innerHTML = `
       <div class="card glass-surface">
         <strong>Could not load structures or examples from API.</strong>
         <p style="margin-top: 6px; color: var(--text-secondary);">
-          Start the Python API server (<span class="mono">.venv/bin/python api/index.py</span>)
-          and reload this page.
+          ${hint}
+        </p>
+        <p class="mono" style="margin-top: 8px; font-size: 0.78rem; color: var(--text-muted);">
+          Detail: ${escapeHtml(detail)}
         </p>
       </div>
     `;
