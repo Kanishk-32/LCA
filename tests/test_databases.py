@@ -466,3 +466,47 @@ def test_custom_process_crud_and_zip_upload_in_pack_mode(tmp_path: Path, monkeyp
     del_res = client.delete(f"/api/databases/processes/{created['db_id']}/{created['process_id']}")
     assert del_res.status_code == 200
     assert len(pack_store.search_processes(q="Adhesive")) == 0
+
+
+def test_remote_pack_url_fallback_loads_processes(tmp_path: Path, monkeypatch) -> None:
+    """Verify ECOLENS_PACK_URL streams & caches a remote gzip pack when no local archive/pack exists."""
+    from functools import partial
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    import threading
+
+    data_dir = _build_synthetic_data_dir(tmp_path)
+    base_store = DatabaseStore(data_dir=data_dir)
+    gz_pack = build_compact_pack(
+        base_store,
+        seed_patterns=("urea",),
+        target_geos={"IN"},
+        method_names=("EF v3.1",),
+        max_processes=25,
+    )
+    serve_dir = tmp_path / "remote"
+    serve_dir.mkdir()
+    remote_gz = serve_dir / "ecolens_pack.sqlite.gz"
+    shutil.copyfile(gz_pack, remote_gz)
+
+    empty_data = tmp_path / "empty_data"
+    (empty_data / "databases").mkdir(parents=True)
+    (empty_data / "packs").mkdir(parents=True)
+
+    class QuietHandler(SimpleHTTPRequestHandler):
+        def log_message(self, format: str, *args: object) -> None:
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(serve_dir)))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        port = server.server_address[1]
+        monkeypatch.setenv("ECOLENS_PACK_URL", f"http://127.0.0.1:{port}/ecolens_pack.sqlite.gz")
+        remote_store = DatabaseStore(data_dir=empty_data)
+        dbs = remote_store.list_databases()
+        procs = remote_store.search_processes(q="urea")
+        assert dbs
+        assert len(procs) >= 1
+    finally:
+        server.shutdown()
+        server.server_close()
