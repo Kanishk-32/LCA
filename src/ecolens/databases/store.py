@@ -239,7 +239,7 @@ class DatabaseStore:
             return tmp_pack
 
         remote_url = pack_download_url()
-        if remote_url.startswith(("http://", "https://")):
+        if remote_url and remote_url.startswith(("http://", "https://")):
             return self._fetch_remote_pack(remote_url)
         return None
 
