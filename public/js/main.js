@@ -4,7 +4,7 @@ import { initCursorFlow } from "./cursor-flow.js?v=20261206";
 import { FlowCanvas } from "./editor/canvas.js?v=20261206";
 import { getLibraryTab, renderLibraryPanel } from "./editor/library-panel.js?v=20261206";
 import { renderPropertiesPanel } from "./editor/properties.js?v=20261206";
-import { buildOfflineLibrary, createInitialPlaceholderDiagram } from "./offline-library.js?v=20261206";
+import { buildOfflineLibrary, createInitialDiagram } from "./offline-library.js?v=20261209b";
 import { renderResultsView } from "./results/results-view.js?v=20261206";
 import { store } from "./state.js?v=20261206";
 import { initThemeToggle } from "./theme.js?v=20261206";
@@ -130,7 +130,7 @@ async function initApp() {
   // Render synchronously from offline scaffold so panels are never blank.
   store.setLibrary(buildOfflineLibrary());
   const saved = store.loadSavedDiagram();
-  store.setDiagram(saved || createInitialPlaceholderDiagram(), { persist: Boolean(saved) });
+  store.setDiagram(saved || createInitialDiagram(), { persist: Boolean(saved) });
   userEditedSinceBoot = false;
   isBooting = false;
   renderLibraryPanel(libraryHandlers);

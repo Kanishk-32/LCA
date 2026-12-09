@@ -39,7 +39,7 @@ See [`docs/integrations/openlca.md`](integrations/openlca.md) for notes on the o
 
 ### Pack configuration
 
-The compact deployment pack and its build seeds are configurable, so no client/project name is baked into the code:
+The compact deployment pack is generated locally (never committed) with `make pack` or `python -m ecolens.databases.pack_builder`. Its build seeds are configurable, so no client/project name is baked into the code:
 
 | Environment variable | Purpose | Default |
 |---|---|---|
@@ -62,5 +62,11 @@ Calculation defaults are resolved from environment variables so deployments can 
 | `ECOLENS_GEO_PRIORITY` | Provider geography preference (comma-separated) | `CH,RER,GLO,DE` |
 | `ECOLENS_ECOSPOLD_DB_ID` | Canonical id assigned to indexed EcoSpold archives | `bafu_2026` |
 | `ECOLENS_DB_LICENSES` | License labels by database id (`id=Label;...`) | built-in map |
+| `ECOLENS_MAX_UPLOAD_MB` | Maximum in-app database archive upload size | `95` |
+| `ECOLENS_MAX_DOWNLOAD_MB` | Maximum remote database archive download size | `85` |
+| `ECOLENS_DOWNLOAD_TIMEOUT_SECONDS` | Remote database download timeout | `25` |
+| `ECOLENS_NG_LHV_MJ_PER_M3` | Natural-gas lower heating value per volume | `36.0` |
+| `ECOLENS_NG_LHV_MJ_PER_KG` | Natural-gas lower heating value per mass | `50.0` |
+| `ECOLENS_WATER_DENSITY_KG_PER_M3` | Water density used for unit conversion | `1000.0` |
 
 The result provenance stamp hashes the contents of `data/starter/**/*.{csv,json}` to produce a `starter-<hash>` data version, so any factor edit changes the reported version automatically.

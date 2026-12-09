@@ -17,6 +17,16 @@ const KIND_COLORS = {
   emission: "var(--emission)",
 };
 
+const DATA_STATUS_LABELS = {
+  published: "Published source",
+  synthetic: "Synthetic demo",
+  structural: "Structural scaffold",
+};
+
+function dataStatusLabel(entry, fallback = "") {
+  return DATA_STATUS_LABELS[String(entry?.data_status || "").toLowerCase()] || fallback;
+}
+
 const STEP_GROUPS = [
   { id: "all", label: "All", match: () => true },
   { id: "inputs", label: "Inputs", match: (item) => item.node_type === "source" },
@@ -261,7 +271,7 @@ function renderStructuresView(query) {
           <span class="type-dot" style="background: var(--brand);"></span>
           <div style="min-width:0;">
             <div class="palette-item-name">${escapeHtml(bp.name.replace(/\s+Structure$/i, ""))}</div>
-            <div class="palette-item-sub">${escapeHtml(bp.diagram.nodes.length)} steps · ${escapeHtml(bp.diagram.project.functional_unit.unit)} FU</div>
+            <div class="palette-item-sub">${escapeHtml(bp.diagram.nodes.length)} steps · ${escapeHtml(bp.diagram.project.functional_unit.unit)} FU · ${escapeHtml(dataStatusLabel(bp, "Structure"))}</div>
           </div>
         </div>
         <span class="palette-action-tag">Use</span>
@@ -283,7 +293,7 @@ function renderStructuresView(query) {
           <span class="type-dot" style="background: var(--glow-amber);"></span>
           <div style="min-width:0;">
             <div class="palette-item-name">${escapeHtml(tmpl.name)}</div>
-            <div class="palette-item-sub">${escapeHtml(tmpl.diagram.nodes.length)} steps · Worked example</div>
+            <div class="palette-item-sub">${escapeHtml(tmpl.diagram.nodes.length)} steps · ${escapeHtml(dataStatusLabel(tmpl, "Worked example"))}</div>
           </div>
         </div>
         <span class="palette-action-tag">Load</span>

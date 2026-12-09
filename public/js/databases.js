@@ -143,7 +143,7 @@ export async function openDatabasesModal({ onImportDiagram }) {
   const newProcessBtn = backdrop.querySelector("#db-btn-new-process");
   const downloadDbBtn = backdrop.querySelector("#db-btn-download-db");
 
-  const PAGE_SIZE = 60;
+  const PAGE_SIZE = Math.max(1, Number(store.runtimeDefaults?.search_limit) || 60);
   const state = {
     databases: [],
     methods: [],
@@ -703,15 +703,7 @@ export async function openDatabasesModal({ onImportDiagram }) {
   function renderNewProcessForm() {
     state.selectedKey = null;
     listEl.querySelectorAll(".db-proc-row").forEach((el) => el.classList.remove("is-selected"));
-    const rows = [
-      {
-        flow_name: "Carbon dioxide, fossil",
-        kind: "elementary_out",
-        category: "Elementary flows/emission/air",
-        amount: "1.2",
-        unit: "kg",
-      },
-    ];
+    const rows = [];
 
     function syncExchangeRows() {
       const container = detailEl.querySelector("#db-new-exchanges-list");
@@ -951,8 +943,9 @@ export async function openDatabasesModal({ onImportDiagram }) {
         showToast("Select a .zip LCA archive first.");
         return;
       }
-      if (file.size > 95 * 1024 * 1024) {
-        showToast("File exceeds 95 MB in-app upload limit. Copy larger archives directly into data/databases/.");
+      const uploadLimitMb = Number(store.runtimeDefaults?.max_upload_mb) || 95;
+      if (file.size > uploadLimitMb * 1024 * 1024) {
+        showToast(`File exceeds ${uploadLimitMb} MB in-app upload limit. Copy larger archives directly into data/databases/.`);
         return;
       }
       btn.disabled = true;

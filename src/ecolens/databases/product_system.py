@@ -4,7 +4,14 @@ from collections import defaultdict, deque
 import numpy as np
 from typing import Optional
 
-from ecolens.config import database_license, default_scope_id, geo_priority
+from ecolens.config import (
+    database_license,
+    default_scope_id,
+    geo_priority,
+    natural_gas_lhv_mj_per_kg,
+    natural_gas_lhv_mj_per_m3,
+    water_density_kg_per_m3,
+)
 from ecolens.databases.schema import (
     DbExchange,
     DbProcessDetail,
@@ -130,23 +137,26 @@ def _convert_db_exchange_amount(
         # Handle documented physical density / calorific equivalences for water & natural gas
         if low == "water" or low.startswith("water, ") or low.startswith("water "):
             try:
+                water_density = water_density_kg_per_m3()
                 if u_dst == "m3":
-                    return convert(amount, u_src, "kg") * 0.001
+                    return convert(amount, u_src, "kg") / water_density
                 if u_dst == "kg":
-                    return convert(amount, u_src, "m3") * 1000.0
+                    return convert(amount, u_src, "m3") * water_density
             except UnitError:
                 pass
         if low.startswith("natural gas"):
             try:
+                lhv_m3 = natural_gas_lhv_mj_per_m3()
+                lhv_kg = natural_gas_lhv_mj_per_kg()
                 if u_dst in {"MJ", "kJ", "GJ", "kWh", "MWh"}:
                     if u_src in {"m3", "ft**3", "L"}:
-                        return convert(convert(amount, u_src, "m3") * 36.0, "MJ", u_dst)
-                    return convert(convert(amount, u_src, "kg") * 50.0, "MJ", u_dst)
+                        return convert(convert(amount, u_src, "m3") * lhv_m3, "MJ", u_dst)
+                    return convert(convert(amount, u_src, "kg") * lhv_kg, "MJ", u_dst)
                 if u_src in {"MJ", "kJ", "GJ", "kWh", "MWh"}:
                     mj_amt = convert(amount, u_src, "MJ")
                     if u_dst in {"m3", "ft**3", "L"}:
-                        return convert(mj_amt / 36.0, "m3", u_dst)
-                    return convert(mj_amt / 50.0, "kg", u_dst)
+                        return convert(mj_amt / lhv_m3, "m3", u_dst)
+                    return convert(mj_amt / lhv_kg, "kg", u_dst)
             except UnitError:
                 pass
         raise ValueError(
@@ -199,14 +209,15 @@ def _match_factor(
     try:
         converted = convert(amount, src_u, dst_u)
         return converted * factor
-    # Handle pure-water mass <-> volume conversion (1000 kg/m3)
+    # Handle pure-water mass <-> volume conversion.
     except UnitError as exc:
         if low == "water" or low.startswith("water, ") or low.startswith("water "):
             try:
+                water_density = water_density_kg_per_m3()
                 if dst_u == "m3":
-                    return convert(amount, src_u, "kg") * 0.001 * factor
+                    return convert(amount, src_u, "kg") / water_density * factor
                 if dst_u == "kg":
-                    return convert(amount, src_u, "m3") * 1000.0 * factor
+                    return convert(amount, src_u, "m3") * water_density * factor
             except UnitError:
                 pass
         raise ValueError(

@@ -25,10 +25,14 @@ npm start
 
 ## Package Desktop App (`electron-builder`)
 
+`desktop/backend-dist/` is a generated PyInstaller bundle and is intentionally **not tracked in Git**. Build it before packaging:
+
 ```bash
 cd desktop
-npm run pack   # unpacked app directory under desktop/dist/
-npm run dist   # platform installer (.dmg / .exe / .AppImage)
+../.venv/bin/pip install pyinstaller   # or activate your repo-root virtualenv
+npm run build:backend                  # writes desktop/backend-dist/EcoLensBackend
+npm run pack                           # unpacked app directory under desktop/dist/
+npm run dist                           # platform installer (.dmg / .exe / .AppImage)
 ```
 
-> **Note for packaged builds:** Packaged installers bundle `api/`, `src/`, `public/`, `docs/`, `data/starter/`, and `data/templates/`. If distributing to machines without Python preinstalled, set `ECOLENS_PYTHON` or bundle a standalone Python environment before packaging.
+> **Note for packaged builds:** Packaged installers bundle `api/`, `src/`, `public/`, `docs/`, `data/starter/`, and `data/templates/`. If distributing to machines without Python preinstalled, bundle the PyInstaller backend with `npm run build:backend`; otherwise set `ECOLENS_PYTHON` to a local interpreter before packaging.

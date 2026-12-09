@@ -340,6 +340,11 @@ function buildAppMenu(baseUrl) {
 }
 
 function createWindow(baseUrl) {
+  const iconPath = path.join(__dirname, "assets", "icon.png");
+  const hasIcon = fs.existsSync(iconPath);
+  if (process.platform === "darwin" && app.dock && hasIcon && !app.isPackaged) {
+    app.dock.setIcon(iconPath);
+  }
   mainWindow = new BrowserWindow({
     width: 1420,
     height: 920,
@@ -347,6 +352,7 @@ function createWindow(baseUrl) {
     minHeight: 680,
     backgroundColor: "#080B09",
     title: "EcoLens",
+    ...(hasIcon ? { icon: iconPath } : {}),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),

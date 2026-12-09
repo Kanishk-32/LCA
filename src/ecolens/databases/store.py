@@ -13,7 +13,7 @@ from typing import Optional
 import uuid
 import zipfile
 
-from ecolens.config import ecospold_db_id, geo_priority
+from ecolens.config import ecospold_db_id, geo_priority, max_upload_mb
 from ecolens.data_io.paths import get_data_dir
 from ecolens.databases.ecospold1 import iter_ecospold1_zip
 from ecolens.databases.lcia_results_xlsx import parse_bafu_lcia_results_zip
@@ -1008,8 +1008,9 @@ class DatabaseStore:
             raise ValueError("Database archive must be a .zip file (openLCA JSON-LD or EcoSpold v1).")
         if not raw_bytes:
             raise ValueError("Uploaded archive is empty.")
-        if len(raw_bytes) > 95 * 1024 * 1024:
-            raise ValueError("Uploaded archive exceeds the 95 MB in-app upload limit.")
+        upload_limit_mb = max_upload_mb()
+        if len(raw_bytes) > upload_limit_mb * 1024 * 1024:
+            raise ValueError(f"Uploaded archive exceeds the {upload_limit_mb} MB in-app upload limit.")
 
         with tempfile.TemporaryDirectory(prefix="ecolens_zip_") as tmpdir:
             tmp_zip = Path(tmpdir) / safe_name

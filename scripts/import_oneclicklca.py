@@ -3,7 +3,7 @@
 
 Examples
 --------
-    python scripts/import_oneclicklca.py OneClickLCA_Export.csv -o data/oneclicklca
+    python scripts/import_oneclicklca.py OneClickLCA_Export.csv -o data/external/oneclicklca
 
 Writes ``processes.csv``, ``flows.csv``, and ``links.csv`` and prints a summary.
 The export is a link catalogue (every amount is 1.0), so it is intended for

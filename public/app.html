@@ -4,9 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EcoLens Workspace</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/logo-192.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/logo-64.png" />
+  <link rel="apple-touch-icon" href="/assets/logo-192.png" />
   <link rel="stylesheet" href="/css/base.css?v=20261208" />
   <link rel="stylesheet" href="/css/layout.css?v=20261206" />
-  <link rel="stylesheet" href="/css/components.css?v=20261209" />
+  <link rel="stylesheet" href="/css/components.css?v=20261209b" />
   <link rel="stylesheet" href="/css/editor.css?v=20261208" />
   <link rel="stylesheet" href="/css/print.css?v=20261206" />
 </head>
@@ -15,7 +18,9 @@
     <div class="topbar-left">
       <button id="btn-toggle-left" class="btn btn-sm btn-ghost" type="button" title="Toggle Library sidebar">◧</button>
       <a class="brand" href="/index.html" title="Back to templates">
-        <span class="brand-mark">E</span>
+        <span class="brand-mark" aria-hidden="true">
+          <img src="/assets/logo-192.png" alt="" />
+        </span>
         <span>EcoLens</span>
       </a>
       <button id="fu-pill" class="fu-pill" type="button" title="Edit functional unit">
@@ -151,7 +156,7 @@
   </footer>
 
   <div id="toast-container"></div>
-  <script type="module" src="/js/main.js?v=20261206"></script>
+  <script type="module" src="/js/main.js?v=20261209b"></script>
   <script>
     window.setTimeout(function () {
       if (window.__ECOLENS_BOOTED__) return;
