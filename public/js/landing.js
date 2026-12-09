@@ -288,7 +288,7 @@ function initNavigation() {
     const scrolled = window.scrollY > 32;
     nav.classList.toggle("is-scrolled", scrolled);
 
-    const probeY = 92;
+    const probeY = 36;
     let activeSection = sections[0];
     for (const sec of sections) {
       const rect = sec.getBoundingClientRect();
@@ -346,6 +346,17 @@ function initScrollReveals() {
     return;
   }
 
+  function revealVisibleOrPassed() {
+    const cutoff = window.innerHeight + 160;
+    for (const el of items) {
+      if (el.classList.contains("is-visible")) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.top <= cutoff) {
+        el.classList.add("is-visible");
+      }
+    }
+  }
+
   const observer = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
@@ -355,10 +366,39 @@ function initScrollReveals() {
         }
       });
     },
-    { threshold: 0.12, rootMargin: "0px 0px -30px 0px" }
+    { threshold: 0.01, rootMargin: "0px 0px 180px 0px" }
   );
 
   items.forEach((el) => observer.observe(el));
+  revealVisibleOrPassed();
+
+  let scrollRaf = false;
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (scrollRaf) return;
+      scrollRaf = true;
+      window.requestAnimationFrame(() => {
+        revealVisibleOrPassed();
+        scrollRaf = false;
+      });
+    },
+    { passive: true }
+  );
+  window.addEventListener("resize", revealVisibleOrPassed, { passive: true });
+  window.addEventListener("hashchange", () => window.setTimeout(revealVisibleOrPassed, 60));
+
+  // Ensure jump links reveal target section content immediately.
+  document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+    anchor.addEventListener("click", () => {
+      const targetId = anchor.getAttribute("href")?.slice(1);
+      const targetEl = targetId ? document.getElementById(targetId) : null;
+      if (targetEl) {
+        targetEl.querySelectorAll(".reveal").forEach((r) => r.classList.add("is-visible"));
+      }
+      window.setTimeout(revealVisibleOrPassed, 120);
+    });
+  });
 }
 
 function initFaqAccordion() {
