@@ -5,10 +5,12 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 import tempfile
 from typing import Optional
+import uuid
 import zipfile
 
 from ecolens.config import ecospold_db_id, geo_priority
@@ -17,6 +19,7 @@ from ecolens.databases.ecospold1 import iter_ecospold1_zip
 from ecolens.databases.lcia_results_xlsx import parse_bafu_lcia_results_zip
 from ecolens.databases.olca_jsonld import iter_jsonld_lcia_methods, iter_jsonld_processes
 from ecolens.databases.schema import (
+    CreateCustomProcessRequest,
     DatabaseInfo,
     DbExchange,
     DbLciaCategoryInfo,
@@ -122,7 +125,12 @@ def _detect_zip_format(zip_path: Path) -> str:
             names = z.namelist()
     except Exception:
         return "unknown"
-    if "openlca.json" in names or any(n.startswith("lcia_methods/") for n in names):
+    if (
+        "openlca.json" in names
+        or "meta.info" in names
+        or "context.json" in names
+        or any(n.startswith(("processes/", "lcia_methods/")) for n in names)
+    ):
         return "olca_jsonld"
     if any(n.startswith("ecoSpold files/") and n.endswith(".xml") for n in names) or any(
         n.endswith(".xml") and "process_" in n for n in names
@@ -156,7 +164,52 @@ class DatabaseStore:
         else:
             self.pack_path = self.packs_dir / (pack_name or "ecolens_pack.sqlite")
         self._initialized = False
+        self._custom_dir_cache: Optional[Path] = None
         self._graph_cache: dict[str, tuple[dict[str, DbProcessDetail], dict[tuple[str, str], list[DbProcessSummary]]]] = {}
+
+    def _custom_index_dir(self) -> Path:
+        """Return a writable directory for user custom processes and uploaded DB overlays."""
+        if self._custom_dir_cache is not None:
+            return self._custom_dir_cache
+        candidate = self.databases_dir / ".index"
+        try:
+            candidate.mkdir(parents=True, exist_ok=True)
+            probe = candidate / ".write_probe"
+            probe.write_text("ok", encoding="utf-8")
+            probe.unlink(missing_ok=True)
+            self._custom_dir_cache = candidate
+            return candidate
+        except OSError:
+            fallback = Path(tempfile.gettempdir()) / "ecolens_custom"
+            fallback.mkdir(parents=True, exist_ok=True)
+            self._custom_dir_cache = fallback
+            return fallback
+
+    def _custom_sqlite_path(self) -> Path:
+        return self._custom_index_dir() / "custom_processes.sqlite"
+
+    def _connect_custom(self, read_only: bool = True) -> Optional[sqlite3.Connection]:
+        cpath = self._custom_sqlite_path()
+        if read_only:
+            if not cpath.exists():
+                return None
+            conn = sqlite3.connect(f"{cpath.resolve().as_uri()}?mode=ro", uri=True)
+            conn.row_factory = sqlite3.Row
+            return conn
+        cpath.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(cpath)
+        conn.row_factory = sqlite3.Row
+        conn.executescript(_SCHEMA_SQL)
+        return conn
+
+    def _read_connections(self) -> list[sqlite3.Connection]:
+        conns: list[sqlite3.Connection] = []
+        if self._active_sqlite_path() is not None:
+            conns.append(self._connect(read_only=True))
+        custom = self._connect_custom(read_only=True)
+        if custom is not None:
+            conns.append(custom)
+        return conns
 
     def _active_sqlite_path(self) -> Optional[Path]:
         if self.databases_dir.exists() and any(
@@ -196,6 +249,223 @@ class DatabaseStore:
         conn.row_factory = sqlite3.Row
         return conn
 
+    def _index_zip_archive(
+        self,
+        conn: sqlite3.Connection,
+        zp: Path,
+        db_id: str,
+        fmt: str,
+        sig: str,
+    ) -> None:
+        """Index one validated EcoSpold v1, openLCA JSON-LD, or LCIA XLSX archive into conn."""
+        conn.execute("DELETE FROM databases WHERE id = ?", (db_id,))
+        if fmt == "ecospold1":
+            conn.execute("DELETE FROM processes WHERE db_id = ?", (db_id,))
+            conn.execute("DELETE FROM exchanges WHERE db_id = ?", (db_id,))
+            proc_rows = []
+            ex_rows = []
+            for proc in iter_ecospold1_zip(zp):
+                proc_rows.append(
+                    (
+                        db_id,
+                        proc.process_id,
+                        proc.name,
+                        proc.name.lower(),
+                        proc.geography,
+                        proc.category,
+                        proc.sub_category,
+                        proc.unit,
+                        proc.amount,
+                        proc.technology,
+                        proc.included_processes,
+                        proc.general_comment,
+                        proc.time_period,
+                    )
+                )
+                for ex in proc.exchanges:
+                    ex_rows.append(
+                        (
+                            db_id,
+                            proc.process_id,
+                            ex.flow_name,
+                            ex.flow_name.lower(),
+                            ex.category,
+                            ex.sub_category,
+                            ex.unit,
+                            ex.amount,
+                            1 if ex.is_input else 0,
+                            1 if ex.is_elementary else 0,
+                            ex.location,
+                        )
+                    )
+            conn.executemany(
+                "INSERT OR REPLACE INTO processes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                proc_rows,
+            )
+            conn.executemany(
+                "INSERT INTO exchanges (db_id, process_id, flow_name, flow_name_lower, category, sub_category, unit, amount, is_input, is_elementary, location) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                ex_rows,
+            )
+            conn.execute(
+                "INSERT INTO databases VALUES (?,?,?,?,?,?,?,?,?)",
+                (
+                    db_id,
+                    f"{db_id} (EcoSpold v1)",
+                    "ecospold1",
+                    zp.name,
+                    sig,
+                    len(proc_rows),
+                    0,
+                    0,
+                    "Unit-process LCI library indexed from an EcoSpold archive",
+                ),
+            )
+
+        elif fmt == "olca_jsonld":
+            old_methods = [
+                r["id"]
+                for r in conn.execute("SELECT id FROM lcia_methods WHERE db_id = ?", (db_id,)).fetchall()
+            ]
+            for mid in old_methods:
+                old_cats = [
+                    r["id"]
+                    for r in conn.execute("SELECT id FROM lcia_categories WHERE method_id = ?", (mid,)).fetchall()
+                ]
+                for cid in old_cats:
+                    conn.execute("DELETE FROM lcia_factors WHERE category_id = ?", (cid,))
+                conn.execute("DELETE FROM lcia_categories WHERE method_id = ?", (mid,))
+            conn.execute("DELETE FROM lcia_methods WHERE db_id = ?", (db_id,))
+            conn.execute("DELETE FROM processes WHERE db_id = ?", (db_id,))
+            conn.execute("DELETE FROM exchanges WHERE db_id = ?", (db_id,))
+
+            m_count = 0
+            c_count = 0
+            for bundle in iter_jsonld_lcia_methods(zp, db_id=db_id):
+                m_count += 1
+                conn.execute(
+                    "INSERT OR REPLACE INTO lcia_methods VALUES (?,?,?)",
+                    (bundle.method.id, db_id, bundle.method.name),
+                )
+                for cat in bundle.categories:
+                    cat_row_id = f"{bundle.method.id}::{cat.id}"
+                    c_count += 1
+                    conn.execute(
+                        "INSERT OR REPLACE INTO lcia_categories VALUES (?,?,?,?,?)",
+                        (cat_row_id, bundle.method.id, cat.name, cat.unit, cat.factor_count),
+                    )
+                fac_by_cid: dict[str, list[tuple[str, str, str, str, float]]] = {}
+                for fac in bundle.factors:
+                    cat_row_id = f"{bundle.method.id}::{fac.category_id}"
+                    fac_by_cid.setdefault(cat_row_id, []).append(
+                        (
+                            cat_row_id,
+                            fac.flow_name.lower(),
+                            fac.flow_category.lower(),
+                            fac.unit,
+                            fac.factor,
+                        )
+                    )
+                for rows in fac_by_cid.values():
+                    conn.executemany(
+                        "INSERT INTO lcia_factors VALUES (?,?,?,?,?)",
+                        rows,
+                    )
+
+            p_count = 0
+            proc_rows = []
+            ex_rows = []
+            for proc in iter_jsonld_processes(zp, db_id=db_id):
+                p_count += 1
+                proc_rows.append(
+                    (
+                        db_id,
+                        proc.process_id,
+                        proc.name,
+                        proc.name.lower(),
+                        proc.geography,
+                        proc.category,
+                        proc.sub_category,
+                        proc.unit,
+                        proc.amount,
+                        proc.technology,
+                        proc.included_processes,
+                        proc.general_comment,
+                        proc.time_period,
+                    )
+                )
+                for ex in proc.exchanges:
+                    ex_rows.append(
+                        (
+                            db_id,
+                            proc.process_id,
+                            ex.flow_name,
+                            ex.flow_name.lower(),
+                            ex.category,
+                            ex.sub_category,
+                            ex.unit,
+                            ex.amount,
+                            1 if ex.is_input else 0,
+                            1 if ex.is_elementary else 0,
+                            ex.location,
+                        )
+                    )
+            if proc_rows:
+                conn.executemany(
+                    "INSERT OR REPLACE INTO processes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    proc_rows,
+                )
+                conn.executemany(
+                    "INSERT INTO exchanges (db_id, process_id, flow_name, flow_name_lower, category, sub_category, unit, amount, is_input, is_elementary, location) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    ex_rows,
+                )
+
+            if p_count > 0 and m_count > 0:
+                olca_note = "openLCA JSON-LD unit-process LCI & LCIA characterization library"
+            elif p_count > 0:
+                olca_note = "openLCA JSON-LD unit-process LCI library"
+            else:
+                olca_note = "openLCA JSON-LD LCIA methods & elementary characterization factors"
+            conn.execute(
+                "INSERT INTO databases VALUES (?,?,?,?,?,?,?,?,?)",
+                (
+                    db_id,
+                    zp.stem,
+                    "olca_jsonld",
+                    zp.name,
+                    sig,
+                    p_count,
+                    m_count,
+                    c_count,
+                    olca_note,
+                ),
+            )
+
+        elif fmt == "lcia_xlsx":
+            conn.execute("DELETE FROM benchmarks")
+            parsed_bm = parse_bafu_lcia_results_zip(zp)
+            bm_rows = [
+                (prod_key.lower(), unit, json.dumps(metrics))
+                for (prod_key, unit), metrics in parsed_bm.items()
+            ]
+            conn.executemany(
+                "INSERT OR REPLACE INTO benchmarks VALUES (?,?,?)",
+                bm_rows,
+            )
+            conn.execute(
+                "INSERT INTO databases VALUES (?,?,?,?,?,?,?,?,?)",
+                (
+                    db_id,
+                    f"{db_id} LCIA Benchmarks",
+                    "lcia_xlsx",
+                    zp.name,
+                    sig,
+                    len(bm_rows),
+                    3,
+                    0,
+                    "Pre-computed LCIA results for cross-checking",
+                ),
+            )
+
     def ensure_indexed(self) -> None:
         """Lazily build or update the SQLite index from files in data/databases/."""
         if self._initialized:
@@ -232,216 +502,7 @@ class DatabaseStore:
             sig = _file_sig(zp)
             if existing.get(db_id) == sig:
                 continue
-
-            # Re-index this archive cleanly.
-            conn.execute("DELETE FROM databases WHERE id = ?", (db_id,))
-            if fmt == "ecospold1":
-                conn.execute("DELETE FROM processes WHERE db_id = ?", (db_id,))
-                conn.execute("DELETE FROM exchanges WHERE db_id = ?", (db_id,))
-                proc_rows = []
-                ex_rows = []
-                for proc in iter_ecospold1_zip(zp):
-                    proc_rows.append(
-                        (
-                            db_id,
-                            proc.process_id,
-                            proc.name,
-                            proc.name.lower(),
-                            proc.geography,
-                            proc.category,
-                            proc.sub_category,
-                            proc.unit,
-                            proc.amount,
-                            proc.technology,
-                            proc.included_processes,
-                            proc.general_comment,
-                            proc.time_period,
-                        )
-                    )
-                    for ex in proc.exchanges:
-                        ex_rows.append(
-                            (
-                                db_id,
-                                proc.process_id,
-                                ex.flow_name,
-                                ex.flow_name.lower(),
-                                ex.category,
-                                ex.sub_category,
-                                ex.unit,
-                                ex.amount,
-                                1 if ex.is_input else 0,
-                                1 if ex.is_elementary else 0,
-                                ex.location,
-                            )
-                        )
-                conn.executemany(
-                    "INSERT OR REPLACE INTO processes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    proc_rows,
-                )
-                conn.executemany(
-                    "INSERT INTO exchanges (db_id, process_id, flow_name, flow_name_lower, category, sub_category, unit, amount, is_input, is_elementary, location) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                    ex_rows,
-                )
-                conn.execute(
-                    "INSERT INTO databases VALUES (?,?,?,?,?,?,?,?,?)",
-                    (
-                        db_id,
-                        f"{db_id} (EcoSpold v1)",
-                        "ecospold1",
-                        zp.name,
-                        sig,
-                        len(proc_rows),
-                        0,
-                        0,
-                        "Unit-process LCI library indexed from an EcoSpold archive",
-                    ),
-                )
-
-            elif fmt == "olca_jsonld":
-                old_methods = [
-                    r["id"]
-                    for r in conn.execute("SELECT id FROM lcia_methods WHERE db_id = ?", (db_id,)).fetchall()
-                ]
-                for mid in old_methods:
-                    old_cats = [
-                        r["id"]
-                        for r in conn.execute("SELECT id FROM lcia_categories WHERE method_id = ?", (mid,)).fetchall()
-                    ]
-                    for cid in old_cats:
-                        conn.execute("DELETE FROM lcia_factors WHERE category_id = ?", (cid,))
-                    conn.execute("DELETE FROM lcia_categories WHERE method_id = ?", (mid,))
-                conn.execute("DELETE FROM lcia_methods WHERE db_id = ?", (db_id,))
-                conn.execute("DELETE FROM processes WHERE db_id = ?", (db_id,))
-                conn.execute("DELETE FROM exchanges WHERE db_id = ?", (db_id,))
-
-                m_count = 0
-                c_count = 0
-                for bundle in iter_jsonld_lcia_methods(zp, db_id=db_id):
-                    m_count += 1
-                    conn.execute(
-                        "INSERT OR REPLACE INTO lcia_methods VALUES (?,?,?)",
-                        (bundle.method.id, db_id, bundle.method.name),
-                    )
-                    for cat in bundle.categories:
-                        cat_row_id = f"{bundle.method.id}::{cat.id}"
-                        c_count += 1
-                        conn.execute(
-                            "INSERT OR REPLACE INTO lcia_categories VALUES (?,?,?,?,?)",
-                            (cat_row_id, bundle.method.id, cat.name, cat.unit, cat.factor_count),
-                        )
-                    # Insert factors mapped to cat_row_id
-                    fac_by_cid: dict[str, list[tuple[str, str, str, str, float]]] = {}
-                    for fac in bundle.factors:
-                        cat_row_id = f"{bundle.method.id}::{fac.category_id}"
-                        fac_by_cid.setdefault(cat_row_id, []).append(
-                            (
-                                cat_row_id,
-                                fac.flow_name.lower(),
-                                fac.flow_category.lower(),
-                                fac.unit,
-                                fac.factor,
-                            )
-                        )
-                    for rows in fac_by_cid.values():
-                        conn.executemany(
-                            "INSERT INTO lcia_factors VALUES (?,?,?,?,?)",
-                            rows,
-                        )
-
-                p_count = 0
-                proc_rows = []
-                ex_rows = []
-                for proc in iter_jsonld_processes(zp, db_id=db_id):
-                    p_count += 1
-                    proc_rows.append(
-                        (
-                            db_id,
-                            proc.process_id,
-                            proc.name,
-                            proc.name.lower(),
-                            proc.geography,
-                            proc.category,
-                            proc.sub_category,
-                            proc.unit,
-                            proc.amount,
-                            proc.technology,
-                            proc.included_processes,
-                            proc.general_comment,
-                            proc.time_period,
-                        )
-                    )
-                    for ex in proc.exchanges:
-                        ex_rows.append(
-                            (
-                                db_id,
-                                proc.process_id,
-                                ex.flow_name,
-                                ex.flow_name.lower(),
-                                ex.category,
-                                ex.sub_category,
-                                ex.unit,
-                                ex.amount,
-                                1 if ex.is_input else 0,
-                                1 if ex.is_elementary else 0,
-                                ex.location,
-                            )
-                        )
-                if proc_rows:
-                    conn.executemany(
-                        "INSERT OR REPLACE INTO processes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                        proc_rows,
-                    )
-                    conn.executemany(
-                        "INSERT INTO exchanges (db_id, process_id, flow_name, flow_name_lower, category, sub_category, unit, amount, is_input, is_elementary, location) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                        ex_rows,
-                    )
-
-                if p_count > 0 and m_count > 0:
-                    olca_note = "openLCA JSON-LD unit-process LCI & LCIA characterization library"
-                elif p_count > 0:
-                    olca_note = "openLCA JSON-LD unit-process LCI library"
-                else:
-                    olca_note = "openLCA JSON-LD LCIA methods & elementary characterization factors"
-                conn.execute(
-                    "INSERT INTO databases VALUES (?,?,?,?,?,?,?,?,?)",
-                    (
-                        db_id,
-                        zp.stem,
-                        "olca_jsonld",
-                        zp.name,
-                        sig,
-                        p_count,
-                        m_count,
-                        c_count,
-                        olca_note,
-                    ),
-                )
-
-            elif fmt == "lcia_xlsx":
-                conn.execute("DELETE FROM benchmarks")
-                parsed_bm = parse_bafu_lcia_results_zip(zp)
-                bm_rows = [
-                    (prod_key.lower(), unit, json.dumps(metrics))
-                    for (prod_key, unit), metrics in parsed_bm.items()
-                ]
-                conn.executemany(
-                    "INSERT OR REPLACE INTO benchmarks VALUES (?,?,?)",
-                    bm_rows,
-                )
-                conn.execute(
-                    "INSERT INTO databases VALUES (?,?,?,?,?,?,?,?,?)",
-                    (
-                        db_id,
-                        f"{db_id} LCIA Benchmarks",
-                        "lcia_xlsx",
-                        zp.name,
-                        sig,
-                        len(bm_rows),
-                        3,
-                        0,
-                        "Pre-computed LCIA results for cross-checking",
-                    ),
-                )
+            self._index_zip_archive(conn, zp, db_id, fmt, sig)
 
         conn.commit()
         conn.close()
@@ -449,28 +510,28 @@ class DatabaseStore:
 
     def list_databases(self) -> list[DatabaseInfo]:
         self.ensure_indexed()
-        items: list[DatabaseInfo] = []
-        if self._active_sqlite_path() is not None:
-            conn = self._connect(read_only=True)
-            try:
+        seen: dict[str, DatabaseInfo] = {}
+        conns = self._read_connections()
+        try:
+            for conn in conns:
                 for r in conn.execute("SELECT * FROM databases ORDER BY name").fetchall():
-                    items.append(
-                        DatabaseInfo(
-                            id=r["id"],
-                            name=r["name"],
-                            format=r["format"],
-                            source_file=r["source_file"],
-                            available=True,
-                            indexed=True,
-                            process_count=r["process_count"],
-                            method_count=r["method_count"],
-                            category_count=r["category_count"],
-                            note=r["note"],
-                        )
+                    seen[r["id"]] = DatabaseInfo(
+                        id=r["id"],
+                        name=r["name"],
+                        format=r["format"],
+                        source_file=r["source_file"],
+                        available=True,
+                        indexed=True,
+                        process_count=r["process_count"],
+                        method_count=r["method_count"],
+                        category_count=r["category_count"],
+                        note=r["note"],
                     )
-            finally:
+        finally:
+            for conn in conns:
                 conn.close()
 
+        items = sorted(seen.values(), key=lambda d: d.name.lower())
         if self.databases_dir.exists():
             for p in sorted(self.databases_dir.iterdir()):
                 if p.suffix.lower() == ".zolca":
@@ -479,29 +540,33 @@ class DatabaseStore:
 
     def list_geographies(self) -> list[str]:
         self.ensure_indexed()
-        if self._active_sqlite_path() is None:
-            return []
-        conn = self._connect(read_only=True)
+        geos: set[str] = set()
+        conns = self._read_connections()
         try:
-            rows = conn.execute(
-                "SELECT DISTINCT geography FROM processes WHERE geography != '' ORDER BY geography"
-            ).fetchall()
-            return [r["geography"] for r in rows]
+            for conn in conns:
+                rows = conn.execute(
+                    "SELECT DISTINCT geography FROM processes WHERE geography != '' ORDER BY geography"
+                ).fetchall()
+                geos.update(r["geography"] for r in rows)
+            return sorted(geos)
         finally:
-            conn.close()
+            for conn in conns:
+                conn.close()
 
     def list_categories(self) -> list[str]:
         self.ensure_indexed()
-        if self._active_sqlite_path() is None:
-            return []
-        conn = self._connect(read_only=True)
+        cats: set[str] = set()
+        conns = self._read_connections()
         try:
-            rows = conn.execute(
-                "SELECT DISTINCT category FROM processes WHERE category != '' ORDER BY category"
-            ).fetchall()
-            return [r["category"] for r in rows]
+            for conn in conns:
+                rows = conn.execute(
+                    "SELECT DISTINCT category FROM processes WHERE category != '' ORDER BY category"
+                ).fetchall()
+                cats.update(r["category"] for r in rows)
+            return sorted(cats)
         finally:
-            conn.close()
+            for conn in conns:
+                conn.close()
 
     def search_processes(
         self,
@@ -517,9 +582,9 @@ class DatabaseStore:
         limit = default_search_limit() if limit is None else limit
         limit = max(1, min(limit, max_search_limit()))
         self.ensure_indexed()
-        if self._active_sqlite_path() is None:
+        conns = self._read_connections()
+        if not conns:
             return []
-        conn = self._connect(read_only=True)
         try:
             clauses = ["1=1"]
             params: list[object] = []
@@ -538,163 +603,185 @@ class DatabaseStore:
                 clauses.append("category = ?")
                 params.append(category)
 
+            if len(conns) == 1:
+                sql = (
+                    f"SELECT db_id, process_id, name, geography, category, sub_category, unit, amount "
+                    f"FROM processes WHERE {' AND '.join(clauses)} ORDER BY name LIMIT ? OFFSET ?"
+                )
+                rows = conns[0].execute(sql, [*params, limit, offset]).fetchall()
+                return [DbProcessSummary(**dict(r)) for r in rows]
+
+            merged: list[DbProcessSummary] = []
+            fetch_cap = offset + limit
             sql = (
                 f"SELECT db_id, process_id, name, geography, category, sub_category, unit, amount "
-                f"FROM processes WHERE {' AND '.join(clauses)} ORDER BY name LIMIT ? OFFSET ?"
+                f"FROM processes WHERE {' AND '.join(clauses)} ORDER BY name LIMIT ?"
             )
-            params.extend([limit, offset])
-            rows = conn.execute(sql, params).fetchall()
-            return [DbProcessSummary(**dict(r)) for r in rows]
+            for conn in conns:
+                rows = conn.execute(sql, [*params, fetch_cap]).fetchall()
+                merged.extend(DbProcessSummary(**dict(r)) for r in rows)
+            merged.sort(key=lambda p: (p.name.lower(), p.db_id, p.process_id))
+            return merged[offset : offset + limit]
         finally:
-            conn.close()
+            for conn in conns:
+                conn.close()
 
     def get_process(self, db_id: str, process_id: str) -> DbProcessDetail:
         self.ensure_indexed()
-        conn = self._connect(read_only=True)
+        conns = self._read_connections()
         try:
-            row = conn.execute(
-                "SELECT * FROM processes WHERE db_id = ? AND process_id = ?",
-                (db_id, process_id),
-            ).fetchone()
-            if row is None:
-                raise KeyError(f"Process '{process_id}' not found in database '{db_id}'.")
+            # Prefer custom/overlay records first when reading by exact key.
+            for conn in reversed(conns):
+                row = conn.execute(
+                    "SELECT * FROM processes WHERE db_id = ? AND process_id = ?",
+                    (db_id, process_id),
+                ).fetchone()
+                if row is None:
+                    continue
 
-            ex_rows = conn.execute(
-                "SELECT flow_name, category, sub_category, unit, amount, is_input, is_elementary, location "
-                "FROM exchanges WHERE db_id = ? AND process_id = ? ORDER BY is_input DESC, is_elementary ASC, flow_name",
-                (db_id, process_id),
-            ).fetchall()
-            exchanges = [
-                DbExchange(
-                    flow_name=er["flow_name"],
-                    category=er["category"],
-                    sub_category=er["sub_category"],
-                    unit=er["unit"],
-                    amount=er["amount"],
-                    is_input=bool(er["is_input"]),
-                    is_elementary=bool(er["is_elementary"]),
-                    location=er["location"],
+                ex_rows = conn.execute(
+                    "SELECT flow_name, category, sub_category, unit, amount, is_input, is_elementary, location "
+                    "FROM exchanges WHERE db_id = ? AND process_id = ? ORDER BY is_input DESC, is_elementary ASC, flow_name",
+                    (db_id, process_id),
+                ).fetchall()
+                exchanges = [
+                    DbExchange(
+                        flow_name=er["flow_name"],
+                        category=er["category"],
+                        sub_category=er["sub_category"],
+                        unit=er["unit"],
+                        amount=er["amount"],
+                        is_input=bool(er["is_input"]),
+                        is_elementary=bool(er["is_elementary"]),
+                        location=er["location"],
+                    )
+                    for er in ex_rows
+                ]
+
+                bm_key = f"{row['name']} - {row['geography']}".lower() if row["geography"] else row["name"].lower()
+                bm_row = conn.execute(
+                    "SELECT metrics_json FROM benchmarks WHERE product_key = ? AND unit = ?",
+                    (bm_key, row["unit"]),
+                ).fetchone()
+                benchmarks = json.loads(bm_row["metrics_json"]) if bm_row else {}
+
+                if self.databases_dir.exists() and db_id == ecospold_db_id():
+                    src_zip = next(
+                        (
+                            p
+                            for p in self.databases_dir.iterdir()
+                            if p.suffix.lower() == ".zip" and "ecospold" in p.name.lower()
+                        ),
+                        None,
+                    )
+                    if src_zip is not None:
+                        try:
+                            from ecolens.databases.ecospold1 import parse_ecospold1_xml
+
+                            with zipfile.ZipFile(src_zip) as z:
+                                entry_name = f"ecoSpold files/process_{process_id}.xml"
+                                if entry_name in z.namelist():
+                                    parsed_xml = parse_ecospold1_xml(
+                                        z.read(entry_name), process_id, db_id=db_id
+                                    )
+                                    if parsed_xml:
+                                        exchanges = parsed_xml.exchanges
+                        except Exception:
+                            pass
+
+                return DbProcessDetail(
+                    db_id=row["db_id"],
+                    process_id=row["process_id"],
+                    name=row["name"],
+                    geography=row["geography"],
+                    category=row["category"],
+                    sub_category=row["sub_category"],
+                    unit=row["unit"],
+                    amount=row["amount"],
+                    technology=row["technology"],
+                    included_processes=row["included_processes"],
+                    general_comment=row["general_comment"],
+                    time_period=row["time_period"],
+                    exchanges=exchanges,
+                    benchmarks=benchmarks,
                 )
-                for er in ex_rows
-            ]
-
-            bm_key = f"{row['name']} - {row['geography']}".lower() if row["geography"] else row["name"].lower()
-            bm_row = conn.execute(
-                "SELECT metrics_json FROM benchmarks WHERE product_key = ? AND unit = ?",
-                (bm_key, row["unit"]),
-            ).fetchone()
-            benchmarks = json.loads(bm_row["metrics_json"]) if bm_row else {}
-
-            if self.databases_dir.exists():
-                src_zip = next(
-                    (
-                        p
-                        for p in self.databases_dir.iterdir()
-                        if p.suffix.lower() == ".zip" and "ecospold" in p.name.lower()
-                    ),
-                    None,
-                )
-                if src_zip is not None:
-                    try:
-                        from ecolens.databases.ecospold1 import parse_ecospold1_xml
-
-                        with zipfile.ZipFile(src_zip) as z:
-                            entry_name = f"ecoSpold files/process_{process_id}.xml"
-                            if entry_name in z.namelist():
-                                parsed_xml = parse_ecospold1_xml(
-                                    z.read(entry_name), process_id, db_id=db_id
-                                )
-                                if parsed_xml:
-                                    exchanges = parsed_xml.exchanges
-                    except Exception:
-                        pass
-
-            return DbProcessDetail(
-                db_id=row["db_id"],
-                process_id=row["process_id"],
-                name=row["name"],
-                geography=row["geography"],
-                category=row["category"],
-                sub_category=row["sub_category"],
-                unit=row["unit"],
-                amount=row["amount"],
-                technology=row["technology"],
-                included_processes=row["included_processes"],
-                general_comment=row["general_comment"],
-                time_period=row["time_period"],
-                exchanges=exchanges,
-                benchmarks=benchmarks,
-            )
+            raise KeyError(f"Process '{process_id}' not found in database '{db_id}'.")
         finally:
-            conn.close()
+            for conn in conns:
+                conn.close()
 
     def list_lcia_methods(self) -> list[DbLciaMethodInfo]:
         self.ensure_indexed()
-        if self._active_sqlite_path() is None:
+        conns = self._read_connections()
+        if not conns:
             return []
-        conn = self._connect(read_only=True)
+        methods_by_id: dict[str, DbLciaMethodInfo] = {}
         try:
-            m_rows = conn.execute("SELECT id, db_id, name FROM lcia_methods ORDER BY name").fetchall()
-            c_rows = conn.execute(
-                "SELECT id, method_id, name, unit, factor_count FROM lcia_categories ORDER BY name"
-            ).fetchall()
-            cats_by_method: dict[str, list[DbLciaCategoryInfo]] = {}
-            for cr in c_rows:
-                cats_by_method.setdefault(cr["method_id"], []).append(
-                    DbLciaCategoryInfo(
-                        id=cr["id"],
-                        name=cr["name"],
-                        unit=cr["unit"],
-                        factor_count=cr["factor_count"],
+            for conn in conns:
+                m_rows = conn.execute("SELECT id, db_id, name FROM lcia_methods ORDER BY name").fetchall()
+                c_rows = conn.execute(
+                    "SELECT id, method_id, name, unit, factor_count FROM lcia_categories ORDER BY name"
+                ).fetchall()
+                cats_by_method: dict[str, list[DbLciaCategoryInfo]] = {}
+                for cr in c_rows:
+                    cats_by_method.setdefault(cr["method_id"], []).append(
+                        DbLciaCategoryInfo(
+                            id=cr["id"],
+                            name=cr["name"],
+                            unit=cr["unit"],
+                            factor_count=cr["factor_count"],
+                        )
                     )
-                )
-            return [
-                DbLciaMethodInfo(
-                    id=mr["id"],
-                    db_id=mr["db_id"],
-                    name=mr["name"],
-                    categories=cats_by_method.get(mr["id"], []),
-                )
-                for mr in m_rows
-            ]
+                for mr in m_rows:
+                    methods_by_id[mr["id"]] = DbLciaMethodInfo(
+                        id=mr["id"],
+                        db_id=mr["db_id"],
+                        name=mr["name"],
+                        categories=cats_by_method.get(mr["id"], []),
+                    )
+            return sorted(methods_by_id.values(), key=lambda m: m.name.lower())
         finally:
-            conn.close()
+            for conn in conns:
+                conn.close()
 
     def load_method_factors(self, method_id: str) -> tuple[DbLciaMethodInfo, dict[str, list[tuple[str, str, str, float]]]]:
         """Return method info and {category_id: [(flow_name_lower, flow_category_lower, unit, factor)]}."""
         self.ensure_indexed()
-        conn = self._connect(read_only=True)
+        conns = self._read_connections()
         try:
-            mr = conn.execute(
-                "SELECT id, db_id, name FROM lcia_methods WHERE id = ?",
-                (method_id,),
-            ).fetchone()
-            if mr is None:
-                raise KeyError(f"Unknown LCIA method '{method_id}'.")
-            c_rows = conn.execute(
-                "SELECT id, name, unit, factor_count FROM lcia_categories WHERE method_id = ? ORDER BY name",
-                (method_id,),
-            ).fetchall()
-            cats = [DbLciaCategoryInfo(**dict(cr)) for cr in c_rows]
-            cat_ids = [c.id for c in cats]
-            factors_by_cat: dict[str, list[tuple[str, str, str, float]]] = {cid: [] for cid in cat_ids}
-            if cat_ids:
-                placeholders = ",".join("?" for _ in cat_ids)
-                f_rows = conn.execute(
-                    f"SELECT category_id, flow_name_lower, flow_category_lower, unit, factor "
-                    f"FROM lcia_factors WHERE category_id IN ({placeholders})",
-                    cat_ids,
+            for conn in conns:
+                mr = conn.execute(
+                    "SELECT id, db_id, name FROM lcia_methods WHERE id = ?",
+                    (method_id,),
+                ).fetchone()
+                if mr is None:
+                    continue
+                c_rows = conn.execute(
+                    "SELECT id, name, unit, factor_count FROM lcia_categories WHERE method_id = ? ORDER BY name",
+                    (method_id,),
                 ).fetchall()
-                for fr in f_rows:
-                    factors_by_cat[fr["category_id"]].append(
-                        (fr["flow_name_lower"], fr["flow_category_lower"], fr["unit"], fr["factor"])
-                    )
-            return (
-                DbLciaMethodInfo(id=mr["id"], db_id=mr["db_id"], name=mr["name"], categories=cats),
-                factors_by_cat,
-            )
+                cats = [DbLciaCategoryInfo(**dict(cr)) for cr in c_rows]
+                cat_ids = [c.id for c in cats]
+                factors_by_cat: dict[str, list[tuple[str, str, str, float]]] = {cid: [] for cid in cat_ids}
+                if cat_ids:
+                    placeholders = ",".join("?" for _ in cat_ids)
+                    f_rows = conn.execute(
+                        f"SELECT category_id, flow_name_lower, flow_category_lower, unit, factor "
+                        f"FROM lcia_factors WHERE category_id IN ({placeholders})",
+                        cat_ids,
+                    ).fetchall()
+                    for fr in f_rows:
+                        factors_by_cat[fr["category_id"]].append(
+                            (fr["flow_name_lower"], fr["flow_category_lower"], fr["unit"], fr["factor"])
+                        )
+                return (
+                    DbLciaMethodInfo(id=mr["id"], db_id=mr["db_id"], name=mr["name"], categories=cats),
+                    factors_by_cat,
+                )
+            raise KeyError(f"Unknown LCIA method '{method_id}'.")
         finally:
-            conn.close()
+            for conn in conns:
+                conn.close()
 
     def find_provider(
         self,
@@ -706,19 +793,23 @@ class DatabaseStore:
     ) -> Optional[DbProcessSummary]:
         """Find best matching unit-process provider in SQLite for a technosphere input."""
         self.ensure_indexed()
-        conn = self._connect(read_only=True)
+        conns = self._read_connections()
         try:
-            rows = conn.execute(
-                "SELECT db_id, process_id, name, geography, category, sub_category, unit, amount "
-                "FROM processes WHERE db_id = ? AND name_lower = ? AND unit = ?",
-                (db_id, flow_name.lower(), unit),
-            ).fetchall()
-            if not rows:
+            rows = []
+            for conn in reversed(conns):
                 rows = conn.execute(
                     "SELECT db_id, process_id, name, geography, category, sub_category, unit, amount "
-                    "FROM processes WHERE db_id = ? AND name_lower = ?",
-                    (db_id, flow_name.lower()),
+                    "FROM processes WHERE db_id = ? AND name_lower = ? AND unit = ?",
+                    (db_id, flow_name.lower(), unit),
                 ).fetchall()
+                if not rows:
+                    rows = conn.execute(
+                        "SELECT db_id, process_id, name, geography, category, sub_category, unit, amount "
+                        "FROM processes WHERE db_id = ? AND name_lower = ?",
+                        (db_id, flow_name.lower()),
+                    ).fetchall()
+                if rows:
+                    break
             if not rows:
                 return None
 
@@ -735,7 +826,8 @@ class DatabaseStore:
                     best_rank = rank
             return DbProcessSummary(**dict(best))
         finally:
-            conn.close()
+            for conn in conns:
+                conn.close()
 
     def load_graph_cache(
         self, db_id: str
@@ -745,61 +837,223 @@ class DatabaseStore:
         if db_id in self._graph_cache:
             return self._graph_cache[db_id]
 
-        conn = self._connect(read_only=True)
+        conns = self._read_connections()
         try:
             procs: dict[str, DbProcessDetail] = {}
             by_name_unit: dict[tuple[str, str], list[DbProcessSummary]] = {}
-            for r in conn.execute("SELECT * FROM processes WHERE db_id = ?", (db_id,)).fetchall():
-                detail = DbProcessDetail(
-                    db_id=r["db_id"],
-                    process_id=r["process_id"],
-                    name=r["name"],
-                    geography=r["geography"],
-                    category=r["category"],
-                    sub_category=r["sub_category"],
-                    unit=r["unit"],
-                    amount=r["amount"],
-                    technology=r["technology"],
-                    included_processes=r["included_processes"],
-                    general_comment=r["general_comment"],
-                    time_period=r["time_period"],
-                    exchanges=[],
-                )
-                procs[detail.process_id] = detail
-                summary = DbProcessSummary(
-                    db_id=detail.db_id,
-                    process_id=detail.process_id,
-                    name=detail.name,
-                    geography=detail.geography,
-                    category=detail.category,
-                    sub_category=detail.sub_category,
-                    unit=detail.unit,
-                    amount=detail.amount,
-                )
-                by_name_unit.setdefault((r["name_lower"], detail.unit), []).append(summary)
-                by_name_unit.setdefault((r["name_lower"], ""), []).append(summary)
-
-            for er in conn.execute(
-                "SELECT process_id, flow_name, category, sub_category, unit, amount, is_input, is_elementary, location "
-                "FROM exchanges WHERE db_id = ?",
-                (db_id,),
-            ).fetchall():
-                p = procs.get(er["process_id"])
-                if p is not None:
-                    p.exchanges.append(
-                        DbExchange(
-                            flow_name=er["flow_name"],
-                            category=er["category"],
-                            sub_category=er["sub_category"],
-                            unit=er["unit"],
-                            amount=er["amount"],
-                            is_input=bool(er["is_input"]),
-                            is_elementary=bool(er["is_elementary"]),
-                            location=er["location"],
-                        )
+            for conn in conns:
+                for r in conn.execute("SELECT * FROM processes WHERE db_id = ?", (db_id,)).fetchall():
+                    detail = DbProcessDetail(
+                        db_id=r["db_id"],
+                        process_id=r["process_id"],
+                        name=r["name"],
+                        geography=r["geography"],
+                        category=r["category"],
+                        sub_category=r["sub_category"],
+                        unit=r["unit"],
+                        amount=r["amount"],
+                        technology=r["technology"],
+                        included_processes=r["included_processes"],
+                        general_comment=r["general_comment"],
+                        time_period=r["time_period"],
+                        exchanges=[],
                     )
+                    procs[detail.process_id] = detail
+                    summary = DbProcessSummary(
+                        db_id=detail.db_id,
+                        process_id=detail.process_id,
+                        name=detail.name,
+                        geography=detail.geography,
+                        category=detail.category,
+                        sub_category=detail.sub_category,
+                        unit=detail.unit,
+                        amount=detail.amount,
+                    )
+                    by_name_unit.setdefault((r["name_lower"], detail.unit), []).append(summary)
+                    by_name_unit.setdefault((r["name_lower"], ""), []).append(summary)
+
+                for er in conn.execute(
+                    "SELECT process_id, flow_name, category, sub_category, unit, amount, is_input, is_elementary, location "
+                    "FROM exchanges WHERE db_id = ?",
+                    (db_id,),
+                ).fetchall():
+                    p = procs.get(er["process_id"])
+                    if p is not None:
+                        p.exchanges.append(
+                            DbExchange(
+                                flow_name=er["flow_name"],
+                                category=er["category"],
+                                sub_category=er["sub_category"],
+                                unit=er["unit"],
+                                amount=er["amount"],
+                                is_input=bool(er["is_input"]),
+                                is_elementary=bool(er["is_elementary"]),
+                                location=er["location"],
+                            )
+                        )
 
             self._graph_cache[db_id] = (procs, by_name_unit)
             return procs, by_name_unit
         finally:
+            for conn in conns:
+                conn.close()
+
+    def create_custom_process(self, req: CreateCustomProcessRequest) -> DbProcessDetail:
+        """Create and persist a custom unit process into the writable overlay SQLite database."""
+        name = req.name.strip()
+        if not name:
+            raise ValueError("Process name is required.")
+        db_id = re.sub(r"[^a-z0-9_-]+", "_", (req.db_id or "custom_processes").strip().lower()).strip("_")
+        if not db_id:
+            db_id = "custom_processes"
+        process_id = f"custom_{uuid.uuid4().hex[:12]}"
+
+        conn = self._connect_custom(read_only=False)
+        assert conn is not None
+        try:
+            conn.execute(
+                "INSERT OR REPLACE INTO processes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    db_id,
+                    process_id,
+                    name,
+                    name.lower(),
+                    req.geography.strip() or "GLO",
+                    req.category.strip() or "Custom Processes",
+                    req.sub_category.strip(),
+                    req.unit.strip() or "kg",
+                    float(req.amount),
+                    req.technology.strip(),
+                    "",
+                    req.general_comment.strip(),
+                    req.time_period.strip(),
+                ),
+            )
+            ex_rows = [
+                (
+                    db_id,
+                    process_id,
+                    ex.flow_name.strip(),
+                    ex.flow_name.strip().lower(),
+                    ex.category.strip(),
+                    ex.sub_category.strip(),
+                    ex.unit.strip() or "kg",
+                    float(ex.amount),
+                    1 if ex.is_input else 0,
+                    1 if ex.is_elementary else 0,
+                    (ex.location or "").strip() or None,
+                )
+                for ex in req.exchanges
+                if ex.flow_name.strip() and ex.amount > 0
+            ]
+            if ex_rows:
+                conn.executemany(
+                    "INSERT INTO exchanges (db_id, process_id, flow_name, flow_name_lower, category, sub_category, unit, amount, is_input, is_elementary, location) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    ex_rows,
+                )
+
+            proc_count = conn.execute("SELECT COUNT(*) FROM processes WHERE db_id = ?", (db_id,)).fetchone()[0]
+            conn.execute(
+                "INSERT OR REPLACE INTO databases VALUES (?,?,?,?,?,?,?,?,?)",
+                (
+                    db_id,
+                    "Custom User Processes" if db_id == "custom_processes" else db_id,
+                    "custom",
+                    "custom_processes.sqlite",
+                    "custom",
+                    proc_count,
+                    0,
+                    0,
+                    "User-authored unit processes created in EcoLens Explorer",
+                ),
+            )
+            conn.commit()
+        finally:
             conn.close()
+
+        self._graph_cache.pop(db_id, None)
+        return self.get_process(db_id, process_id)
+
+    def delete_custom_process(self, db_id: str, process_id: str) -> bool:
+        """Delete a user-authored custom unit process from the overlay SQLite database."""
+        conn = self._connect_custom(read_only=False)
+        if conn is None:
+            return False
+        try:
+            cur = conn.execute(
+                "DELETE FROM processes WHERE db_id = ? AND process_id = ?",
+                (db_id, process_id),
+            )
+            if cur.rowcount == 0:
+                raise KeyError(f"Custom process '{process_id}' not found in '{db_id}'.")
+            conn.execute(
+                "DELETE FROM exchanges WHERE db_id = ? AND process_id = ?",
+                (db_id, process_id),
+            )
+            proc_count = conn.execute("SELECT COUNT(*) FROM processes WHERE db_id = ?", (db_id,)).fetchone()[0]
+            if proc_count == 0:
+                conn.execute("DELETE FROM databases WHERE id = ? AND format = 'custom'", (db_id,))
+            else:
+                conn.execute("UPDATE databases SET process_count = ? WHERE id = ?", (proc_count, db_id))
+            conn.commit()
+        finally:
+            conn.close()
+        self._graph_cache.pop(db_id, None)
+        return True
+
+    def import_zip_bytes(self, filename: str, raw_bytes: bytes) -> DatabaseInfo:
+        """Validate and index an uploaded or downloaded .zip LCA archive (openLCA JSON-LD or EcoSpold v1)."""
+        safe_name = Path(filename).name.strip()
+        if not safe_name.lower().endswith(".zip"):
+            raise ValueError("Database archive must be a .zip file (openLCA JSON-LD or EcoSpold v1).")
+        if not raw_bytes:
+            raise ValueError("Uploaded archive is empty.")
+        if len(raw_bytes) > 95 * 1024 * 1024:
+            raise ValueError("Uploaded archive exceeds the 95 MB in-app upload limit.")
+
+        with tempfile.TemporaryDirectory(prefix="ecolens_zip_") as tmpdir:
+            tmp_zip = Path(tmpdir) / safe_name
+            tmp_zip.write_bytes(raw_bytes)
+            fmt = _detect_zip_format(tmp_zip)
+            if fmt == "unknown":
+                raise ValueError(
+                    "Unsupported .zip layout: expected an openLCA JSON-LD archive "
+                    "(processes/, lcia_methods/, openlca.json, meta.info) or EcoSpold v1 XML zip."
+                )
+
+            db_id = re.sub(r"[^a-z0-9_.-]+", "_", tmp_zip.stem.lower()).strip("_") or "imported_database"
+            # Preserve full local databases/*.zip index if actively running in full local index mode
+            active_path = self._active_sqlite_path()
+            can_write_local = False
+            if active_path == self.index_path:
+                try:
+                    self.databases_dir.mkdir(parents=True, exist_ok=True)
+                    dest_zip = self.databases_dir / safe_name
+                    dest_zip.write_bytes(raw_bytes)
+                    can_write_local = True
+                except OSError:
+                    can_write_local = False
+
+            if can_write_local:
+                self._initialized = False
+                self._graph_cache.clear()
+                self.ensure_indexed()
+                dbs = self.list_databases()
+                matched = next((d for d in dbs if d.source_file == safe_name or d.id == db_id), None)
+                if matched:
+                    return matched
+
+            sig = hashlib.sha1(raw_bytes[:65536]).hexdigest()[:16]
+            conn = self._connect_custom(read_only=False)
+            assert conn is not None
+            try:
+                self._index_zip_archive(conn, tmp_zip, db_id, fmt, sig)
+                conn.commit()
+            finally:
+                conn.close()
+            self._graph_cache.pop(db_id, None)
+            dbs = self.list_databases()
+            matched = next((d for d in dbs if d.id == db_id), None)
+            if matched is None:
+                raise ValueError("Archive contained no recognizable processes or LCIA methods.")
+            return matched

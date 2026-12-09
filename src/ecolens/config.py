@@ -218,7 +218,7 @@ def default_product_system_max_processes() -> int:
 
 def default_pack_max_processes() -> int:
     """Default cap on processes in a compact deployment pack."""
-    return _env_int("ECOLENS_PACK_MAX_PROCESSES", 5500, minimum=1)
+    return _env_int("ECOLENS_PACK_MAX_PROCESSES", 30000, minimum=1)
 
 
 def default_pack_max_depth() -> int:

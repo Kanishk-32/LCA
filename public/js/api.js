@@ -117,6 +117,32 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
+  getDatabaseCatalog() {
+    return requestJson("/api/databases/catalog");
+  },
+  createCustomDatabaseProcess(payload) {
+    return requestJson("/api/databases/processes", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  deleteCustomDatabaseProcess(dbId, processId) {
+    return requestJson(`/api/databases/processes/${encodeURIComponent(dbId)}/${encodeURIComponent(processId)}`, {
+      method: "DELETE",
+    });
+  },
+  uploadDatabaseZip(payload) {
+    return requestJson("/api/databases/upload", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  downloadDatabaseUrl(payload) {
+    return requestJson("/api/databases/download-url", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
   runSensitivity(diagram, paramNames = null, steps = 7) {
     return requestJson("/api/sensitivity", {
       method: "POST",

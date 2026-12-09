@@ -480,6 +480,22 @@ def test_databases_modal_layout_and_database_filter_in_browser(
     )
     assert overflow_check["listOverflow"] is False
     assert overflow_check["detailOverflow"] is False
+
+    # Open "+ Download / Upload DB" panel and verify catalog loads without errors
+    browser.click("#db-btn-download-db")
+    browser.wait_for("document.querySelectorAll('#db-catalog-list .db-catalog-row').length >= 1")
+
+    # Open "+ New Process", create a custom process, then clean it up with Delete
+    browser.click("#db-btn-new-process")
+    browser.wait_for("Boolean(document.getElementById('db-np-name'))")
+    browser.eval_js(
+        "(() => { const el = document.getElementById('db-np-name'); el.value = 'UI Browser Custom Process'; el.dispatchEvent(new Event('input')); })()"
+    )
+    browser.click("#db-new-proc-save")
+    browser.wait_for("Boolean(document.getElementById('db-btn-delete-custom'))")
+    assert "UI Browser Custom Process" in browser.eval_js("document.getElementById('db-detail-pane').innerText")
+    browser.click("#db-btn-delete-custom")
+    browser.wait_for("!document.getElementById('db-btn-delete-custom')")
     assert not browser.exceptions
 
 

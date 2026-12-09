@@ -1,6 +1,6 @@
 import { api } from "./api.js?v=20261206";
 import { runChecksNow } from "./checks.js?v=20261206";
-import { openDatabasesModal } from "./databases.js?v=20261209";
+import { openDatabasesModal } from "./databases.js?v=20261209b";
 import { createBlankDiagram, store } from "./state.js?v=20261206";
 import { buildOfflineLibrary } from "./offline-library.js?v=20261206";
 import { showToast } from "./utils.js?v=20261206";

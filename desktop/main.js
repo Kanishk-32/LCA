@@ -126,17 +126,48 @@ function copyMissingFiles(source, destination) {
   }
 }
 
+function syncChangedFiles(source, destination) {
+  if (!fs.existsSync(source)) return;
+  fs.mkdirSync(destination, { recursive: true });
+  for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
+    const src = path.join(source, entry.name);
+    const dest = path.join(destination, entry.name);
+    if (entry.isDirectory()) {
+      syncChangedFiles(src, dest);
+    } else if (entry.isFile()) {
+      const srcStat = fs.statSync(src);
+      let shouldCopy = true;
+      if (fs.existsSync(dest)) {
+        const destStat = fs.statSync(dest);
+        shouldCopy = srcStat.size !== destStat.size || srcStat.mtimeMs > destStat.mtimeMs + 1000;
+      }
+      if (shouldCopy) {
+        fs.copyFileSync(src, dest);
+      }
+    }
+  }
+}
+
 function prepareWritableDataDir(appRoot) {
+  const localDatabasesDir = path.join(appRoot, "data", "databases");
+  if (!app.isPackaged && fs.existsSync(localDatabasesDir)) {
+    return path.join(appRoot, "data");
+  }
+
   const dataDir = path.join(app.getPath("userData"), "data");
 
   fs.mkdirSync(dataDir, { recursive: true });
 
-  for (const folder of ["starter", "templates", "packs"]) {
+  for (const folder of ["starter", "templates"]) {
     copyMissingFiles(
       path.join(appRoot, "data", folder),
       path.join(dataDir, folder)
     );
   }
+  syncChangedFiles(
+    path.join(appRoot, "data", "packs"),
+    path.join(dataDir, "packs")
+  );
 
   fs.mkdirSync(path.join(dataDir, "databases"), { recursive: true });
 

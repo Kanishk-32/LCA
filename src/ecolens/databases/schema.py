@@ -153,3 +153,59 @@ class ProcessToDiagramRequest(BaseModel):
     amount: float = Field(default=1.0, gt=0.0)
     upstream_depth: int = Field(default=1, ge=0, le=3)
     method: str = Field(default_factory=default_method_id)
+
+
+class CustomExchangeInput(BaseModel):
+    """Input or elementary emission exchange when creating a custom unit process."""
+
+    flow_name: str = Field(min_length=1, max_length=300)
+    category: str = ""
+    sub_category: str = ""
+    unit: str = Field(default="kg", min_length=1, max_length=60)
+    amount: float = Field(gt=0.0)
+    is_input: bool = True
+    is_elementary: bool = False
+    location: Optional[str] = None
+
+
+class CreateCustomProcessRequest(BaseModel):
+    """Request payload to create and persist a custom unit process in the database store."""
+
+    name: str = Field(min_length=1, max_length=300)
+    db_id: str = "custom_processes"
+    geography: str = "GLO"
+    category: str = "Custom Processes"
+    sub_category: str = ""
+    unit: str = Field(default="kg", min_length=1, max_length=60)
+    amount: float = Field(default=1.0, gt=0.0)
+    technology: str = ""
+    general_comment: str = ""
+    time_period: str = ""
+    exchanges: list[CustomExchangeInput] = Field(default_factory=list)
+
+
+class DatabaseUploadRequest(BaseModel):
+    """Base64-encoded .zip archive upload (openLCA JSON-LD or EcoSpold v1)."""
+
+    filename: str = Field(min_length=1, max_length=255)
+    content_base64: str = Field(min_length=4)
+
+
+class DatabaseDownloadRequest(BaseModel):
+    """Download and index a public .zip openLCA JSON-LD or EcoSpold v1 archive by HTTPS URL."""
+
+    url: str = Field(min_length=8, max_length=1000)
+    filename: Optional[str] = None
+
+
+class PublicDatabaseCatalogEntry(BaseModel):
+    """Curated open-access LCA database entry shown in the Explorer Download panel."""
+
+    id: str
+    name: str
+    format: str
+    region: str
+    processes_hint: str
+    url: str
+    direct_zip: bool = False
+    description: str = ""
