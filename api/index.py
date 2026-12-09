@@ -54,7 +54,10 @@ app.include_router(calculation_router)
 app.include_router(analysis_router)
 app.include_router(databases_router)
 
-_PUBLIC_DIR = Path(__file__).resolve().parent.parent / "public"
+_PUBLIC_DIR = Path(
+    os.environ.get("ECOLENS_PUBLIC_DIR")
+    or Path(__file__).resolve().parent.parent / "public"
+)
 if _PUBLIC_DIR.exists():
     app.mount("/", StaticFiles(directory=str(_PUBLIC_DIR), html=True), name="static")
 

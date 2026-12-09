@@ -1,0 +1,90 @@
+{
+  "name": "ecolens-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EcoLens desktop application wrapping the FastAPI matrix LCA engine and interactive canvas.",
+  "main": "main.js",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "scripts": {
+    "start": "node launch.js",
+    "dev": "ECOLENS_DESKTOP_DEV=1 node launch.js",
+    "check": "node --check launch.js && node --check main.js && node --check preload.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder",
+    "build:mac": "electron-builder --mac dmg",
+    "build:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.ecolens.desktop",
+    "productName": "EcoLens",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "launch.js",
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../api",
+        "to": "app/api"
+      },
+      {
+        "from": "../src",
+        "to": "app/src"
+      },
+      {
+        "from": "../public",
+        "to": "app/public"
+      },
+      {
+        "from": "../docs",
+        "to": "app/docs"
+      },
+      {
+        "from": "../data/starter",
+        "to": "app/data/starter"
+      },
+      {
+        "from": "../data/templates",
+        "to": "app/data/templates"
+      },
+      {
+        "from": "../requirements.txt",
+        "to": "app/requirements.txt"
+      },
+      {
+        "from": "backend-dist/EcoLensBackend",
+        "to": "backend/EcoLensBackend"
+      },
+      {
+        "from": "../data/packs",
+        "to": "app/data/packs"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.utilities",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "category": "Science",
+      "target": [
+        "AppImage"
+      ]
+    }
+  }
+}
