@@ -22,6 +22,7 @@
         <a class="site-nav-item" href="#starting-structures" data-nav-target="starting-structures">Structures</a>
         <a class="site-nav-item" href="#how-it-works" data-nav-target="how-it-works">How It Works</a>
         <a class="site-nav-item" href="#starter-templates" data-nav-target="starter-templates">Examples</a>
+        <a class="site-nav-item" href="#desktop-app" data-nav-target="desktop-app" data-desktop-hide>Desktop App</a>
         <button class="site-nav-item" id="btn-landing-glossary" type="button">Glossary</button>
       </nav>
 
@@ -53,6 +54,7 @@
     <a class="mobile-drawer-link" href="#starting-structures">Structures <span>↗</span></a>
     <a class="mobile-drawer-link" href="#how-it-works">How It Works <span>↗</span></a>
     <a class="mobile-drawer-link" href="#starter-templates">Examples <span>↗</span></a>
+    <a class="mobile-drawer-link" href="#desktop-app" data-desktop-hide>Desktop App (.dmg) <span>↗</span></a>
     <button class="mobile-drawer-link" id="btn-mobile-glossary" type="button">Glossary <span>↗</span></button>
     <button class="mobile-drawer-link" id="btn-mobile-import" type="button">Import JSON <span>↗</span></button>
     <a class="el-btn el-btn-lime" style="margin-top: 8px;" href="/app.html">Open Editor →</a>
@@ -570,6 +572,52 @@
       </div>
     </section>
 
+    <!-- 8.5 Desktop Application Download (Light Mist Tint) -->
+    <section class="el-section section-tint" id="desktop-app" data-nav-tone="light" data-desktop-hide>
+      <div class="el-container desktop-download-grid">
+        <div class="reveal">
+          <span class="el-eyebrow">Desktop Application</span>
+          <h2 class="el-h2">Install ECO Lens on macOS</h2>
+          <p class="el-lead" style="color: var(--el-on-light-muted);">
+            Run ECO Lens natively as a standalone desktop app with its bundled Python LCA solver, zero browser tab limits, and local storage for full EcoSpold v1 &amp; openLCA databases.
+          </p>
+          <div style="margin-top: 26px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px;">
+            <a
+              class="el-btn el-btn-emerald"
+              id="btn-download-dmg"
+              href="/api/downloads/desktop-dmg"
+              download="EcoLens-0.1.0-arm64.dmg"
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Download for macOS (.dmg)
+            </a>
+            <span class="el-mono-pill" id="dmg-meta-label">macOS Apple Silicon (arm64) · EcoLens-0.1.0-arm64.dmg</span>
+          </div>
+        </div>
+
+        <div class="desktop-install-card reveal reveal-delay-1">
+          <div class="desktop-install-head">
+            <span class="el-badge">Quick Install Guide</span>
+            <span class="el-mono-pill">Standalone · No Python setup needed</span>
+          </div>
+          <ol class="desktop-install-steps">
+            <li>
+              <strong>1. Open the Disk Image</strong>
+              <span>Double-click <code id="dmg-file-inline">EcoLens-0.1.0-arm64.dmg</code> and drag <strong>EcoLens.app</strong> into your <strong>Applications</strong> folder.</span>
+            </li>
+            <li>
+              <strong>2. Allow Unsigned App (First Launch)</strong>
+              <span>If macOS Gatekeeper warns on first open, right-click <strong>EcoLens.app → Open</strong>, or run <code>xattr -cr /Applications/EcoLens.app</code> in Terminal.</span>
+            </li>
+            <li>
+              <strong>3. Add Full LCA Databases Locally</strong>
+              <span>Place <code>.zip</code> or <code>.zolca</code> archives inside your EcoLens desktop data folder to browse and solve full supply chains offline.</span>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
     <!-- 9. Final Call-to-Action & Footer (Deep Forest to Ink) -->
     <section class="section-cta-dark" id="cta" data-nav-tone="dark">
       <svg class="cta-orbit-bg" viewBox="0 0 1440 680" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -593,6 +641,13 @@
           <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 8px;">
             <button class="el-btn el-btn-lime" id="btn-cta-start" type="button">Start Your LCA →</button>
             <a class="el-btn el-btn-outline-dark" href="/app.html">Open Editor</a>
+            <a
+              class="el-btn el-btn-outline-dark"
+              id="btn-cta-dmg"
+              data-desktop-hide
+              href="/api/downloads/desktop-dmg"
+              download="EcoLens-0.1.0-arm64.dmg"
+            >Download macOS (.dmg)</a>
           </div>
         </div>
 

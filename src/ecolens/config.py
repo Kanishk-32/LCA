@@ -224,3 +224,35 @@ def default_pack_max_processes() -> int:
 def default_pack_max_depth() -> int:
     """Default upstream depth in a compact deployment pack."""
     return _env_int("ECOLENS_PACK_MAX_DEPTH", 20, minimum=1, maximum=100)
+
+
+# --- Desktop installer distribution ---------------------------------------
+
+
+def desktop_dmg_filename() -> str:
+    """Filename shown for the macOS Apple Silicon DMG download."""
+    return _env("ECOLENS_DMG_FILENAME") or "EcoLens-0.1.0-arm64.dmg"
+
+
+def desktop_dmg_path() -> Optional[Path]:
+    """Return local path to the built macOS DMG installer when present on disk."""
+    filename = desktop_dmg_filename()
+    candidates = [
+        get_data_dir().parent / "desktop" / "dist" / filename,
+        Path(__file__).resolve().parents[2] / "desktop" / "dist" / filename,
+        Path.cwd().resolve() / "desktop" / "dist" / filename,
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def desktop_dmg_url() -> str:
+    """Download URL for the standalone macOS DMG installer."""
+    explicit = _env("ECOLENS_DMG_URL")
+    if explicit:
+        return explicit
+    if desktop_dmg_path() is not None:
+        return "/api/downloads/desktop-dmg"
+    return ""

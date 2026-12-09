@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse, RedirectResponse
 
 from ecolens import config
 from ecolens.config import get_data_dir
@@ -52,6 +53,8 @@ def read_runtime_config() -> dict[str, Any]:
         "product_system_max_processes": config.default_product_system_max_processes(),
         "pack_max_processes": config.default_pack_max_processes(),
         "pack_max_depth": config.default_pack_max_depth(),
+        "desktop_dmg_filename": config.desktop_dmg_filename(),
+        "desktop_dmg_url": config.desktop_dmg_url(),
     }
 
 
@@ -140,3 +143,22 @@ def api_get_glossary() -> list[dict[str, str]]:
         if len(cells) >= 3 and cells[0]:
             entries.append({"term": cells[0], "meaning": cells[1], "mapping": cells[2]})
     return entries
+
+
+@router.get("/api/downloads/desktop-dmg")
+def api_download_desktop_dmg() -> Any:
+    """Serve the built local macOS DMG installer or redirect to ECOLENS_DMG_URL."""
+    dmg_path = config.desktop_dmg_path()
+    if dmg_path is not None:
+        return FileResponse(
+            path=str(dmg_path),
+            filename=dmg_path.name,
+            media_type="application/x-apple-diskimage",
+        )
+    dmg_url = config.desktop_dmg_url()
+    if dmg_url and dmg_url.startswith(("http://", "https://")):
+        return RedirectResponse(url=dmg_url, status_code=302)
+    raise HTTPException(
+        status_code=404,
+        detail="Desktop DMG installer is not available on this host. Set ECOLENS_DMG_URL or build desktop/dist/*.dmg.",
+    )
