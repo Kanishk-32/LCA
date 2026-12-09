@@ -293,4 +293,4 @@ def desktop_dmg_url() -> str:
 
 def pack_download_url() -> str:
     """Optional remote HTTPS URL to fetch/cache a compact SQLite pack when none is bundled locally."""
-    return _env("ECOLENS_PACK_URL")
+    return _env("ECOLENS_PACK_URL") or ""
