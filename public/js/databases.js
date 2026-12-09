@@ -72,12 +72,16 @@ export async function openDatabasesModal({ onImportDiagram }) {
   card.setAttribute("aria-label", "LCA Databases Explorer");
 
   card.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0;flex-wrap:wrap;">
         <div>
           <span class="badge">openLCA Database &amp; Matrix Engine</span>
           <h3 style="margin:6px 0 2px;">Unit Process &amp; LCIA Explorer</h3>
         </div>
-        <button class="btn btn-sm btn-ghost" id="db-modal-close" type="button">✕</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-primary" id="db-btn-new-process" type="button">+ New Process</button>
+          <button class="btn btn-sm" id="db-btn-download-db" type="button">+ Download / Upload DB</button>
+          <button class="btn btn-sm btn-ghost" id="db-modal-close" type="button">✕</button>
+        </div>
       </div>
 
       <div class="db-sources-shell">
@@ -136,6 +140,8 @@ export async function openDatabasesModal({ onImportDiagram }) {
   const listEl = backdrop.querySelector("#db-process-list");
   const countEl = backdrop.querySelector("#db-list-count");
   const detailEl = backdrop.querySelector("#db-detail-pane");
+  const newProcessBtn = backdrop.querySelector("#db-btn-new-process");
+  const downloadDbBtn = backdrop.querySelector("#db-btn-download-db");
 
   const PAGE_SIZE = 60;
   const state = {
@@ -531,6 +537,11 @@ export async function openDatabasesModal({ onImportDiagram }) {
               <option value="2" ${state.importDepth === "2" ? "selected" : ""}>Canvas: 2 tiers</option>
             </select>
             <button id="db-btn-import" class="btn btn-sm" type="button" title="Convert this process & upstream inputs into editable canvas nodes">+ Import to Canvas</button>
+            ${
+              p.db_id === "custom_processes" || String(p.process_id).startsWith("custom_")
+                ? `<button id="db-btn-delete-custom" class="btn btn-sm btn-ghost" type="button" style="color:var(--err);" title="Delete this custom process">Delete</button>`
+                : ""
+            }
           </div>
         </div>
       </div>
@@ -627,7 +638,416 @@ export async function openDatabasesModal({ onImportDiagram }) {
         importBtn.textContent = "+ Import to Canvas";
       }
     });
+
+    detailEl.querySelector("#db-btn-delete-custom")?.addEventListener("click", async () => {
+      try {
+        await api.deleteCustomDatabaseProcess(p.db_id, p.process_id);
+        state.selectedKey = null;
+        state.selectedDetail = null;
+        showToast(`Deleted "${p.name}".`);
+        await refreshMetaAndSearch();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
   }
+
+  async function refreshMetaAndSearch({ filterDbId = null, selectProcess = null } = {}) {
+    const meta = await api.getDatabases();
+    state.databases = meta.databases || [];
+    state.methods = meta.methods || [];
+
+    const prevDb = filterDbId !== null ? filterDbId : dbSelect.value;
+    const prevGeo = geoSelect.value;
+    const prevCat = catSelect.value;
+
+    dbSelect.innerHTML = `<option value="">All databases</option>`;
+    state.databases
+      .filter(isSearchableProcessDb)
+      .forEach((db) => {
+        const opt = document.createElement("option");
+        opt.value = db.id;
+        opt.textContent = `${db.name} (${db.process_count.toLocaleString()})`;
+        dbSelect.appendChild(opt);
+      });
+    dbSelect.value = state.databases.some((d) => d.id === prevDb) ? prevDb : "";
+
+    geoSelect.innerHTML = `<option value="">All geographies</option>`;
+    (meta.geographies || []).forEach((g) => {
+      const opt = document.createElement("option");
+      opt.value = g;
+      opt.textContent = g;
+      geoSelect.appendChild(opt);
+    });
+    if ((meta.geographies || []).includes(prevGeo)) geoSelect.value = prevGeo;
+
+    catSelect.innerHTML = `<option value="">All categories</option>`;
+    (meta.categories || []).forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c;
+      opt.textContent = c;
+      catSelect.appendChild(opt);
+    });
+    if ((meta.categories || []).includes(prevCat)) catSelect.value = prevCat;
+
+    syncSourcesUi();
+    if (selectProcess) {
+      state.selectedKey = `${selectProcess.db_id}::${selectProcess.process_id}`;
+    }
+    await runSearch({ append: false });
+    if (selectProcess) {
+      await loadDetail(selectProcess.db_id, selectProcess.process_id);
+    }
+  }
+
+  function renderNewProcessForm() {
+    state.selectedKey = null;
+    listEl.querySelectorAll(".db-proc-row").forEach((el) => el.classList.remove("is-selected"));
+    const rows = [
+      {
+        flow_name: "Carbon dioxide, fossil",
+        kind: "elementary_out",
+        category: "Elementary flows/emission/air",
+        amount: "1.2",
+        unit: "kg",
+      },
+    ];
+
+    function syncExchangeRows() {
+      const container = detailEl.querySelector("#db-new-exchanges-list");
+      if (!container) return;
+      if (!rows.length) {
+        container.innerHTML = `<p style="font-size:0.78rem;color:var(--text-secondary);margin:4px 0;">No exchanges added yet. Use the quick-add presets or "+ Blank Row" below.</p>`;
+        return;
+      }
+      container.innerHTML = rows
+        .map(
+          (r, idx) => `
+          <div class="db-exchange-edit-row" data-row-idx="${idx}">
+            <input class="input input-sm" data-ex-field="flow_name" value="${escapeHtml(r.flow_name)}" placeholder="Flow name (e.g., Carbon dioxide, fossil)" />
+            <select class="select" data-ex-field="kind" style="height:30px;padding:2px 6px;font-size:0.76rem;">
+              <option value="elementary_out" ${r.kind === "elementary_out" ? "selected" : ""}>Emission (elem)</option>
+              <option value="elementary_in" ${r.kind === "elementary_in" ? "selected" : ""}>Resource (elem)</option>
+              <option value="tech_input" ${r.kind === "tech_input" ? "selected" : ""}>Input (tech)</option>
+              <option value="tech_output" ${r.kind === "tech_output" ? "selected" : ""}>Co-product (out)</option>
+            </select>
+            <input class="input input-sm" data-ex-field="category" value="${escapeHtml(r.category)}" placeholder="Compartment / category" />
+            <input class="input input-sm mono" type="number" step="any" min="0.000001" data-ex-field="amount" value="${escapeHtml(r.amount)}" />
+            <input class="input input-sm mono" data-ex-field="unit" value="${escapeHtml(r.unit)}" placeholder="kg" />
+            <button type="button" class="btn btn-sm btn-ghost" data-ex-remove="${idx}" title="Remove flow">✕</button>
+          </div>
+        `
+        )
+        .join("");
+
+      container.querySelectorAll("[data-ex-field]").forEach((el) => {
+        const update = () => {
+          const idx = Number(el.closest("[data-row-idx]").dataset.rowIdx);
+          rows[idx][el.dataset.exField] = el.value;
+          if (el.dataset.exField === "kind") {
+            if (el.value === "elementary_out" && !rows[idx].category) {
+              rows[idx].category = "Elementary flows/emission/air";
+            } else if (el.value === "elementary_in" && !rows[idx].category) {
+              rows[idx].category = "Elementary flows/resource";
+            }
+          }
+        };
+        el.addEventListener("input", update);
+        el.addEventListener("change", update);
+      });
+
+      container.querySelectorAll("[data-ex-remove]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          rows.splice(Number(btn.dataset.exRemove), 1);
+          syncExchangeRows();
+        });
+      });
+    }
+
+    detailEl.innerHTML = `
+      <div class="db-detail-header">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <span class="badge">Create Custom Unit Process</span>
+            <h3 style="margin:4px 0 2px;font-size:1rem;">Add New Process to Explorer</h3>
+          </div>
+          <button id="db-new-proc-save" class="btn btn-sm btn-primary" type="button">Save Process</button>
+        </div>
+      </div>
+      <div class="db-detail-scroll">
+        <div class="db-form-card">
+          <div class="db-form-grid">
+            <div style="grid-column:span 2;">
+              <label class="db-field-label" for="db-np-name">Process Name *</label>
+              <input id="db-np-name" class="input" type="text" placeholder="e.g., Recycled Aluminum Rolling (Custom)" />
+            </div>
+            <div>
+              <label class="db-field-label" for="db-np-amount">Ref. Amount *</label>
+              <input id="db-np-amount" class="input mono" type="number" step="any" min="0.0001" value="1" />
+            </div>
+            <div>
+              <label class="db-field-label" for="db-np-unit">Ref. Unit *</label>
+              <input id="db-np-unit" class="input mono" type="text" value="kg" placeholder="kg, kWh, MJ, m2..." />
+            </div>
+            <div>
+              <label class="db-field-label" for="db-np-geo">Geography</label>
+              <input id="db-np-geo" class="input" type="text" value="GLO" placeholder="GLO, US, RER, IN..." />
+            </div>
+            <div>
+              <label class="db-field-label" for="db-np-cat">Category</label>
+              <input id="db-np-cat" class="input" type="text" value="Custom Processes" />
+            </div>
+            <div style="grid-column:1 / -1;">
+              <label class="db-field-label" for="db-np-tech">Technology / Documentation Notes</label>
+              <input id="db-np-tech" class="input" type="text" placeholder="Optional process boundary, data source, or notes" />
+            </div>
+          </div>
+        </div>
+
+        <div class="db-form-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+            <span class="panel-title">Inputs &amp; Elementary Exchanges</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-ghost" data-preset-flow="Carbon dioxide, fossil|elementary_out|Elementary flows/emission/air|kg|1">+ CO₂ fossil</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-preset-flow="Methane, fossil|elementary_out|Elementary flows/emission/air|kg|0.01">+ CH₄</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-preset-flow="Electricity, medium voltage|tech_input|Energy|kWh|0.5">+ Electricity</button>
+              <button type="button" class="btn btn-sm" id="db-np-add-row">+ Blank Row</button>
+            </div>
+          </div>
+          <div id="db-new-exchanges-list"></div>
+        </div>
+      </div>
+    `;
+
+    syncExchangeRows();
+
+    detailEl.querySelectorAll("[data-preset-flow]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const [flow_name, kind, category, unit, amount] = btn.dataset.presetFlow.split("|");
+        rows.push({ flow_name, kind, category, unit, amount });
+        syncExchangeRows();
+      });
+    });
+
+    detailEl.querySelector("#db-np-add-row")?.addEventListener("click", () => {
+      rows.push({
+        flow_name: "",
+        kind: "tech_input",
+        category: "Materials",
+        amount: "1",
+        unit: "kg",
+      });
+      syncExchangeRows();
+    });
+
+    detailEl.querySelector("#db-new-proc-save")?.addEventListener("click", async () => {
+      const saveBtn = detailEl.querySelector("#db-new-proc-save");
+      const name = detailEl.querySelector("#db-np-name")?.value.trim();
+      const amount = Number(detailEl.querySelector("#db-np-amount")?.value);
+      const unit = detailEl.querySelector("#db-np-unit")?.value.trim() || "kg";
+      const geography = detailEl.querySelector("#db-np-geo")?.value.trim() || "GLO";
+      const category = detailEl.querySelector("#db-np-cat")?.value.trim() || "Custom Processes";
+      const technology = detailEl.querySelector("#db-np-tech")?.value.trim() || "";
+
+      if (!name) {
+        showToast("Enter a process name.");
+        return;
+      }
+      if (!Number.isFinite(amount) || amount <= 0) {
+        showToast("Reference amount must be greater than zero.");
+        return;
+      }
+
+      const exchanges = [];
+      for (const r of rows) {
+        const fname = String(r.flow_name || "").trim();
+        const amt = Number(r.amount);
+        if (!fname) continue;
+        if (!Number.isFinite(amt) || amt <= 0) {
+          showToast(`Exchange "${fname}" amount must be greater than zero.`);
+          return;
+        }
+        const kind = r.kind || "elementary_out";
+        exchanges.push({
+          flow_name: fname,
+          category: String(r.category || "").trim(),
+          unit: String(r.unit || "kg").trim() || "kg",
+          amount: amt,
+          is_input: kind === "tech_input" || kind === "elementary_in",
+          is_elementary: kind === "elementary_out" || kind === "elementary_in",
+        });
+      }
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Saving...";
+      try {
+        const created = await api.createCustomDatabaseProcess({
+          name,
+          geography,
+          category,
+          unit,
+          amount,
+          technology,
+          exchanges,
+        });
+        showToast(`Created custom process "${created.name}".`);
+        await refreshMetaAndSearch({
+          filterDbId: created.db_id,
+          selectProcess: created,
+        });
+      } catch (err) {
+        showToast(err.message);
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Save Process";
+      }
+    });
+  }
+
+  async function renderDownloadManager() {
+    state.selectedKey = null;
+    listEl.querySelectorAll(".db-proc-row").forEach((el) => el.classList.remove("is-selected"));
+    detailEl.innerHTML = `
+      <div class="db-detail-header">
+        <div>
+          <span class="badge">Database Downloader &amp; Importer</span>
+          <h3 style="margin:4px 0 2px;font-size:1rem;">Download or Upload Open LCA Databases (.zip)</h3>
+        </div>
+      </div>
+      <div class="db-detail-scroll">
+        <div class="db-form-card">
+          <div class="panel-title" style="margin-bottom:6px;">1. Upload Local Database Archive (.zip)</div>
+          <p style="font-size:0.78rem;color:var(--text-secondary);margin:0 0 10px;">
+            Import any openLCA JSON-LD (1.x or 2.x) or EcoSpold v1 <code>.zip</code> archive directly into EcoLens without replacing existing libraries.
+          </p>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input id="db-upload-file" type="file" accept=".zip,application/zip" class="input" style="max-width:360px;padding:4px 8px;" />
+            <button id="db-upload-submit" class="btn btn-sm btn-primary" type="button">Upload &amp; Index</button>
+          </div>
+        </div>
+
+        <div class="db-form-card">
+          <div class="panel-title" style="margin-bottom:6px;">2. Download Direct HTTPS JSON-LD / EcoSpold .zip URL</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input id="db-download-url-input" type="url" class="input" style="flex:1 1 280px;" placeholder="https://.../openlca-json-ld-export.zip" />
+            <button id="db-download-url-btn" class="btn btn-sm btn-primary" type="button">Download &amp; Index</button>
+          </div>
+        </div>
+
+        <div class="db-form-card">
+          <div class="panel-title" style="margin-bottom:8px;">3. Public Open-Access LCI Repositories</div>
+          <div id="db-catalog-list" style="font-size:0.82rem;color:var(--text-secondary);">Loading public catalog...</div>
+        </div>
+      </div>
+    `;
+
+    const installedIds = new Set((state.databases || []).map((d) => d.id.toLowerCase()));
+    const catalogEl = detailEl.querySelector("#db-catalog-list");
+
+    detailEl.querySelector("#db-upload-submit")?.addEventListener("click", async () => {
+      const fileInput = detailEl.querySelector("#db-upload-file");
+      const btn = detailEl.querySelector("#db-upload-submit");
+      const file = fileInput?.files?.[0];
+      if (!file) {
+        showToast("Select a .zip LCA archive first.");
+        return;
+      }
+      if (file.size > 95 * 1024 * 1024) {
+        showToast("File exceeds 95 MB in-app upload limit. Copy larger archives directly into data/databases/.");
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Indexing...";
+      try {
+        const b64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("Failed to read local file."));
+          reader.readAsDataURL(file);
+        });
+        const dbInfo = await api.uploadDatabaseZip({
+          filename: file.name,
+          content_base64: b64,
+        });
+        showToast(`Indexed "${dbInfo.name}" (${dbInfo.process_count.toLocaleString()} processes).`);
+        await refreshMetaAndSearch({ filterDbId: dbInfo.process_count > 0 ? dbInfo.id : "" });
+      } catch (err) {
+        showToast(err.message);
+        btn.disabled = false;
+        btn.textContent = "Upload & Index";
+      }
+    });
+
+    detailEl.querySelector("#db-download-url-btn")?.addEventListener("click", async () => {
+      const urlInput = detailEl.querySelector("#db-download-url-input");
+      const btn = detailEl.querySelector("#db-download-url-btn");
+      const url = urlInput?.value.trim();
+      if (!url) {
+        showToast("Paste a public https:// .zip URL first.");
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Downloading...";
+      try {
+        const dbInfo = await api.downloadDatabaseUrl({ url });
+        showToast(`Downloaded & indexed "${dbInfo.name}" (${dbInfo.process_count.toLocaleString()} processes).`);
+        await refreshMetaAndSearch({ filterDbId: dbInfo.process_count > 0 ? dbInfo.id : "" });
+      } catch (err) {
+        showToast(err.message);
+        btn.disabled = false;
+        btn.textContent = "Download & Index";
+      }
+    });
+
+    try {
+      const entries = await api.getDatabaseCatalog();
+      catalogEl.innerHTML = entries
+        .map((entry) => {
+          const isInstalled = installedIds.has(entry.id.toLowerCase());
+          const actionHtml = isInstalled
+            ? `<span class="badge" style="border-color:var(--ok);color:var(--ok);">Installed</span>`
+            : entry.direct_zip
+              ? `<button type="button" class="btn btn-sm btn-primary" data-catalog-install="${escapeHtml(entry.url)}" data-catalog-name="${escapeHtml(entry.id)}.zip">Download &amp; Install</button>`
+              : `<a href="${escapeHtml(entry.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Open Portal ↗</a>`;
+          return `
+            <div class="db-catalog-row">
+              <div style="min-width:0;flex:1 1 260px;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong style="color:var(--text-primary);">${escapeHtml(entry.name)}</strong>
+                  <span class="badge">${escapeHtml(entry.region)}</span>
+                  <span style="font-size:0.72rem;color:var(--text-secondary);">${escapeHtml(entry.processes_hint)}</span>
+                </div>
+                <div style="font-size:0.76rem;color:var(--text-secondary);margin-top:3px;">${escapeHtml(entry.description)}</div>
+              </div>
+              <div style="flex-shrink:0;">${actionHtml}</div>
+            </div>
+          `;
+        })
+        .join("");
+
+      catalogEl.querySelectorAll("[data-catalog-install]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const url = btn.dataset.catalogInstall;
+          const filename = btn.dataset.catalogName;
+          btn.disabled = true;
+          btn.textContent = "Installing...";
+          try {
+            const dbInfo = await api.downloadDatabaseUrl({ url, filename });
+            showToast(`Installed "${dbInfo.name}" (${dbInfo.process_count.toLocaleString()} processes).`);
+            await refreshMetaAndSearch({ filterDbId: dbInfo.process_count > 0 ? dbInfo.id : "" });
+          } catch (err) {
+            showToast(err.message);
+            btn.disabled = false;
+            btn.textContent = "Download & Install";
+          }
+        });
+      });
+    } catch (err) {
+      catalogEl.innerHTML = `<span style="color:var(--err);">Failed to load catalog: ${escapeHtml(err.message)}</span>`;
+    }
+  }
+
+  newProcessBtn?.addEventListener("click", () => renderNewProcessForm());
+  downloadDbBtn?.addEventListener("click", () => renderDownloadManager());
 
   searchBtn?.addEventListener("click", () => runSearch({ append: false }));
   dbSelect?.addEventListener("change", () => {
@@ -644,31 +1064,7 @@ export async function openDatabasesModal({ onImportDiagram }) {
   });
 
   try {
-    const meta = await api.getDatabases();
-    state.databases = meta.databases || [];
-    state.methods = meta.methods || [];
-    state.databases
-      .filter(isSearchableProcessDb)
-      .forEach((db) => {
-        const opt = document.createElement("option");
-        opt.value = db.id;
-        opt.textContent = `${db.name} (${db.process_count.toLocaleString()})`;
-        dbSelect.appendChild(opt);
-      });
-    (meta.geographies || []).forEach((g) => {
-      const opt = document.createElement("option");
-      opt.value = g;
-      opt.textContent = g;
-      geoSelect.appendChild(opt);
-    });
-    (meta.categories || []).forEach((c) => {
-      const opt = document.createElement("option");
-      opt.value = c;
-      opt.textContent = c;
-      catSelect.appendChild(opt);
-    });
-    syncSourcesUi();
-    await runSearch({ append: false });
+    await refreshMetaAndSearch();
   } catch (err) {
     summaryEl.innerHTML = `<span style="color:var(--err);">Failed to load databases: ${escapeHtml(err.message)}</span>`;
     listEl.innerHTML = "";

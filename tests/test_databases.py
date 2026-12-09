@@ -335,3 +335,134 @@ def test_provider_subdiagram_linking_scales_and_balances() -> None:
     assert c1 > 0.0
     assert c25 == pytest.approx(25.0 * c1, rel=1e-6)
     assert c25_t == pytest.approx(c25, rel=1e-6)
+
+
+def test_custom_process_crud_and_zip_upload_in_pack_mode(tmp_path: Path, monkeypatch) -> None:
+    """Verify custom unit processes & uploaded .zip databases persist cleanly over read-only compact packs."""
+    import base64
+    import io
+
+    from ecolens.api import routes_databases
+    from ecolens.config import ecospold_db_id
+
+    data_dir = _build_synthetic_data_dir(tmp_path)
+    base_store = DatabaseStore(data_dir=data_dir)
+    gz_pack = build_compact_pack(
+        base_store,
+        db_id=ecospold_db_id(),
+        seed_patterns=("urea",),
+        target_geos={"IN"},
+        method_names=("EF v3.1",),
+        max_processes=25,
+    )
+    assert gz_pack.exists()
+    shutil.rmtree(data_dir / "databases")
+    (data_dir / "databases").mkdir(parents=True)
+
+    pack_store = DatabaseStore(data_dir=data_dir)
+    monkeypatch.setattr(routes_databases, "_db_store", pack_store)
+    client = TestClient(app)
+
+    # 1. Create a custom process via HTTP endpoint
+    create_res = client.post(
+        "/api/databases/processes",
+        json={
+            "name": "Bio-based Adhesive Production",
+            "geography": "GLO",
+            "category": "Polymers",
+            "unit": "kg",
+            "amount": 1.0,
+            "technology": "Custom synthesis test",
+            "exchanges": [
+                {
+                    "flow_name": "Carbon dioxide, fossil",
+                    "category": "Elementary flows/emission/air",
+                    "unit": "kg",
+                    "amount": 2.5,
+                    "is_input": False,
+                    "is_elementary": True,
+                }
+            ],
+        },
+    )
+    assert create_res.status_code == 201
+    created = create_res.json()
+    assert created["db_id"] == "custom_processes"
+    assert created["name"] == "Bio-based Adhesive Production"
+
+    # Search merges base pack ("urea") AND custom DB
+    assert len(pack_store.search_processes(q="urea")) >= 1
+    assert len(pack_store.search_processes(q="Adhesive")) == 1
+
+    # Solve custom process with EF v3.1 method from pack
+    ef_id = pack_store.list_lcia_methods()[0].id
+    solve_res = client.post(
+        "/api/databases/calculate",
+        json={
+            "db_id": created["db_id"],
+            "process_id": created["process_id"],
+            "amount": 2.0,
+            "lcia_method_id": ef_id,
+        },
+    )
+    assert solve_res.status_code == 200
+    assert solve_res.json()["category_scores"][0]["total_impact"] == pytest.approx(5.0, rel=1e-6)
+
+    # 2. Upload an openLCA 1.x style JSON-LD archive via /api/databases/upload without losing pack processes
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as z:
+        z.writestr("meta.info", "{}")
+        z.writestr(
+            "processes/p1.json",
+            json.dumps(
+                {
+                    "@id": "sib-test-1",
+                    "name": "Sodium-Ion Cathode Mix",
+                    "location": {"name": "Europe"},
+                    "category": {"name": "Batteries", "categoryPath": ["Manufacturing", "Batteries"]},
+                    "exchanges": [
+                        {
+                            "input": False,
+                            "quantitativeReference": True,
+                            "amount": 1.0,
+                            "unit": {"name": "kg"},
+                            "flow": {"name": "Cathode Mix", "flowType": "PRODUCT_FLOW"},
+                        },
+                        {
+                            "input": False,
+                            "amount": 1.4,
+                            "unit": {"name": "kg"},
+                            "flow": {
+                                "name": "Carbon dioxide, fossil",
+                                "flowType": "ELEMENTARY_FLOW",
+                                "category": {"name": "air", "categoryPath": ["Elementary flows", "emission"]},
+                            },
+                        },
+                    ],
+                }
+            ),
+        )
+    import base64
+
+    up_res = client.post(
+        "/api/databases/upload",
+        json={
+            "filename": "custom_olca1_pack.zip",
+            "content_base64": base64.b64encode(buf.getvalue()).decode("ascii"),
+        },
+    )
+    assert up_res.status_code == 200
+    up_info = up_res.json()
+    assert up_info["process_count"] == 1
+    assert len(pack_store.search_processes(q="Cathode")) == 1
+    assert len(pack_store.search_processes(q="urea")) >= 1
+
+    # 3. Catalog endpoint works
+    cat_res = client.get("/api/databases/catalog")
+    assert cat_res.status_code == 200
+    assert any(item["direct_zip"] for item in cat_res.json())
+
+    # 4. Delete custom process cleans up cleanly
+    del_res = client.delete(f"/api/databases/processes/{created['db_id']}/{created['process_id']}")
+    assert del_res.status_code == 200
+    assert len(pack_store.search_processes(q="Adhesive")) == 0

@@ -4,7 +4,11 @@ from ecolens.databases.product_system import (
     solve_database_process,
 )
 from ecolens.databases.schema import (
+    CreateCustomProcessRequest,
+    CustomExchangeInput,
+    DatabaseDownloadRequest,
     DatabaseInfo,
+    DatabaseUploadRequest,
     DbExchange,
     DbLciaCategoryInfo,
     DbLciaMethodInfo,
@@ -16,12 +20,17 @@ from ecolens.databases.schema import (
     ProductSystemFlowResult,
     ProductSystemRequest,
     ProductSystemResult,
+    PublicDatabaseCatalogEntry,
 )
 from ecolens.databases.store import DatabaseStore
 
 __all__ = [
+    "CreateCustomProcessRequest",
+    "CustomExchangeInput",
+    "DatabaseDownloadRequest",
     "DatabaseInfo",
     "DatabaseStore",
+    "DatabaseUploadRequest",
     "DbExchange",
     "DbLciaCategoryInfo",
     "DbLciaMethodInfo",
@@ -33,6 +42,7 @@ __all__ = [
     "ProductSystemFlowResult",
     "ProductSystemRequest",
     "ProductSystemResult",
+    "PublicDatabaseCatalogEntry",
     "build_provider_subdiagram",
     "process_to_diagram",
     "solve_database_process",

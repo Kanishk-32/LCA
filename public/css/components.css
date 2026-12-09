@@ -966,3 +966,52 @@ button.db-source-pill.is-active {
   font-weight: 600;
   color: var(--text-muted);
 }
+
+.db-form-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.db-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px 10px;
+}
+
+.db-field-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.db-exchange-edit-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 2fr) minmax(115px, 1.1fr) minmax(110px, 1.2fr) 82px 72px 28px;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.db-catalog-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.02);
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 780px) {
+  .db-exchange-edit-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
