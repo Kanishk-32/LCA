@@ -10,10 +10,12 @@ import shutil
 import sqlite3
 import tempfile
 from typing import Optional
+import urllib.request
 import uuid
 import zipfile
+import zlib
 
-from ecolens.config import ecospold_db_id, geo_priority, max_upload_mb
+from ecolens.config import download_timeout_seconds, ecospold_db_id, geo_priority, max_upload_mb, pack_download_url
 from ecolens.data_io.paths import get_data_dir
 from ecolens.databases.ecospold1 import iter_ecospold1_zip
 from ecolens.databases.lcia_results_xlsx import parse_bafu_lcia_results_zip
@@ -235,7 +237,52 @@ class DatabaseStore:
                     tmp_tmp.unlink(missing_ok=True)
                     raise
             return tmp_pack
+
+        remote_url = pack_download_url()
+        if remote_url.startswith(("http://", "https://")):
+            return self._fetch_remote_pack(remote_url)
         return None
+
+    def _fetch_remote_pack(self, url: str) -> Path:
+        """Stream-download and decompress a remote SQLite/gzip pack into temp storage once per instance."""
+        url_tag = hashlib.sha1(url.encode("utf-8")).hexdigest()[:12]
+        tmp_pack = Path(tempfile.gettempdir()) / f"ecolens_remote_pack_{url_tag}.sqlite"
+        if tmp_pack.exists() and tmp_pack.stat().st_size > 0:
+            return tmp_pack
+
+        fd, raw_tmp = tempfile.mkstemp(prefix="ecolens_remote_", suffix=".tmp", dir=str(tmp_pack.parent))
+        os.close(fd)
+        tmp_tmp = Path(raw_tmp)
+        req = urllib.request.Request(url, headers={"User-Agent": "EcoLens-LCA/1.0"})
+        timeout_s = max(download_timeout_seconds(), 25)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_s) as resp, tmp_tmp.open("wb") as dst_f:
+                first_chunk = resp.read(256 * 1024)
+                if first_chunk:
+                    is_gzip = first_chunk[:2] == b"\x1f\x8b"
+                    if is_gzip:
+                        dec = zlib.decompressobj(16 + zlib.MAX_WBITS)
+                        dst_f.write(dec.decompress(first_chunk))
+                        while True:
+                            chunk = resp.read(256 * 1024)
+                            if not chunk:
+                                break
+                            dst_f.write(dec.decompress(chunk))
+                        dst_f.write(dec.flush())
+                    else:
+                        dst_f.write(first_chunk)
+                        while True:
+                            chunk = resp.read(256 * 1024)
+                            if not chunk:
+                                break
+                            dst_f.write(chunk)
+            if tmp_tmp.stat().st_size <= 0:
+                raise ValueError("Downloaded remote database pack is empty.")
+            tmp_tmp.replace(tmp_pack)
+            return tmp_pack
+        except Exception:
+            tmp_tmp.unlink(missing_ok=True)
+            raise
 
     def _connect(self, read_only: bool = False) -> sqlite3.Connection:
         db_path = self._active_sqlite_path()
