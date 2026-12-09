@@ -58,6 +58,12 @@ class ProjectStore {
       default_unit: "kg",
       mass_balance_tolerance_pct: 5,
       energy_balance_tolerance_pct: 10,
+      mc_iterations: 250,
+      mc_min_iterations: 10,
+      mc_max_iterations: 2000,
+      sensitivity_steps: 7,
+      search_limit: 40,
+      max_upload_mb: 95,
     };
     this.selection = { type: null, id: null };
     this.validation = null;

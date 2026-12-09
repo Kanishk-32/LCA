@@ -39,7 +39,8 @@ function renderSensitivitySection(host) {
     btn.textContent = "Sweeping...";
     try {
       const diag = store.getActiveDiagramForApi();
-      const res = await api.runSensitivity(diag, null, 7);
+      const steps = Number(store.runtimeDefaults?.sensitivity_steps) || 7;
+      const res = await api.runSensitivity(diag, null, steps);
       const maxSwing = Math.max(...res.parameters.map((p) => p.swing_abs), 1e-12);
       outEl.innerHTML = `
         <div style="margin-bottom:10px;font-size:0.8rem;">
@@ -80,6 +81,11 @@ function renderSensitivitySection(host) {
 }
 
 function renderMonteCarloSection(host) {
+  const defaults = store.runtimeDefaults || {};
+  const mcDefault = Number(defaults.mc_iterations) || 250;
+  const mcMin = Number(defaults.mc_min_iterations) || 10;
+  const mcMax = Number(defaults.mc_max_iterations) || 2000;
+  const sdDefault = Number(defaults.uncertainty_sd_pct ?? 10);
   host.innerHTML = `
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
@@ -89,9 +95,9 @@ function renderMonteCarloSection(host) {
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
           <label style="font-size:0.76rem;color:var(--text-secondary);">Runs</label>
-          <input id="mc-iterations" class="input mono" type="number" min="20" max="1500" step="50" value="250" style="width:76px;height:30px;padding:4px 8px;" />
+          <input id="mc-iterations" class="input mono" type="number" min="${mcMin}" max="${mcMax}" step="50" value="${mcDefault}" style="width:76px;height:30px;padding:4px 8px;" />
           <label style="font-size:0.76rem;color:var(--text-secondary);">Default SD %</label>
-          <input id="mc-sd-pct" class="input mono" type="number" min="0" max="100" step="1" value="10" style="width:66px;height:30px;padding:4px 8px;" />
+          <input id="mc-sd-pct" class="input mono" type="number" min="0" max="200" step="1" value="${sdDefault}" style="width:66px;height:30px;padding:4px 8px;" />
           <button id="btn-run-montecarlo" class="btn btn-sm btn-primary" type="button">Run Monte Carlo</button>
         </div>
       </div>
@@ -104,9 +110,9 @@ function renderMonteCarloSection(host) {
   host.querySelector("#btn-run-montecarlo")?.addEventListener("click", async () => {
     const btn = host.querySelector("#btn-run-montecarlo");
     const outEl = host.querySelector("#mc-output");
-    const iterations = Number(host.querySelector("#mc-iterations")?.value) || 250;
+    const iterations = Number(host.querySelector("#mc-iterations")?.value) || mcDefault;
     const rawSd = host.querySelector("#mc-sd-pct")?.value;
-    const sdPct = rawSd === "" || rawSd == null ? 10 : Math.max(0, Number(rawSd) || 0);
+    const sdPct = rawSd === "" || rawSd == null ? sdDefault : Math.max(0, Number(rawSd) || 0);
     btn.disabled = true;
     btn.textContent = "Simulating...";
     try {

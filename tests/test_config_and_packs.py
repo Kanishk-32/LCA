@@ -50,6 +50,41 @@ def test_runtime_defaults_are_env_overridable(monkeypatch: pytest.MonkeyPatch) -
     assert config.database_license("bafu_2026") == "BAFU:2026 Terms of Use"
 
 
+def test_limits_and_physical_constants_are_env_overridable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in (
+        "ECOLENS_MAX_UPLOAD_MB",
+        "ECOLENS_MAX_DOWNLOAD_MB",
+        "ECOLENS_DOWNLOAD_TIMEOUT_SECONDS",
+        "ECOLENS_NG_LHV_MJ_PER_M3",
+        "ECOLENS_NG_LHV_MJ_PER_KG",
+        "ECOLENS_WATER_DENSITY_KG_PER_M3",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    assert config.max_upload_mb() == 95
+    assert config.max_download_mb() == 85
+    assert config.download_timeout_seconds() == 25
+    assert config.natural_gas_lhv_mj_per_m3() == pytest.approx(36.0)
+    assert config.natural_gas_lhv_mj_per_kg() == pytest.approx(50.0)
+    assert config.water_density_kg_per_m3() == pytest.approx(1000.0)
+
+    monkeypatch.setenv("ECOLENS_MAX_UPLOAD_MB", "250")
+    monkeypatch.setenv("ECOLENS_MAX_DOWNLOAD_MB", "180")
+    monkeypatch.setenv("ECOLENS_DOWNLOAD_TIMEOUT_SECONDS", "90")
+    monkeypatch.setenv("ECOLENS_NG_LHV_MJ_PER_M3", "38")
+    monkeypatch.setenv("ECOLENS_NG_LHV_MJ_PER_KG", "48")
+    monkeypatch.setenv("ECOLENS_WATER_DENSITY_KG_PER_M3", "998")
+
+    assert config.max_upload_mb() == 250
+    assert config.max_download_mb() == 180
+    assert config.download_timeout_seconds() == 90
+    assert config.natural_gas_lhv_mj_per_m3() == pytest.approx(38.0)
+    assert config.natural_gas_lhv_mj_per_kg() == pytest.approx(48.0)
+    assert config.water_density_kg_per_m3() == pytest.approx(998.0)
+
+
 def test_blank_env_values_fall_back_to_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ECOLENS_DEFAULT_METHOD", "   ")
     monkeypatch.setenv("ECOLENS_GEO_PRIORITY", " , ")

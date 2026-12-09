@@ -9,6 +9,7 @@
     "start": "node launch.js",
     "dev": "ECOLENS_DESKTOP_DEV=1 node launch.js",
     "check": "node --check launch.js && node --check main.js && node --check preload.js",
+    "build:backend": "cd .. && pyinstaller --clean --noconfirm --workpath desktop/build/pyinstaller --distpath desktop/backend-dist EcoLensBackend.spec",
     "pack": "electron-builder --dir",
     "dist": "electron-builder",
     "build:mac": "electron-builder --mac dmg",
@@ -28,7 +29,8 @@
       "launch.js",
       "main.js",
       "preload.js",
-      "package.json"
+      "package.json",
+      "assets/icon.png"
     ],
     "extraResources": [
       {
@@ -69,6 +71,7 @@
       }
     ],
     "mac": {
+      "icon": "assets/icon.icns",
       "category": "public.app-category.utilities",
       "target": [
         "dmg",
@@ -76,11 +79,13 @@
       ]
     },
     "win": {
+      "icon": "assets/icon.png",
       "target": [
         "nsis"
       ]
     },
     "linux": {
+      "icon": "assets/icon.png",
       "category": "Science",
       "target": [
         "AppImage"

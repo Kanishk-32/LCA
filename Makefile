@@ -1,4 +1,4 @@
-.PHONY: install dev dev-api dev-ui test db-status import-parameters oneclicklca iapp
+.PHONY: install dev dev-api dev-ui test db-status pack import-parameters oneclicklca iapp
 
 PYTHON := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
@@ -19,6 +19,9 @@ test:
 
 db-status:
 	$(PYTHON) scripts/db_status.py
+
+pack:
+	$(PYTHON) -m ecolens.databases.pack_builder
 
 # Usage: make import-parameters PARAMS=params.csv PROJECT=project.json
 import-parameters:

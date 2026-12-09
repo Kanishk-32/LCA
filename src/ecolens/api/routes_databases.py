@@ -11,7 +11,12 @@ import urllib.request
 
 from fastapi import APIRouter, HTTPException
 
-from ecolens.config import default_search_limit, max_search_limit
+from ecolens.config import (
+    default_search_limit,
+    download_timeout_seconds,
+    max_download_mb,
+    max_search_limit,
+)
 from ecolens.databases import (
     CreateCustomProcessRequest,
     DatabaseDownloadRequest,
@@ -284,7 +289,8 @@ def api_download_database_url(request: DatabaseDownloadRequest) -> DatabaseInfo:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    max_bytes = 85 * 1024 * 1024
+    download_limit_mb = max_download_mb()
+    max_bytes = download_limit_mb * 1024 * 1024
     req = urllib.request.Request(
         request.url.strip(),
         headers={"User-Agent": "EcoLens-LCA/1.0"},
@@ -292,7 +298,7 @@ def api_download_database_url(request: DatabaseDownloadRequest) -> DatabaseInfo:
     chunks: list[bytes] = []
     total = 0
     try:
-        with urllib.request.urlopen(req, timeout=25) as resp:
+        with urllib.request.urlopen(req, timeout=download_timeout_seconds()) as resp:
             cd = resp.headers.get("Content-Disposition") or ""
             inferred_name = request.filename
             if not inferred_name and "filename=" in cd:
@@ -313,7 +319,7 @@ def api_download_database_url(request: DatabaseDownloadRequest) -> DatabaseInfo:
                     break
                 total += len(buf)
                 if total > max_bytes:
-                    raise ValueError("Remote archive exceeds the 85 MB download limit.")
+                    raise ValueError(f"Remote archive exceeds the {download_limit_mb} MB download limit.")
                 chunks.append(buf)
     except urllib.error.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"Remote server returned HTTP {exc.code}.") from exc

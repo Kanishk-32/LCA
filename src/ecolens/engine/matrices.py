@@ -379,6 +379,7 @@ def _generate_background_emissions(
     if not background_lci:
         return []
 
+    from ecolens.config import natural_gas_lhv_mj_per_m3
     from ecolens.data_io.grid import UnknownRegionError, apply_grid_to_electricity, get_grid_region
     from ecolens.data_io.library import load_flow_densities
 
@@ -389,6 +390,11 @@ def _generate_background_emissions(
         raise MatrixBuildError(str(exc)) from exc
 
     densities = load_flow_densities()
+    ng_lhv = natural_gas_lhv_mj_per_m3()
+    fuel_lhv_mj_per_m3 = {
+        "natural_gas": ng_lhv,
+        "sweetened_natural_gas": ng_lhv,
+    }
 
     generated: list[Edge] = []
     for node in parsed.technosphere_nodes:
@@ -402,16 +408,12 @@ def _generate_background_emissions(
             factors = background_lci.get(edge.flow)
             if not factors:
                 continue
-            _fuel_lhv_mj_per_m3 = {
-                "natural_gas": 36.0,
-                "sweetened_natural_gas": 36.0,
-            }
             for bf in factors:
                 try:
                     qty = convert(edge.amount, edge.unit, bf.flow_unit)
                 except UnitError as exc:
                     density = densities.get(edge.flow)
-                    lhv_mj_per_m3 = _fuel_lhv_mj_per_m3.get(edge.flow)
+                    lhv_mj_per_m3 = fuel_lhv_mj_per_m3.get(edge.flow)
                     ctx = f"Flow '{edge.flow}' from '{node.name}'"
                     if density and _safe_compatible(edge.unit, "kg", ctx) and _safe_compatible(bf.flow_unit, "m3", ctx):
                         mass_kg = convert(edge.amount, edge.unit, "kg")

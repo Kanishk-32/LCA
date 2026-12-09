@@ -92,7 +92,7 @@
       "kind": "material",
       "amount": 680.0,
       "unit": "m3",
-      "source": "Worked example / starter LCI"
+      "source": "Generic starter LCI"
     },
     {
       "from": "grid",
@@ -101,7 +101,7 @@
       "kind": "energy",
       "amount": 165.0,
       "unit": "kWh",
-      "source": "Table 1 scaled per t"
+      "source": "Illustrative generic estimate"
     },
     {
       "from": "grid",
@@ -110,7 +110,7 @@
       "kind": "energy",
       "amount": 75.0,
       "unit": "kWh",
-      "source": "Table 1 scaled per t"
+      "source": "Illustrative generic estimate"
     },
     {
       "from": "ammonia_plant",
@@ -164,7 +164,7 @@
       "kind": "emission",
       "amount": 0.28,
       "unit": "kg",
-      "source": "Table 1 scaled per t"
+      "source": "Illustrative generic estimate"
     },
     {
       "from": "urea_product",

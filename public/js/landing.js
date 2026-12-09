@@ -93,6 +93,17 @@ function getBlueprintThumbnailSvg(blueprintId) {
   }
 }
 
+function dataStatusBadge(entry) {
+  const labels = {
+    published: "Published source",
+    synthetic: "Synthetic demo",
+    structural: "Structural scaffold",
+  };
+  const label = labels[String(entry?.data_status || "").toLowerCase()];
+  if (!label) return "";
+  return `<span class="el-badge" title="Data status: ${label}">${escapeHtml(label)}</span>`;
+}
+
 function getTemplateThumbnailSvg(tmpl) {
   const id = String(tmpl?.id || tmpl?.name || "").toLowerCase();
   const isEnergy = /solar|wind|power|grid|electric|battery|hydrogen/.test(id);
@@ -508,8 +519,9 @@ function renderBlueprintCards(grid, statusEl, blueprints) {
         <article class="el-card template-card">
           <div>
             <div class="el-card-visual">${getBlueprintThumbnailSvg(bp.id)}</div>
-            <div style="margin-top: 14px;">
+            <div style="margin-top: 14px; display:flex; gap:6px; flex-wrap:wrap;">
               <span class="el-badge">${escapeHtml(scopeLabel)} · ${escapeHtml(bp.diagram.nodes.length)} steps</span>
+              ${dataStatusBadge(bp)}
             </div>
             <h3>${escapeHtml(bp.name.replace(/\s+Structure$/i, ""))}</h3>
             <p>${escapeHtml(bp.description || "Clean generic structure ready for your measured inputs.")}</p>
@@ -734,10 +746,11 @@ async function initLanding() {
           <article class="el-card template-card">
             <div>
               <div class="el-card-visual">${getTemplateThumbnailSvg(tmpl)}</div>
-              <div style="margin-top: 14px;">
+              <div style="margin-top: 14px; display:flex; gap:6px; flex-wrap:wrap;">
                 <span class="el-badge">
                   ${escapeHtml(tmpl.diagram.nodes.length)} steps · ${escapeHtml(tmpl.diagram.edges.length)} flows
                 </span>
+                ${dataStatusBadge(tmpl)}
               </div>
               <h3>${escapeHtml(tmpl.name)}</h3>
               <p>${escapeHtml(tmpl.description || "Explore this worked example footprint.")}</p>

@@ -52,7 +52,7 @@ export function buildOfflineLibrary() {
   };
 }
 
-export function createInitialPlaceholderDiagram() {
+export function createInitialDiagram() {
   // Start from an empty scaffold; replaced by the real cradle-to-gate blueprint once the API loads.
   return createBlankDiagram("gwp100_ar6", "kg");
 }

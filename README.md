@@ -69,12 +69,13 @@ Open **<http://127.0.0.1:8000/>** in your browser.
 
 - **Starter Data Included:** `data/starter/` (units, elementary flows, 24 impact methods, grid factors, pedigree matrix, blueprints) and `data/templates/` (5 worked examples) are tracked in the repository and work immediately everywhere.
 - **Local Background Archives (`data/databases/` & `data/packs/`):** Raw `.zip` and `.zolca` database archives placed in `data/databases/` are lazily indexed locally into SQLite (`data/databases/ecolens_index.sqlite`). Both `data/databases/` and `data/packs/` are excluded in [`.gitignore`](.gitignore) due to size and third-party dataset licensing.
-- **Vercel Serverless Deployment:** GitHub-triggered Vercel deployments ship with the starter library and templates out of the box (without `data/databases/`). If you have a compact SQLite pack at `data/packs/ecolens_pack.sqlite.gz` and permission to deploy it privately/directly, [`vercel.json`](vercel.json) and [`.vercelignore`](.vercelignore) support deploying it via the Vercel CLI:
+- **Vercel Serverless Deployment:** GitHub-triggered Vercel deployments ship with the starter library and templates out of the box (without `data/databases/` or `data/packs/`). If you have a compact SQLite pack at `data/packs/ecolens_pack.sqlite.gz` and permission to deploy it privately/directly, build it with `make pack` (or `python -m ecolens.databases.pack_builder`), then deploy it with the Vercel CLI — [`vercel.json`](vercel.json) and [`.vercelignore`](.vercelignore) include local `data/packs/` without committing it:
   ```bash
   npx vercel login
   npx vercel link
   npx vercel --prod
   ```
+  To ship the pack through a GitHub-triggered deployment instead, force-add it with `git add -f data/packs/ecolens_pack.sqlite.gz` only after confirming the upstream database licence permits redistribution.
 - **Environment Configuration:** See [`.env.example`](.env.example) for optional `ECOLENS_*` environment variables (default method, tolerances, Monte Carlo iterations, search limits, CORS origins, and database license labels).
 
 ---

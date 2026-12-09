@@ -113,6 +113,19 @@ def test_compare_endpoint_reflects_grid_region_switch() -> None:
     assert data["delta_impact"] == pytest.approx(-55.2)
 
 
+def test_runtime_config_endpoint_exposes_ui_defaults() -> None:
+    client = TestClient(app)
+    resp = client.get("/api/config")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["mc_iterations"] == 250
+    assert data["mc_min_iterations"] <= data["mc_iterations"] <= data["mc_max_iterations"]
+    assert data["sensitivity_steps"] == 7
+    assert data["search_limit"] <= data["max_search_limit"]
+    assert data["max_upload_mb"] == 95
+    assert data["uncertainty_sd_pct"] == pytest.approx(10.0)
+
+
 def test_project_mass_balance_tolerance_is_configurable() -> None:
     diagram = get_template("ammonia_urea").diagram.model_copy(deep=True)
     strict_report = validate_diagram(diagram)

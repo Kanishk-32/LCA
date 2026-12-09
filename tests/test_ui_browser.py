@@ -325,6 +325,8 @@ def test_landing_page_loads_structures_and_templates_in_browser(
     assert "EcoLens" in title
     has_demo_cta = browser.eval_js("Boolean(document.querySelector('#btn-try-demo'))")
     assert has_demo_cta is True
+    browser.wait_for("Boolean(document.querySelector('.site-brand-mark img')?.complete)")
+    assert browser.eval_js("document.querySelector('.site-brand-mark img')?.naturalWidth > 0") is True
     assert not browser.exceptions
 
 
@@ -333,6 +335,8 @@ def test_workspace_blueprints_scopes_calculate_ef_recipe_and_views_in_browser(
     browser: _BrowserSession,
 ) -> None:
     browser.goto(f"{live_server_url}/app.html?blueprint=cradle_to_gate")
+    browser.wait_for("Boolean(document.querySelector('.brand-mark img')?.complete)")
+    assert browser.eval_js("document.querySelector('.brand-mark img')?.naturalWidth > 0") is True
     browser.wait_for("window.__ECOLENS_READY__ === true")
     browser.wait_for("document.querySelectorAll('#canvas-nodes-layer .flow-node').length >= 4")
     browser.wait_for("document.querySelectorAll('#library-panel .palette-item').length >= 10")

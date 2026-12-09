@@ -201,6 +201,21 @@ def default_search_limit() -> int:
     return _env_int("ECOLENS_SEARCH_LIMIT", 40, minimum=1, maximum=200)
 
 
+def max_upload_mb() -> int:
+    """Maximum size of an in-app database archive upload."""
+    return _env_int("ECOLENS_MAX_UPLOAD_MB", 95, minimum=1, maximum=2048)
+
+
+def max_download_mb() -> int:
+    """Maximum size of a database archive fetched from a remote URL."""
+    return _env_int("ECOLENS_MAX_DOWNLOAD_MB", 85, minimum=1, maximum=4096)
+
+
+def download_timeout_seconds() -> int:
+    """Timeout for a remote database archive download."""
+    return _env_int("ECOLENS_DOWNLOAD_TIMEOUT_SECONDS", 25, minimum=1, maximum=600)
+
+
 def max_search_limit() -> int:
     """Maximum page size accepted by the process-search API."""
     return _env_int("ECOLENS_MAX_SEARCH_LIMIT", 200, minimum=1, maximum=1000)
@@ -224,6 +239,24 @@ def default_pack_max_processes() -> int:
 def default_pack_max_depth() -> int:
     """Default upstream depth in a compact deployment pack."""
     return _env_int("ECOLENS_PACK_MAX_DEPTH", 20, minimum=1, maximum=100)
+
+
+# --- Physical conversion constants ----------------------------------------
+
+
+def natural_gas_lhv_mj_per_m3() -> float:
+    """Lower heating value used to convert natural-gas volume to energy."""
+    return _env_float("ECOLENS_NG_LHV_MJ_PER_M3", 36.0, minimum=0.001)
+
+
+def natural_gas_lhv_mj_per_kg() -> float:
+    """Lower heating value used to convert natural-gas mass to energy."""
+    return _env_float("ECOLENS_NG_LHV_MJ_PER_KG", 50.0, minimum=0.001)
+
+
+def water_density_kg_per_m3() -> float:
+    """Density used when a water exchange mixes mass and volume units."""
+    return _env_float("ECOLENS_WATER_DENSITY_KG_PER_M3", 1000.0, minimum=0.001)
 
 
 # --- Desktop installer distribution ---------------------------------------

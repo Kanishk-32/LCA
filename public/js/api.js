@@ -143,16 +143,21 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
-  runSensitivity(diagram, paramNames = null, steps = 7) {
+  runSensitivity(diagram, paramNames = null, steps = null) {
+    const body = { diagram, param_names: paramNames };
+    if (steps != null) body.steps = steps;
     return requestJson("/api/sensitivity", {
       method: "POST",
-      body: JSON.stringify({ diagram, param_names: paramNames, steps }),
+      body: JSON.stringify(body),
     });
   },
-  runMonteCarlo(diagram, iterations = 250, defaultSdPct = 10) {
+  runMonteCarlo(diagram, iterations = null, defaultSdPct = null) {
+    const body = { diagram };
+    if (iterations != null) body.iterations = iterations;
+    if (defaultSdPct != null) body.default_sd_pct = defaultSdPct;
     return requestJson("/api/montecarlo", {
       method: "POST",
-      body: JSON.stringify({ diagram, iterations, default_sd_pct: defaultSdPct }),
+      body: JSON.stringify(body),
     });
   },
   importActivityTable(payload) {
