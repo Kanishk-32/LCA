@@ -165,7 +165,7 @@ The agent outputs standard `ProjectDiagram` JSON compatible with `/api/check`, `
 | G5 | Plain text DB search can rank wrong materials above right ones when `hybrid` mode is on. | Deterministic candidate ranking (`dbmatch.py`) + user confirmation card below confidence 0.80 — completely skipped in `no_database` mode. |
 | G6 | DB `IPCC 2021` contains ~20+ climate sub-categories. | Explicit `headline_category` selection (default: *Climate change: fossil – GWP100*). |
 | G7 | `load_flows()` / `load_background_lci()` only read single CSVs (`flows.csv` / `background_lci.csv`). | Update `src/ecolens/data_io/library.py` to merge additive `*_agent.csv` supplements when present. |
-| G8 | PyInstaller `EcoLensBackend.spec` only collects Python modules, not nested JSON/MD assets. | Store agent archetypes/playbooks/strings/prompts under `data/agent/` (already included by `vercel.json` & `desktop/package.json`) or add `collect_data_files`. |
+| G8 | PyInstaller `EcoLensBackend.spec` previously collected only Python modules, not nested JSON/MD assets. | Fixed: the spec now bundles `data/starter`, `data/templates`, `data/agent`, and `data/packs` with `Tree()`, and `desktop/package.json` ships `data/agent` as an extra resource. |
 | G9 | `maxDuration: 30s` serverless timeout & stateless Vercel runtime. | Full `AgentSession` lives client-side; each `/api/agent/turn` returns in ≤ 10s, splitting heavy solves/MC cleanly across turns. |
 
 ---
@@ -396,6 +396,7 @@ Every edge/parameter carries:
 
 - Extend `load_flows()` and `load_background_lci()` in `src/ecolens/data_io/library.py` to merge additive `data/starter/flows_agent.csv` and `data/starter/background_lci_agent.csv` when present (preserving existing starter files intact).
 - Keep specialized playbooks (`combustion_polyethylene.json` with `(C2H4)n` `0.856` stoichiometry + `≈ 3.03 kg CO2e/kg` DB anchor; `gold_mining.json` with `ORE_t` / `STRIP_RATIO` + secondary troy-oz view + `≈ 13,212 kg CO2e/kg` DB anchor) as deep domain accelerators alongside the 8 universal archetypes (`manufacturing_product`, `chemical_and_materials`, `mining_and_metals`, `energy_and_electricity`, `agriculture_and_food`, `waste_and_combustion`, `transport_and_logistics`, `digital_and_service`).
+- Playbook edges store a `formula` rather than a precomputed `amount`; `load_playbooks()` in `src/ecolens/agent/loader.py` recomputes every formula-derived amount from the playbook parameters at load time so the two can never drift.
 
 ---
 

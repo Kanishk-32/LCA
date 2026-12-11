@@ -168,6 +168,21 @@ def default_uncertainty_sd_pct() -> float:
     return _env_float("ECOLENS_UNCERTAINTY_SD_PCT", 10.0, minimum=0.0, maximum=200.0)
 
 
+def default_infrastructure_facilities() -> float:
+    """Default facility count for the capital-amortization helper."""
+    return _env_float("ECOLENS_INFRA_FACILITIES", 1.0, minimum=0.0001)
+
+
+def default_infrastructure_annual_production() -> float:
+    """Default annual output for the capital-amortization helper."""
+    return _env_float("ECOLENS_INFRA_ANNUAL_PRODUCTION", 100000.0, minimum=0.0001)
+
+
+def default_infrastructure_lifetime_years() -> float:
+    """Default facility lifetime for the capital-amortization helper."""
+    return _env_float("ECOLENS_INFRA_LIFETIME_YEARS", 25.0, minimum=0.1)
+
+
 def default_mc_iterations() -> int:
     """Default Monte Carlo iteration count."""
     return _env_int("ECOLENS_MC_ITERATIONS", 250, minimum=10, maximum=2000)
@@ -239,6 +254,71 @@ def default_pack_max_processes() -> int:
 def default_pack_max_depth() -> int:
     """Default upstream depth in a compact deployment pack."""
     return _env_int("ECOLENS_PACK_MAX_DEPTH", 20, minimum=1, maximum=100)
+
+
+# --- Compact deployment pack seed selection --------------------------------
+
+_DEFAULT_PACK_SEEDS = (
+    "urea",
+    "ammonia",
+    "nitric acid",
+    "ammonium nitrate",
+    "diammonium phosphate",
+    "monoammonium phosphate",
+    "phosphoric acid",
+    "potassium chloride",
+    "npk",
+    "polyethylene",
+    "polypropylene",
+    "polyethylene terephthalate",
+    "natural gas, high pressure",
+    "natural gas, burned",
+    "electricity, high voltage",
+    "electricity, medium voltage",
+    "electricity, low voltage",
+    "steam, in chemical industry",
+    "transport, freight, lorry",
+    "transport, freight, sea",
+    "transport, freight, rail",
+    "methane, 96%",
+    "hydrogen",
+    "carbon dioxide, liquid",
+    "packaging film",
+)
+
+_DEFAULT_PACK_GEOS = ("IN", "NG", "ID", "UZ", "EG", "BR", "TR", "US", "AU", "MY", "RER", "GLO", "CH")
+
+_DEFAULT_PACK_METHODS = (
+    "EF v3.1",
+    "ReCiPe 2016 v1.03, midpoint (H)",
+    "IPCC 2021",
+    "CML v4.8 2016",
+    "TRACI 2.1",
+)
+
+
+def _env_csv(name: str, default: tuple[str, ...]) -> tuple[str, ...]:
+    """Read a comma-separated environment override, falling back to ``default``."""
+    raw = _env(name)
+    if raw is None:
+        return default
+    items = tuple(value.strip() for value in raw.split(",") if value.strip())
+    return items or default
+
+
+def pack_seed_patterns() -> tuple[str, ...]:
+    """Unit-process name seeds used when building a compact pack."""
+    return _env_csv("ECOLENS_PACK_SEEDS", _DEFAULT_PACK_SEEDS)
+
+
+def pack_target_geos() -> tuple[str, ...]:
+    """Geographies retained when building a compact pack."""
+    return _env_csv("ECOLENS_PACK_GEOS", _DEFAULT_PACK_GEOS)
+
+
+def pack_methods() -> tuple[str, ...]:
+    """LCIA method names bundled into a compact pack."""
+    return _env_csv("ECOLENS_PACK_METHODS", _DEFAULT_PACK_METHODS)
 
 
 # --- Physical conversion constants ----------------------------------------

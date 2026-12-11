@@ -4,6 +4,7 @@
     "functional_unit": { "node": "final_product", "amount": 1, "unit": "kg" },
     "method": "gwp100_ar6",
     "scope": "cradle_to_cradle",
+    "data_status": "structural",
     "description": "Closed-loop starting skeleton blending primary input and recovered secondary material back from end-of-life sorting."
   },
   "nodes": [

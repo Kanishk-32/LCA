@@ -1,4 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
+import os
+
+from PyInstaller.building.datastruct import Tree
 from PyInstaller.utils.hooks import collect_submodules
 from PyInstaller.utils.hooks import collect_all
 
@@ -6,6 +9,13 @@ datas = []
 binaries = []
 hiddenimports = ['api.index', 'ecolens.api.routes_analysis', 'ecolens.api.routes_calculation', 'ecolens.api.routes_databases', 'ecolens.api.routes_library']
 hiddenimports += collect_submodules('ecolens')
+
+# Bundle the data library so a frozen backend is not dependent on the repo checkout.
+for _data_subdir in ('starter', 'templates', 'agent', 'packs'):
+    _data_path = os.path.join('data', _data_subdir)
+    if os.path.isdir(_data_path):
+        datas += Tree(_data_path, prefix=f'data/{_data_subdir}')
+
 tmp_ret = collect_all('uvicorn')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 tmp_ret = collect_all('fastapi')

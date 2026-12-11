@@ -44,6 +44,9 @@ def read_runtime_config() -> dict[str, Any]:
         "dqi_score": config.default_dqi_score(),
         "uncertainty_sd95": config.default_uncertainty_sd95(),
         "uncertainty_sd_pct": config.default_uncertainty_sd_pct(),
+        "infra_facilities": config.default_infrastructure_facilities(),
+        "infra_annual_production": config.default_infrastructure_annual_production(),
+        "infra_lifetime_years": config.default_infrastructure_lifetime_years(),
         "mc_iterations": config.default_mc_iterations(),
         "mc_min_iterations": config.min_mc_iterations(),
         "mc_max_iterations": config.max_mc_iterations(),
@@ -72,7 +75,12 @@ def read_library(kind: str) -> Any:
         "methods": lambda: list(load_methods().values()),
         "scopes": load_scopes,
         "grid_regions": lambda: [
-            {"region": g.region, "co2_per_mwh": g.co2_per_mwh, "source": g.source}
+            {
+                "region": g.region,
+                "co2_per_mwh": g.co2_per_mwh,
+                "source": g.source,
+                "emission_factors": g.emission_factors,
+            }
             for g in load_grid_factors().values()
         ],
     }

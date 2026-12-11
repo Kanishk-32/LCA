@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -30,6 +30,7 @@ class ProjectMetadata(BaseModel):
     scope: Optional[str] = None
     description: Optional[str] = None
     grid_region: Optional[str] = None
+    data_status: Optional[Literal["published", "synthetic", "structural", "unknown"]] = None
     mass_balance_tolerance_pct: float = Field(
         default_factory=default_mass_balance_tolerance_pct, ge=0.0, le=100.0
     )

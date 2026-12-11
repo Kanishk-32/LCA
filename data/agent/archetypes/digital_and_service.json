@@ -1,0 +1,118 @@
+{
+  "id": "digital_and_service",
+  "version": 1,
+  "title": "Digital, Cloud, Software & Service Operations",
+  "description": "Cloud compute, AI inference/training workloads, data centers, office operations, and non-material services.",
+  "blueprint_id": "service_operations",
+  "triggers": [
+    "service", "cloud", "software", "saas", "server", "data center", "datacenter", "ai", "compute",
+    "website", "streaming", "office", "hospital", "hotel", "campus", "consulting"
+  ],
+  "defaults": {
+    "functional_unit_amount": 1.0,
+    "functional_unit_unit": "item",
+    "functional_unit_product": "service unit / compute job",
+    "scope": "service_operations",
+    "method": "gwp100_ar6",
+    "headline_category": "climate_change",
+    "grid_region": "global_fossil"
+  },
+  "default_stages": [
+    {
+      "id": "facility_electricity",
+      "name": "Server / Facility Electricity",
+      "node_type": "source",
+      "stage": "gate",
+      "ghg_scope": "scope_2",
+      "default_flows": ["electricity_grid"],
+      "notes": "IT compute electricity multiplied by PUE cooling factor"
+    },
+    {
+      "id": "amortized_hardware",
+      "name": "Amortized Hardware / Equipment",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["component_part"],
+      "notes": "Embodied carbon of servers/racks allocated by active hours"
+    },
+    {
+      "id": "service_delivery",
+      "name": "Service Execution / Compute Operation",
+      "node_type": "process",
+      "stage": "gate",
+      "ghg_scope": "scope_2",
+      "default_flows": ["service_unit"],
+      "notes": "Active operational phase"
+    },
+    {
+      "id": "final_service",
+      "name": "Delivered Service Unit",
+      "node_type": "product",
+      "stage": "gate",
+      "default_flows": ["service_unit"],
+      "notes": "Functional unit service output"
+    },
+    {
+      "id": "env_sink",
+      "name": "Environment",
+      "node_type": "environment",
+      "stage": "gate",
+      "default_flows": ["co2_fossil"],
+      "notes": "Upstream power generation emissions"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "PUE",
+      "value": 1.25,
+      "min": 1.02,
+      "max": 2.5,
+      "unit": "item",
+      "source": "Efficient cloud data-centre PUE screening assumption (industry range 1.1-1.6); replace with facility metering",
+      "description": "Power Usage Effectiveness (total facility power / IT load)"
+    },
+    {
+      "name": "IT_ENERGY_KWH",
+      "value": 10.0,
+      "min": 0.001,
+      "max": 1000000.0,
+      "unit": "kWh",
+      "source": "Generic workload electricity screening assumption; replace with measured compute energy",
+      "description": "Active IT electricity per functional service unit"
+    }
+  ],
+  "questions": [
+    {
+      "id": "service_electricity_kwh",
+      "text": "How much IT or facility electricity is used per service unit?",
+      "term": "operational electricity (kWh)",
+      "why": "Operational electricity times regional grid carbon intensity usually dominates digital services.",
+      "type": "number",
+      "unit_options": ["kWh", "MWh"],
+      "default": { "value": 10.0, "unit": "kWh", "source": "archetype:digital_and_service@1" },
+      "valid_range": { "min": 0.001, "max": 1000000.0, "soft": true },
+      "required": true,
+      "impact_rank": 1,
+      "affects": ["IT_ENERGY_KWH", "facility_electricity"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "datacenter_pue",
+      "text": "What cooling/overhead multiplier (PUE) applies?",
+      "term": "Power Usage Effectiveness",
+      "why": "Hyperscale data centers achieve ~1.1–1.2 PUE; older enterprise rooms average 1.6–2.0.",
+      "type": "number",
+      "unit_options": ["item"],
+      "default": { "value": 1.25, "unit": "item", "source": "archetype:digital_and_service@1" },
+      "valid_range": { "min": 1.0, "max": 3.0, "soft": true },
+      "required": false,
+      "impact_rank": 2,
+      "affects": ["PUE"],
+      "unsure_policy": "use_default"
+    }
+  ],
+  "advice": [
+    "Shifting workloads to low-carbon regions (e.g. Nordic or renewable PPA grids) lowers operational footprint drastically."
+  ]
+}

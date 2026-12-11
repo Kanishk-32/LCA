@@ -4,6 +4,7 @@
     "functional_unit": { "node": "site_output", "amount": 1, "unit": "kg" },
     "method": "gwp100_ar6",
     "scope": "gate_to_gate",
+    "data_status": "structural",
     "description": "Two-stage facility starting structure for on-site factory operations and energy tracking. Replace placeholder values with site meter data."
   },
   "nodes": [

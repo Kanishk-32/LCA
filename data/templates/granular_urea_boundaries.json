@@ -8,6 +8,7 @@
     },
     "method": "gwp100_ar6",
     "scope": "cradle_to_gate",
+    "data_status": "published",
     "description": "Foreground and background system boundaries transcribed from Masjedi et al. (2024), 'Urea production: An absolute environmental sustainability assessment', Science of The Total Environment, doi:10.1016/j.scitotenv.2023.168225, Table 1 (functional unit: 1.8E+6 ton/year granular urea). Background impacts are calculated from data/starter/background_lci.csv.",
     "assumptions_limitations": "Annual inventory values are transcribed from the published Table 1 aggregate. Background emission factors come from the generic starter library unless replaced with licensed databases; verify the transcription against the source before external reporting."
   },

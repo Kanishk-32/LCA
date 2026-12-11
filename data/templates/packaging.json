@@ -7,6 +7,7 @@
       "unit": "t"
     },
     "method": "gwp100_ar6",
+    "data_status": "synthetic",
     "description": "Synthetic cradle-to-gate teaching example for 1 t of corrugated boxes using placeholder data. Do not use for reporting."
   },
   "nodes": [

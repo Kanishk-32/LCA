@@ -4,6 +4,7 @@
     "functional_unit": { "node": "service_output", "amount": 1, "unit": "item" },
     "method": "gwp100_ar6",
     "scope": "cradle_to_gate",
+    "data_status": "structural",
     "description": "Count-based starting structure for cloud/software services, retail, logistics, events, or consulting per delivered unit or project."
   },
   "nodes": [

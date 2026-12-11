@@ -37,6 +37,13 @@ export function renderEdgeProperties(panel, titleEl, clearBtn, edgeIndex, fallba
   const flows = store.library.flows || [];
   const units = store.library.units || [];
   const hasKnownFlow = flows.some((f) => f.id === edge.flow);
+  // Values hydrated from /api/config; inline numbers are last-resort fallbacks.
+  const defaults = store.runtimeDefaults || {};
+  const dqiDefault = Number(defaults.dqi_score ?? 2);
+  const sdDefault = Number(defaults.uncertainty_sd_pct ?? 10);
+  const infraFacilitiesDefault = Number(defaults.infra_facilities ?? 1);
+  const infraAnnualDefault = Number(defaults.infra_annual_production ?? 100000);
+  const infraLifetimeDefault = Number(defaults.infra_lifetime_years ?? 25);
 
   panel.innerHTML = `
     <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 10px;">
@@ -159,26 +166,26 @@ export function renderEdgeProperties(panel, titleEl, clearBtn, edgeIndex, fallba
           </div>
           <div class="field" style="margin:0;">
             <label for="prop-edge-sd">SD %</label>
-            <input id="prop-edge-sd" class="input mono" type="number" step="1" min="0" max="200" value="${escapeHtml(edge.uncertainty?.sd_pct ?? 10)}" />
+            <input id="prop-edge-sd" class="input mono" type="number" step="1" min="0" max="200" value="${escapeHtml(edge.uncertainty?.sd_pct ?? sdDefault)}" />
           </div>
         </div>
         <div style="border-top:1px dashed var(--border);padding-top:6px;">
           <div style="font-size:0.72rem;color:var(--text-secondary);margin-bottom:4px;">Pedigree DQI (1=best, 5=poor; reads pedigree_matrix.csv)</div>
           <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:6px;">
-            <input id="dqi-rel" class="input mono" type="number" min="1" max="5" value="2" title="Reliability (1-5)" style="padding:3px 4px;font-size:0.74rem;" />
-            <input id="dqi-comp" class="input mono" type="number" min="1" max="5" value="2" title="Completeness (1-5)" style="padding:3px 4px;font-size:0.74rem;" />
-            <input id="dqi-temp" class="input mono" type="number" min="1" max="5" value="2" title="Temporal (1-5)" style="padding:3px 4px;font-size:0.74rem;" />
-            <input id="dqi-geo" class="input mono" type="number" min="1" max="5" value="2" title="Geographical (1-5)" style="padding:3px 4px;font-size:0.74rem;" />
-            <input id="dqi-tech" class="input mono" type="number" min="1" max="5" value="2" title="Technological (1-5)" style="padding:3px 4px;font-size:0.74rem;" />
+            <input id="dqi-rel" class="input mono" type="number" min="1" max="5" value="${dqiDefault}" title="Reliability (1-5)" style="padding:3px 4px;font-size:0.74rem;" />
+            <input id="dqi-comp" class="input mono" type="number" min="1" max="5" value="${dqiDefault}" title="Completeness (1-5)" style="padding:3px 4px;font-size:0.74rem;" />
+            <input id="dqi-temp" class="input mono" type="number" min="1" max="5" value="${dqiDefault}" title="Temporal (1-5)" style="padding:3px 4px;font-size:0.74rem;" />
+            <input id="dqi-geo" class="input mono" type="number" min="1" max="5" value="${dqiDefault}" title="Geographical (1-5)" style="padding:3px 4px;font-size:0.74rem;" />
+            <input id="dqi-tech" class="input mono" type="number" min="1" max="5" value="${dqiDefault}" title="Technological (1-5)" style="padding:3px 4px;font-size:0.74rem;" />
           </div>
           <button id="btn-apply-dqi" class="btn btn-sm" type="button" style="width:100%;">Compute SD% from DQI Pedigree</button>
         </div>
         <div style="border-top:1px dashed var(--border);padding-top:6px;">
           <div style="font-size:0.72rem;color:var(--text-secondary);margin-bottom:4px;">Capital Amortization: f = facilities / (annual &times; years)</div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:6px;">
-            <input id="infra-facilities" class="input mono" type="number" min="0.0001" step="any" value="1" title="Number of facilities" placeholder="Fac." style="padding:3px 4px;font-size:0.74rem;" />
-            <input id="infra-annual" class="input mono" type="number" min="0.0001" step="any" value="100000" title="Annual production output" placeholder="Annual" style="padding:3px 4px;font-size:0.74rem;" />
-            <input id="infra-years" class="input mono" type="number" min="0.1" step="any" value="25" title="Facility lifetime (years)" placeholder="Years" style="padding:3px 4px;font-size:0.74rem;" />
+            <input id="infra-facilities" class="input mono" type="number" min="0.0001" step="any" value="${infraFacilitiesDefault}" title="Number of facilities" placeholder="Fac." style="padding:3px 4px;font-size:0.74rem;" />
+            <input id="infra-annual" class="input mono" type="number" min="0.0001" step="any" value="${infraAnnualDefault}" title="Annual production output" placeholder="Annual" style="padding:3px 4px;font-size:0.74rem;" />
+            <input id="infra-years" class="input mono" type="number" min="0.1" step="any" value="${infraLifetimeDefault}" title="Facility lifetime (years)" placeholder="Years" style="padding:3px 4px;font-size:0.74rem;" />
           </div>
           <button id="btn-apply-infra" class="btn btn-sm" type="button" style="width:100%;">Apply Amortized Flow Share</button>
         </div>
@@ -264,11 +271,11 @@ export function renderEdgeProperties(panel, titleEl, clearBtn, edgeIndex, fallba
   });
   panel.querySelector("#btn-apply-dqi")?.addEventListener("click", async () => {
     const score = {
-      reliability: Number(panel.querySelector("#dqi-rel")?.value) || 2,
-      completeness: Number(panel.querySelector("#dqi-comp")?.value) || 2,
-      temporal: Number(panel.querySelector("#dqi-temp")?.value) || 2,
-      geographical: Number(panel.querySelector("#dqi-geo")?.value) || 2,
-      technological: Number(panel.querySelector("#dqi-tech")?.value) || 2,
+      reliability: Number(panel.querySelector("#dqi-rel")?.value) || dqiDefault,
+      completeness: Number(panel.querySelector("#dqi-comp")?.value) || dqiDefault,
+      temporal: Number(panel.querySelector("#dqi-temp")?.value) || dqiDefault,
+      geographical: Number(panel.querySelector("#dqi-geo")?.value) || dqiDefault,
+      technological: Number(panel.querySelector("#dqi-tech")?.value) || dqiDefault,
     };
     try {
       const resp = await api.assessQuality([score]);

@@ -1,0 +1,259 @@
+{
+  "id": "gold_mining",
+  "version": 1,
+  "title": "Primary Gold Mining, Comminution & Refining",
+  "archetype_id": "mining_and_metals",
+  "triggers": [
+    "gold mining",
+    "gold mine",
+    "mining of gold",
+    "refined gold",
+    "gold ore",
+    "gold extraction",
+    "gold dore",
+    "gold production"
+  ],
+  "defaults": {
+    "functional_unit_amount": 1.0,
+    "functional_unit_unit": "kg",
+    "functional_unit_product": "refined gold (99.99% Au)",
+    "scope": "cradle_to_gate",
+    "method": "gwp100_ar6",
+    "headline_category": "climate_change",
+    "grid_region": "global_fossil"
+  },
+  "default_stages": [
+    {
+      "id": "diesel_haul",
+      "name": "Mine Haulage & Drilling Diesel",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_1",
+      "default_flows": ["diesel"],
+      "notes": "Diesel fuel burned by pit haul trucks and excavators"
+    },
+    {
+      "id": "blasting_and_reagents",
+      "name": "Explosives & Leach Reagents",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["explosives_anfo", "sodium_cyanide", "quicklime"],
+      "notes": "ANFO explosives, NaCN lixiviant, lime pH control, and steel balls"
+    },
+    {
+      "id": "mill_power",
+      "name": "Crushing, Grinding & CIL Plant Power",
+      "node_type": "source",
+      "stage": "gate",
+      "ghg_scope": "scope_2",
+      "default_flows": ["electricity_grid"],
+      "notes": "Electricity for SAG/ball milling and refining"
+    },
+    {
+      "id": "mine_and_refinery",
+      "name": "Mining, Leaching & Gold Refining",
+      "node_type": "process",
+      "stage": "gate",
+      "ghg_scope": "scope_1",
+      "default_flows": ["refined_gold"],
+      "notes": "Ore extraction, CIL cyanidation, smelting to doré, and refining"
+    },
+    {
+      "id": "tailings_dam",
+      "name": "Tailings & Waste Rock Facility",
+      "node_type": "waste",
+      "stage": "grave",
+      "default_flows": ["tailings"],
+      "notes": "Managed tailings storage and waste-rock dump"
+    },
+    {
+      "id": "gold_output",
+      "name": "Refined Gold (1 kg Au)",
+      "node_type": "product",
+      "stage": "gate",
+      "default_flows": ["refined_gold"],
+      "notes": "Functional unit refined gold (1 kg ≈ 32.15 troy oz)"
+    },
+    {
+      "id": "env_sink",
+      "name": "Environment",
+      "node_type": "environment",
+      "stage": "gate",
+      "default_flows": ["co2_fossil", "nox"],
+      "notes": "Fleet fuel exhaust & stack emissions sink"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "GRADE_G_PER_T",
+      "value": 2.0,
+      "min": 0.2,
+      "max": 50.0,
+      "unit": "g/t",
+      "source": "Generic modern open-pit head grade screening assumption (~2 g/t); replace with assay data",
+      "description": "Contained gold per tonne of processed ore"
+    },
+    {
+      "name": "RECOVERY",
+      "value": 0.90,
+      "min": 0.50,
+      "max": 0.99,
+      "unit": "item",
+      "source": "Generic CIL/CIP metallurgical recovery screening assumption (~90%); replace with test-work",
+      "description": "Fraction of contained ore gold recovered as refined metal"
+    },
+    {
+      "name": "STRIP_RATIO",
+      "value": 3.0,
+      "min": 0.0,
+      "max": 25.0,
+      "unit": "item",
+      "source": "Generic open-pit strip-ratio screening assumption (~3:1); replace with mine plan",
+      "description": "Tonnes of waste rock moved per tonne of ore"
+    },
+    {
+      "name": "DIESEL_L_PER_T_MOVED",
+      "value": 1.1,
+      "min": 0.2,
+      "max": 5.0,
+      "unit": "L",
+      "source": "Generic open-pit haulage fuel intensity screening assumption (~1.1 L/t moved); replace with fleet telemetry",
+      "description": "Diesel burned per tonne total rock (ore + waste) moved"
+    },
+    {
+      "name": "ELEC_KWH_PER_T_ORE",
+      "value": 28.0,
+      "min": 5.0,
+      "max": 120.0,
+      "unit": "kWh",
+      "source": "Generic crushing/grinding/CIL electricity screening assumption (~28 kWh/t ore); replace with plant metering",
+      "description": "Plant electricity per tonne of milled ore"
+    }
+  ],
+  "questions": [
+    {
+      "id": "mine_type",
+      "text": "What kind of gold mine are you assessing?",
+      "term": "mining method",
+      "why": "Open-pit mines move overburden waste rock with diesel haul trucks; underground mines use more shaft/ventilation electricity.",
+      "type": "choice",
+      "default": { "value": "open_pit", "source": "Open-pit is the conservative screening default; change to your actual mine type" },
+      "choices": [
+        { "id": "open_pit", "label": "Open-pit mine", "hint": "High rock movement & haulage diesel" },
+        { "id": "underground", "label": "Underground mine", "hint": "Higher head grade, minimal waste strip ratio" },
+        { "id": "placer", "label": "Alluvial / placer operation", "hint": "Low cyanide reagent demand, gravity concentration" }
+      ],
+      "required": true,
+      "impact_rank": 1,
+      "affects": ["STRIP_RATIO", "DIESEL_L_PER_T_MOVED"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "ore_grade",
+      "text": "How much gold is in each tonne of ore?",
+      "term": "ore grade (g/t or oz/t)",
+      "why": "This is the single strongest driver: halving ore grade doubles total ore milled, energy, reagents, and tailings.",
+      "type": "number",
+      "unit_options": ["g/t", "oz/t"],
+      "default": { "value": 2.0, "unit": "g/t", "source": "Generic modern open-pit head grade screening assumption; replace with assay data" },
+      "valid_range": { "min": 0.2, "max": 50.0, "soft": true },
+      "required": true,
+      "impact_rank": 2,
+      "affects": ["GRADE_G_PER_T", "diesel_haul", "mill_power"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "recovery_pct",
+      "text": "What percentage of the gold in ore is recovered into refined metal?",
+      "term": "metallurgical recovery %",
+      "why": "CIL/CIP mills typically achieve 85–93%; lower heap-leach recoveries increase ore required per kg Au.",
+      "type": "number",
+      "unit_options": ["%"],
+      "default": { "value": 90.0, "unit": "%", "source": "Generic CIL/CIP recovery screening assumption; replace with test-work" },
+      "valid_range": { "min": 40.0, "max": 99.0, "soft": true },
+      "required": true,
+      "impact_rank": 3,
+      "affects": ["RECOVERY"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "strip_ratio",
+      "text": "How many tonnes of waste rock are excavated per tonne of ore?",
+      "term": "strip ratio",
+      "why": "Controls total mining haulage diesel and blasting explosives.",
+      "type": "number",
+      "unit_options": ["item"],
+      "default": { "value": 3.0, "unit": "item", "source": "Generic open-pit strip-ratio screening assumption; replace with mine plan" },
+      "valid_range": { "min": 0.0, "max": 25.0, "soft": true },
+      "required": true,
+      "impact_rank": 4,
+      "affects": ["STRIP_RATIO"],
+      "visible_if": { "mine_type": ["open_pit"] },
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "grid_region",
+      "text": "Where does plant processing power come from (regional grid)?",
+      "term": "electricity grid region",
+      "why": "Comminution and CIL electricity are often #1 or #2 driver alongside haulage fuel.",
+      "type": "choice",
+      "default": { "value": "global_fossil", "source": "Global fossil-average grid is the conservative screening default; choose your actual plant grid" },
+      "choices": [
+        { "id": "global_fossil", "label": "Global fossil-average grid" },
+        { "id": "nordic", "label": "Hydro / low-carbon grid" },
+        { "id": "europe", "label": "Europe grid" },
+        { "id": "india", "label": "India grid" },
+        { "id": "renewable", "label": "On-site Solar / PPA renewables" }
+      ],
+      "required": true,
+      "impact_rank": 5,
+      "affects": ["grid_region", "mill_power"],
+      "unsure_policy": "use_default"
+    }
+  ],
+  "structure": {
+    "nodes": [
+      { "id": "diesel_haul", "type": "source", "name": "Mining haulage diesel supply", "stage": "cradle", "ghg_scope": "scope_3" },
+      { "id": "reagents_supply", "type": "source", "name": "Sodium cyanide & lime reagents", "stage": "cradle", "ghg_scope": "scope_3" },
+      { "id": "mill_power", "type": "source", "name": "Milling & plant electricity grid", "stage": "gate", "ghg_scope": "scope_2" },
+      { "id": "mine_and_refinery", "type": "process", "name": "Gold mining, CIL leaching & refining", "stage": "gate", "ghg_scope": "scope_1" },
+      { "id": "tailings_dam", "type": "waste", "name": "Tailings & waste rock storage", "stage": "grave" },
+      { "id": "gold_output", "type": "product", "name": "Refined gold (1 kg)", "stage": "gate" },
+      { "id": "env_sink", "type": "environment", "name": "Environment", "stage": "gate" }
+    ],
+    "edges": [
+      { "from": "diesel_haul", "to": "mine_and_refinery", "flow": "diesel", "kind": "material", "unit": "L", "formula": "(1000.0 / (GRADE_G_PER_T * RECOVERY)) * (1.0 + STRIP_RATIO) * DIESEL_L_PER_T_MOVED", "source": "playbook:gold_mining@1 haul diesel intensity", "data_type": "calculated" },
+      { "from": "mine_and_refinery", "to": "env_sink", "flow": "co2_fossil", "kind": "emission", "unit": "kg", "formula": "(1000.0 / (GRADE_G_PER_T * RECOVERY)) * (1.0 + STRIP_RATIO) * DIESEL_L_PER_T_MOVED * 2.68", "source": "IPCC stationary/mobile diesel combustion (2.68 kg CO2/L)", "data_type": "calculated" },
+      { "from": "reagents_supply", "to": "mine_and_refinery", "flow": "sodium_cyanide", "kind": "material", "unit": "kg", "formula": "(1000.0 / (GRADE_G_PER_T * RECOVERY)) * 0.5", "source": "playbook:gold_mining@1 0.5 kg NaCN/t ore CIL average", "data_type": "estimated" },
+      { "from": "reagents_supply", "to": "mine_and_refinery", "flow": "quicklime", "kind": "material", "unit": "kg", "formula": "(1000.0 / (GRADE_G_PER_T * RECOVERY)) * 1.2", "source": "playbook:gold_mining@1 1.2 kg CaO/t ore CIL average", "data_type": "estimated" },
+      { "from": "mill_power", "to": "mine_and_refinery", "flow": "electricity_grid", "kind": "energy", "unit": "MWh", "formula": "((1000.0 / (GRADE_G_PER_T * RECOVERY)) * ELEC_KWH_PER_T_ORE) / 1000.0", "source": "playbook:gold_mining@1 comminution power", "data_type": "calculated" },
+      { "from": "mine_and_refinery", "to": "tailings_dam", "flow": "tailings", "kind": "material", "unit": "t", "formula": "1000.0 / (GRADE_G_PER_T * RECOVERY)", "source": "playbook:gold_mining@1 ore mass balance", "data_type": "calculated" },
+      { "from": "mine_and_refinery", "to": "gold_output", "flow": "refined_gold", "kind": "material", "amount": 1.0, "unit": "kg", "source": "playbook:gold_mining@1 functional unit", "data_type": "calculated" }
+    ]
+  },
+  "db_seeds": [
+    {
+      "role": "gold_reference",
+      "queries": ["Gold, at regional storage", "Mine, gold"],
+      "prefer": { "geography": ["RER", "GLO", "CA", "AU"], "unit": "kg" }
+    }
+  ],
+  "sanity_bands": [
+    {
+      "category": "climate_change",
+      "unit": "kg CO2e per kg",
+      "min": 3000.0,
+      "max": 60000.0,
+      "basis": "Order of 10^4 kg CO2e/kg Au; wide due to ore grade sensitivity; BAFU RER anchor ≈ 13,212 kg CO2e/kg"
+    }
+  ],
+  "crosscheck": {
+    "db_role": "gold_reference",
+    "tolerance_pct": 60.0
+  },
+  "advice": [
+    "Ore grade dominates everything: test a secondary recycled-gold scenario (~50x lower climate impact) via /api/compare.",
+    "Electrifying grinding/milling onto hydro or solar renewables can cut total mining GWP by 30–55%."
+  ]
+}

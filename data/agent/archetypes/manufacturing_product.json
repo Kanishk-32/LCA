@@ -1,0 +1,221 @@
+{
+  "id": "manufacturing_product",
+  "version": 1,
+  "title": "Manufactured Product & Assembly",
+  "description": "Generic multi-stage lifecycle for physical goods, textiles, packaging, electronics, machinery, and consumer products.",
+  "blueprint_id": "cradle_to_gate",
+  "triggers": [
+    "product", "manufacture", "manufacturing", "factory", "assembly", "packaging", "box", "bottle",
+    "can", "aluminum", "aluminium", "steel", "glass", "shirt", "textile", "cotton", "shoe", "chair",
+    "furniture", "cup", "phone", "laptop", "device", "widget", "part", "component", "film"
+  ],
+  "defaults": {
+    "functional_unit_amount": 1.0,
+    "functional_unit_unit": "item",
+    "functional_unit_product": "finished manufactured unit",
+    "scope": "cradle_to_gate",
+    "method": "gwp100_ar6",
+    "headline_category": "climate_change",
+    "grid_region": "global_fossil"
+  },
+  "default_stages": [
+    {
+      "id": "raw_feedstock",
+      "name": "Primary Material Supply",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["raw_material"],
+      "notes": "Main structural material or feedstock entering production"
+    },
+    {
+      "id": "inbound_transport",
+      "name": "Inbound Material Transport",
+      "node_type": "transport",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["freight_transport"],
+      "notes": "Freight movement from material supplier to manufacturing facility"
+    },
+    {
+      "id": "grid_power",
+      "name": "Electricity Grid Supply",
+      "node_type": "source",
+      "stage": "gate",
+      "ghg_scope": "scope_2",
+      "default_flows": ["electricity_grid"],
+      "notes": "Purchased electricity for forming, machining, or assembly"
+    },
+    {
+      "id": "thermal_heat",
+      "name": "Process Thermal Heat",
+      "node_type": "source",
+      "stage": "gate",
+      "ghg_scope": "scope_1",
+      "default_flows": ["thermal_energy"],
+      "notes": "Direct steam, drying, curing, or furnace heating"
+    },
+    {
+      "id": "core_manufacturing",
+      "name": "Core Manufacturing & Assembly",
+      "node_type": "process",
+      "stage": "gate",
+      "ghg_scope": "scope_1",
+      "default_flows": ["finished_product"],
+      "notes": "Main conversion, shaping, finishing, and quality inspection"
+    },
+    {
+      "id": "packaging_supply",
+      "name": "Product Packaging",
+      "node_type": "source",
+      "stage": "gate",
+      "ghg_scope": "scope_3",
+      "default_flows": ["packaging_input"],
+      "notes": "Primary and secondary protective packaging"
+    },
+    {
+      "id": "final_product",
+      "name": "Delivered Product",
+      "node_type": "product",
+      "stage": "gate",
+      "default_flows": ["finished_product"],
+      "notes": "Functional unit output"
+    },
+    {
+      "id": "env_sink",
+      "name": "Environment",
+      "node_type": "environment",
+      "stage": "gate",
+      "default_flows": ["co2_fossil"],
+      "notes": "Biosphere emissions sink"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "PRIMARY_MATERIAL_MASS",
+      "value": 1.0,
+      "min": 0.01,
+      "max": 1000.0,
+      "unit": "kg",
+      "source": "Generic 1-unit screening assumption; replace with measured bill of materials",
+      "description": "Primary material mass per functional unit"
+    },
+    {
+      "name": "PROCESS_ELECTRICITY",
+      "value": 2.5,
+      "min": 0.0,
+      "max": 500.0,
+      "unit": "kWh",
+      "source": "Generic mechanical/thermal conversion electricity screening assumption; replace with metered process data",
+      "description": "Manufacturing electricity demand per functional unit"
+    },
+    {
+      "name": "TRANSPORT_DISTANCE",
+      "value": 250.0,
+      "min": 0.0,
+      "max": 20000.0,
+      "unit": "km",
+      "source": "Generic regional truck-haul screening assumption; replace with supplier freight distance",
+      "description": "Average inbound transport distance"
+    }
+  ],
+  "questions": [
+    {
+      "id": "boundary_scope",
+      "text": "Which lifecycle stages do you want to include?",
+      "term": "system boundary",
+      "why": "Cradle-to-gate stops at the factory exit; cradle-to-grave also covers transport to customers, use, and disposal.",
+      "type": "choice",
+      "default": { "value": "cradle_to_gate", "source": "archetype:manufacturing_product@1" },
+      "choices": [
+        { "id": "cradle_to_gate", "label": "Raw materials through factory gate (Cradle-to-Gate)", "hint": "Best when you do not control product end-of-life" },
+        { "id": "cradle_to_grave", "label": "Full lifecycle including disposal (Cradle-to-Grave)", "hint": "Includes customer transport, use, and waste/recycling" },
+        { "id": "circular_recycling", "label": "Circular model with recycled feedstock & EoL recovery", "hint": "Credits closed/open-loop material recovery" }
+      ],
+      "required": true,
+      "impact_rank": 1,
+      "affects": ["scope"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "primary_material_mass",
+      "text": "How much primary raw material goes into one functional unit?",
+      "term": "bill-of-materials mass",
+      "why": "Raw material mass and type usually drive 40–80 % of a manufactured product's footprint.",
+      "type": "number",
+      "unit_options": ["kg", "g", "t"],
+      "default": { "value": 1.0, "unit": "kg", "source": "archetype:manufacturing_product@1" },
+      "valid_range": { "min": 0.001, "max": 100000.0, "soft": true },
+      "required": true,
+      "impact_rank": 2,
+      "affects": ["PRIMARY_MATERIAL_MASS", "raw_feedstock"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "recycled_share_pct",
+      "text": "Roughly what share of that input comes from recycled material?",
+      "term": "recycled content",
+      "why": "Recycled metals, glass, paper, and plastics avoid virgin extraction energy and process emissions.",
+      "type": "number",
+      "unit_options": ["%"],
+      "default": { "value": 0.0, "unit": "%", "source": "archetype:manufacturing_product@1 conservative virgin baseline" },
+      "valid_range": { "min": 0.0, "max": 100.0, "soft": false },
+      "required": true,
+      "impact_rank": 3,
+      "affects": ["raw_feedstock"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "manufacturing_electricity",
+      "text": "How much electricity does production consume per unit?",
+      "term": "gate electricity demand",
+      "why": "Electricity carbon intensity varies more than 10x across countries depending on coal vs. hydro/renewables.",
+      "type": "number",
+      "unit_options": ["kWh", "MWh", "MJ"],
+      "default": { "value": 2.5, "unit": "kWh", "source": "archetype:manufacturing_product@1" },
+      "valid_range": { "min": 0.0, "max": 50000.0, "soft": true },
+      "required": true,
+      "impact_rank": 4,
+      "affects": ["PROCESS_ELECTRICITY", "grid_power"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "grid_region",
+      "text": "Where does manufacturing take place (electricity grid)?",
+      "term": "regional electricity grid",
+      "why": "Selects the matching Scope 2 grid emission factor (kg CO2e/MWh).",
+      "type": "choice",
+      "default": { "value": "global_fossil", "source": "archetype:manufacturing_product@1" },
+      "choices": [
+        { "id": "india", "label": "India grid", "hint": "Coal-heavy grid baseline" },
+        { "id": "europe", "label": "Europe (EU mix)", "hint": "Mixed nuclear/renewable/gas grid" },
+        { "id": "china", "label": "China grid", "hint": "Coal/hydro industrial mix" },
+        { "id": "nordic", "label": "Nordic / Hydro-rich grid", "hint": "Very low grid carbon factor" },
+        { "id": "renewable", "label": "100% Renewable / PPA", "hint": "Low-carbon solar/wind electricity" },
+        { "id": "global_fossil", "label": "Global average grid", "hint": "Default global mix" }
+      ],
+      "required": true,
+      "impact_rank": 5,
+      "affects": ["grid_region"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "transport_distance",
+      "text": "About how far are raw materials transported to your site?",
+      "term": "inbound freight distance",
+      "why": "Heavy bulk commodities shipped long distances add material Scope 3 freight emissions.",
+      "type": "number",
+      "unit_options": ["km"],
+      "default": { "value": 250.0, "unit": "km", "source": "archetype:manufacturing_product@1" },
+      "valid_range": { "min": 0.0, "max": 25000.0, "soft": true },
+      "required": false,
+      "impact_rank": 6,
+      "affects": ["TRANSPORT_DISTANCE", "inbound_transport"],
+      "unsure_policy": "use_default"
+    }
+  ],
+  "advice": [
+    "Replace generic feedstock proxies with supplier EPDs or site-specific material flows for Grade A confidence.",
+    "Switching grid electricity toward renewable PPAs or increasing recycled content typically cuts product footprints substantially."
+  ]
+}

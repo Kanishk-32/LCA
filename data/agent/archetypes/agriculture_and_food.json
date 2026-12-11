@@ -1,0 +1,121 @@
+{
+  "id": "agriculture_and_food",
+  "version": 1,
+  "title": "Agriculture, Food & Biobased Production",
+  "description": "Crop cultivation, indoor/vertical farming, livestock, food processing, cold chain, and beverage production.",
+  "blueprint_id": "cradle_to_gate",
+  "triggers": [
+    "food", "crop", "wheat", "bread", "rice", "corn", "soy", "coffee", "tea", "milk", "cheese", "dairy",
+    "beef", "pork", "chicken", "mushroom", "farm", "farming", "agriculture", "fertilizer", "greenhouse", "vertical farm"
+  ],
+  "defaults": {
+    "functional_unit_amount": 1.0,
+    "functional_unit_unit": "kg",
+    "functional_unit_product": "harvested or packaged food item",
+    "scope": "cradle_to_gate",
+    "method": "gwp100_ar6",
+    "headline_category": "climate_change",
+    "grid_region": "global_fossil"
+  },
+  "default_stages": [
+    {
+      "id": "crop_or_substrate_input",
+      "name": "Agricultural Crop / Feedstock Supply",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["organic_feedstock"],
+      "notes": "Raw crop, grain, substrate, or livestock feed"
+    },
+    {
+      "id": "irrigation_and_climate",
+      "name": "Farm Power, Lighting & Water",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_2",
+      "default_flows": ["electricity_grid", "process_water"],
+      "notes": "Irrigation pumping, greenhouse/vertical HVAC & grow lights"
+    },
+    {
+      "id": "processing_and_cooking",
+      "name": "Food Processing & Packaging",
+      "node_type": "process",
+      "stage": "gate",
+      "ghg_scope": "scope_1",
+      "default_flows": ["finished_product"],
+      "notes": "Milling, baking, pasteurizing, chilling, and packing"
+    },
+    {
+      "id": "distribution_transport",
+      "name": "Distribution Freight",
+      "node_type": "transport",
+      "stage": "use",
+      "ghg_scope": "scope_3",
+      "default_flows": ["freight_transport"],
+      "notes": "Transport to warehouse or retail"
+    },
+    {
+      "id": "final_product",
+      "name": "Packaged Food Product",
+      "node_type": "product",
+      "stage": "gate",
+      "default_flows": ["finished_product"],
+      "notes": "Functional unit output"
+    },
+    {
+      "id": "env_sink",
+      "name": "Environment",
+      "node_type": "environment",
+      "stage": "cradle",
+      "default_flows": ["n2o", "ch4_fossil", "co2_fossil"],
+      "notes": "Soil N2O, enteric/anaerobic CH4, and fuel CO2 emissions"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "FEEDSTOCK_KG_PER_KG",
+      "value": 1.15,
+      "min": 0.1,
+      "max": 30.0,
+      "unit": "kg/kg",
+      "source": "Mass-balance screening assumption for trim/moisture losses (no site-specific source); replace with measured yield",
+      "description": "Raw agricultural biomass per kg finished food"
+    }
+  ],
+  "questions": [
+    {
+      "id": "production_system",
+      "text": "How is the crop or food produced?",
+      "term": "cultivation system",
+      "why": "Open fields have soil N2O fertilizer emissions; heated greenhouses or vertical farms are dominated by electricity/heat.",
+      "type": "choice",
+      "default": { "value": "open_field", "source": "archetype:agriculture_and_food@1" },
+      "choices": [
+        { "id": "open_field", "label": "Open-field agriculture + processing", "hint": "Fertilizer N2O and field diesel drive impacts" },
+        { "id": "controlled_env", "label": "Greenhouse / Indoor / Vertical farm", "hint": "Climate control & lighting electricity dominate" },
+        { "id": "livestock_dairy", "label": "Livestock or dairy processing", "hint": "Methane and feed production dominate" }
+      ],
+      "required": true,
+      "impact_rank": 1,
+      "affects": ["crop_or_substrate_input", "irrigation_and_climate"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "food_loss_pct",
+      "text": "Roughly what % is lost or trimmed during harvesting and processing?",
+      "term": "processing yield loss",
+      "why": "Every wasted kg amplifies upstream farming emissions proportionally.",
+      "type": "number",
+      "unit_options": ["%"],
+      "default": { "value": 12.0, "unit": "%", "source": "archetype:agriculture_and_food@1" },
+      "valid_range": { "min": 0.0, "max": 80.0, "soft": true },
+      "required": true,
+      "impact_rank": 2,
+      "affects": ["FEEDSTOCK_KG_PER_KG"],
+      "unsure_policy": "use_default"
+    }
+  ],
+  "advice": [
+    "Account explicitly for biogenic N2O/CH4 soil or anaerobic emissions separately from fossil CO2."
+  ]
+}

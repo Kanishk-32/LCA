@@ -4,6 +4,7 @@
     "functional_unit": { "node": "final_product", "amount": 1, "unit": "kg" },
     "method": "gwp100_ar6",
     "scope": "cradle_to_grave",
+    "data_status": "structural",
     "description": "End-to-end starting structure covering upstream supply, production, transport, customer use, and end-of-life disposal. Replace placeholder unit values (1) with your data."
   },
   "nodes": [

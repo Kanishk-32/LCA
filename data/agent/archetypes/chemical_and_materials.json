@@ -1,0 +1,156 @@
+{
+  "id": "chemical_and_materials",
+  "version": 1,
+  "title": "Chemical, Polymer & Process Synthesis",
+  "description": "Industrial chemical reaction, formulation, polymer resin, solvent, fertilizer, cement, or refining pathway.",
+  "blueprint_id": "cradle_to_gate",
+  "triggers": [
+    "chemical", "ammonia", "urea", "hydrogen", "methanol", "cement", "concrete", "polymer", "plastic",
+    "resin", "acid", "solvent", "synthesis", "reactor", "catalyst", "refinery", "bioplastic", "fermentation"
+  ],
+  "defaults": {
+    "functional_unit_amount": 1000.0,
+    "functional_unit_unit": "kg",
+    "functional_unit_product": "chemical or material output (1 t)",
+    "scope": "cradle_to_gate",
+    "method": "gwp100_ar6",
+    "headline_category": "climate_change",
+    "grid_region": "global_fossil"
+  },
+  "default_stages": [
+    {
+      "id": "feedstock_supply",
+      "name": "Chemical Feedstock Supply",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["raw_material"],
+      "notes": "Primary chemical reactants or hydrocarbon/mineral inputs"
+    },
+    {
+      "id": "fuel_steam_supply",
+      "name": "Natural Gas & Process Heat",
+      "node_type": "source",
+      "stage": "gate",
+      "ghg_scope": "scope_1",
+      "default_flows": ["natural_gas", "process_heat"],
+      "notes": "High-temperature reaction heat, steam reforming, or calcination fuel"
+    },
+    {
+      "id": "grid_power",
+      "name": "Plant Electricity Supply",
+      "node_type": "source",
+      "stage": "gate",
+      "ghg_scope": "scope_2",
+      "default_flows": ["electricity_grid"],
+      "notes": "Compression, pumping, separation, and controls power"
+    },
+    {
+      "id": "reaction_and_separation",
+      "name": "Reaction, Synthesis & Purification",
+      "node_type": "process",
+      "stage": "gate",
+      "ghg_scope": "scope_1",
+      "default_flows": ["finished_product"],
+      "notes": "Main reactor conversion and downstream purification"
+    },
+    {
+      "id": "final_product",
+      "name": "Chemical / Material Output",
+      "node_type": "product",
+      "stage": "gate",
+      "default_flows": ["finished_product"],
+      "notes": "Functional unit product"
+    },
+    {
+      "id": "env_sink",
+      "name": "Environment",
+      "node_type": "environment",
+      "stage": "gate",
+      "default_flows": ["co2_fossil"],
+      "notes": "Direct process stack and purge emissions"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "FEEDSTOCK_RATIO",
+      "value": 1.05,
+      "min": 0.1,
+      "max": 20.0,
+      "unit": "kg/kg",
+      "source": "Stoichiometric screening assumption; replace with reaction yield from supplier/process data",
+      "description": "Primary feedstock mass required per kg product"
+    },
+    {
+      "name": "THERMAL_ENERGY_MJ_PER_KG",
+      "value": 8.0,
+      "min": 0.0,
+      "max": 200.0,
+      "unit": "MJ/kg",
+      "source": "Generic industrial thermal intensity screening assumption; replace with metered boiler/furnace data",
+      "description": "Reaction and distillation thermal energy per kg product"
+    }
+  ],
+  "questions": [
+    {
+      "id": "feedstock_mass_per_kg",
+      "text": "How much primary feedstock enters per kg of final chemical/material?",
+      "term": "mass yield / stoichiometry",
+      "why": "Chemical yield sets both raw material consumption and byproduct/waste losses.",
+      "type": "number",
+      "unit_options": ["kg"],
+      "default": { "value": 1.05, "unit": "kg", "source": "archetype:chemical_and_materials@1" },
+      "valid_range": { "min": 0.1, "max": 50.0, "soft": true },
+      "required": true,
+      "impact_rank": 1,
+      "affects": ["FEEDSTOCK_RATIO", "feedstock_supply"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "thermal_heat_per_kg",
+      "text": "How much process heat or steam does the reaction/purification require per kg?",
+      "term": "thermal energy intensity",
+      "why": "Combustion for heat/steam is often the single largest Scope 1 driver in chemical plants.",
+      "type": "number",
+      "unit_options": ["MJ", "kWh", "GJ"],
+      "default": { "value": 8.0, "unit": "MJ", "source": "archetype:chemical_and_materials@1" },
+      "valid_range": { "min": 0.0, "max": 500.0, "soft": true },
+      "required": true,
+      "impact_rank": 2,
+      "affects": ["THERMAL_ENERGY_MJ_PER_KG", "fuel_steam_supply"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "direct_process_co2",
+      "text": "Does the chemical reaction itself release direct CO2 (e.g. calcination, reforming, flare)?",
+      "term": "direct process CO2",
+      "why": "Non-energy chemical CO2 must be counted separately from fuel combustion.",
+      "type": "number",
+      "unit_options": ["kg"],
+      "default": { "value": 0.15, "unit": "kg", "source": "archetype:chemical_and_materials@1 generic purge estimate per kg" },
+      "valid_range": { "min": 0.0, "max": 20.0, "soft": true },
+      "required": true,
+      "impact_rank": 3,
+      "affects": ["reaction_and_separation"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "plant_electricity_kwh",
+      "text": "How much electricity is needed for pumps, compressors, and controls per kg?",
+      "term": "process electricity",
+      "why": "Compression and electrolysis loads dominate chemical footprints when powered by fossil grids.",
+      "type": "number",
+      "unit_options": ["kWh", "MWh"],
+      "default": { "value": 0.6, "unit": "kWh", "source": "archetype:chemical_and_materials@1" },
+      "valid_range": { "min": 0.0, "max": 200.0, "soft": true },
+      "required": true,
+      "impact_rank": 4,
+      "affects": ["grid_power"],
+      "unsure_policy": "use_default"
+    }
+  ],
+  "advice": [
+    "Verify reaction stoichiometry and check mass balance on co-products or purge gases.",
+    "Heat integration (recovering exothermic reaction steam) can reduce Scope 1 boiler fuel demand."
+  ]
+}

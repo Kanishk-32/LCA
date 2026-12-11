@@ -510,3 +510,259 @@ def test_remote_pack_url_fallback_loads_processes(tmp_path: Path, monkeypatch) -
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_ilcd_archive_parses_and_indexes(tmp_path: Path) -> None:
+    """Verify native ILCD XML .zip archives are detected, parsed, and indexed by DatabaseStore."""
+    from ecolens.databases.ilcd import iter_ilcd_processes
+
+    data_dir = tmp_path / "data"
+    (data_dir / "databases").mkdir(parents=True)
+    zip_path = data_dir / "databases" / "sample_ilcd.zip"
+
+    ug_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<unitGroupDataSet xmlns="http://lca.jrc.it/ILCD/UnitGroup" xmlns:common="http://lca.jrc.it/ILCD/Common">
+  <unitGroupInformation>
+    <dataSetInformation><common:UUID>ug-mass</common:UUID></dataSetInformation>
+    <quantitativeReference><referenceToReferenceUnit>0</referenceToReferenceUnit></quantitativeReference>
+  </unitGroupInformation>
+  <units><unit dataSetInternalID="0"><name>kg</name></unit></units>
+</unitGroupDataSet>"""
+    fp_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<flowPropertyDataSet xmlns="http://lca.jrc.it/ILCD/FlowProperty" xmlns:common="http://lca.jrc.it/ILCD/Common">
+  <flowPropertiesInformation>
+    <dataSetInformation><common:UUID>fp-mass</common:UUID></dataSetInformation>
+    <quantitativeReference><referenceToReferenceUnitGroup refObjectId="ug-mass"/></quantitativeReference>
+  </flowPropertiesInformation>
+</flowPropertyDataSet>"""
+    flow_prod_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<flowDataSet xmlns="http://lca.jrc.it/ILCD/Flow" xmlns:common="http://lca.jrc.it/ILCD/Common">
+  <flowInformation>
+    <dataSetInformation><common:UUID>flow-ref</common:UUID></dataSetInformation>
+    <quantitativeReference><referenceToReferenceFlowProperty>0</referenceToReferenceFlowProperty></quantitativeReference>
+  </flowInformation>
+  <modellingAndValidation><LCIMethod><typeOfDataSet>Product flow</typeOfDataSet></LCIMethod></modellingAndValidation>
+  <flowProperties><flowProperty dataSetInternalID="0"><referenceToFlowPropertyDataSet refObjectId="fp-mass"/></flowProperty></flowProperties>
+</flowDataSet>"""
+    flow_elem_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<flowDataSet xmlns="http://lca.jrc.it/ILCD/Flow" xmlns:common="http://lca.jrc.it/ILCD/Common">
+  <flowInformation>
+    <dataSetInformation><common:UUID>flow-co2</common:UUID><classificationInformation><common:elementaryFlowCategorization><common:category>Emissions to air</common:category></common:elementaryFlowCategorization></classificationInformation></dataSetInformation>
+    <quantitativeReference><referenceToReferenceFlowProperty>0</referenceToReferenceFlowProperty></quantitativeReference>
+  </flowInformation>
+  <modellingAndValidation><LCIMethod><typeOfDataSet>Elementary flow</typeOfDataSet></LCIMethod></modellingAndValidation>
+  <flowProperties><flowProperty dataSetInternalID="0"><referenceToFlowPropertyDataSet refObjectId="fp-mass"/></flowProperty></flowProperties>
+</flowDataSet>"""
+    proc_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<processDataSet xmlns="http://lca.jrc.it/ILCD/Process" xmlns:common="http://lca.jrc.it/ILCD/Common">
+  <processInformation>
+    <dataSetInformation>
+      <common:UUID>proc-ilcd-1</common:UUID>
+      <name><baseName>Solar thermal heat</baseName></name>
+      <classificationInformation><common:classification><common:class>Energy</common:class><common:class>Thermal</common:class></common:classification></classificationInformation>
+    </dataSetInformation>
+    <quantitativeReference><referenceToReferenceFlow>0</referenceToReferenceFlow></quantitativeReference>
+    <geography><locationOfOperationSupplyOrProduction location="RER"/></geography>
+  </processInformation>
+  <exchanges>
+    <exchange dataSetInternalID="0">
+      <referenceToFlowDataSet refObjectId="flow-ref"><common:shortDescription>Solar thermal heat</common:shortDescription></referenceToFlowDataSet>
+      <exchangeDirection>Output</exchangeDirection>
+      <resultingAmount>1.0</resultingAmount>
+    </exchange>
+    <exchange dataSetInternalID="1">
+      <referenceToFlowDataSet refObjectId="flow-co2"><common:shortDescription>Carbon dioxide, fossil</common:shortDescription></referenceToFlowDataSet>
+      <exchangeDirection>Output</exchangeDirection>
+      <resultingAmount>0.042</resultingAmount>
+    </exchange>
+  </exchanges>
+</processDataSet>"""
+
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("ILCD/unitgroups/ug-mass.xml", ug_xml)
+        zf.writestr("ILCD/flowproperties/fp-mass.xml", fp_xml)
+        zf.writestr("ILCD/flows/flow-ref.xml", flow_prod_xml)
+        zf.writestr("ILCD/flows/flow-co2.xml", flow_elem_xml)
+        zf.writestr("ILCD/processes/proc-ilcd-1.xml", proc_xml)
+
+    parsed = list(iter_ilcd_processes(zip_path, db_id="sample_ilcd"))
+    assert len(parsed) == 1
+    assert parsed[0].name == "Solar thermal heat"
+    assert parsed[0].geography == "RER"
+    assert parsed[0].unit == "kg"
+    assert any(ex.is_elementary and ex.flow_name == "Carbon dioxide, fossil" and ex.amount == pytest.approx(0.042) for ex in parsed[0].exchanges)
+
+    store = DatabaseStore(data_dir=data_dir)
+    hits = store.search_processes(q="Solar thermal")
+    assert len(hits) == 1
+    assert hits[0].db_id == "sample_ilcd"
+
+
+def test_oekobaudat_csv_converter_produces_valid_jsonld(tmp_path: Path) -> None:
+    """Verify ÖKOBAUDAT semicolon CSV converts into a valid openLCA JSON-LD .zip indexed by DatabaseStore."""
+    from ecolens.databases.oekobaudat import convert_oekobaudat_csv_to_jsonld_zip
+
+    csv_text = (
+        "UUID;Version;Name (de);Name (en);Kategorie (en);Laenderkennung;Referenzjahr;Konformitaet;Declaration owner;"
+        "Modul;Bezugsgroesse;Bezugseinheit;Referenzfluss-Name;GWP;GWPfossil (A2);GWPtotal (A2);FW;PENRE\n"
+        "11111111-1111-1111-1111-111111111111;00.01;Beton C25/30;Concrete C25/30;Mineral building products/Concrete;"
+        "DE;2023;EN 15804+A2;TestLab;A1-A3;1;m3;Concrete C25/30;210.5;208.0;209.0;0.95;950.0\n"
+    )
+    data_dir = tmp_path / "data"
+    (data_dir / "databases").mkdir(parents=True)
+    out_zip = data_dir / "databases" / "oekobaudat_test.zip"
+
+    count = convert_oekobaudat_csv_to_jsonld_zip(csv_text.encode("utf-8"), out_zip)
+    assert count == 1
+    assert out_zip.exists()
+
+    store = DatabaseStore(data_dir=data_dir)
+    hits = store.search_processes(q="Concrete C25/30")
+    assert len(hits) == 1
+    assert hits[0].unit == "m3"
+    detail = store.get_process(hits[0].db_id, hits[0].process_id)
+    assert any(ex.flow_name == "Carbon dioxide, fossil" and ex.amount == pytest.approx(208.0) for ex in detail.exchanges)
+
+
+def test_agribalyse_and_carbonfact_converters_index_cleanly(tmp_path: Path) -> None:
+    """Verify Agribalyse 4 CSV and Carbonfact CSV archives convert into valid openLCA JSON-LD zips."""
+    import io
+
+    from ecolens.databases.agribalyse import convert_agribalyse_csv_to_jsonld_zip
+    from ecolens.databases.carbonfact import convert_carbonfact_zip_to_jsonld_zip
+
+    data_dir = tmp_path / "data"
+    (data_dir / "databases").mkdir(parents=True)
+
+    agb_csv = (
+        "Code AGB,Code CIQUAL,Groupe d'aliment,Sous-groupe d'aliment,Nom du Produit en Français,"
+        "LCI Name,DQR,Score unique EF,Changement climatique,Épuisement des ressources eau,"
+        "Changement climatique - Fossil,Changement climatique - Land use and Land use change\n"
+        "99001,99001,fruits et légumes,légumes,Tomate bio,\"Tomato, organic, greenhouse\",2.4,0.12,1.35,0.42,1.20,0.05\n"
+    ).encode("utf-8")
+    agb_zip = data_dir / "databases" / "agb_test.zip"
+    assert convert_agribalyse_csv_to_jsonld_zip(agb_csv, agb_zip) == 1
+
+    cf_src_buf = io.BytesIO()
+    with zipfile.ZipFile(cf_src_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(
+            "repo/datasets/spinning/impact-scores.csv",
+            "descriptor,Activity,GHG,FRU,WTU,ACD,FWE,LDU\n"
+            "MATERIAL_PROCESS_STEP:YARN/SPINNING#COTTON@IN,\"Ring spinning, organic cotton\",2.15,31.0,0.8,0.01,0.001,1.2\n",
+        )
+    cf_zip = data_dir / "databases" / "cf_test.zip"
+    assert convert_carbonfact_zip_to_jsonld_zip(cf_src_buf.getvalue(), cf_zip) == 1
+
+    store = DatabaseStore(data_dir=data_dir)
+    agb_hits = store.search_processes(q="Tomato, organic")
+    assert len(agb_hits) == 1
+    assert agb_hits[0].geography == "FR"
+    agb_detail = store.get_process(agb_hits[0].db_id, agb_hits[0].process_id)
+    assert any(ex.flow_name == "Carbon dioxide, fossil" and ex.amount == pytest.approx(1.20) for ex in agb_detail.exchanges)
+
+    cf_hits = store.search_processes(q="Ring spinning, organic cotton")
+    assert len(cf_hits) == 1
+    assert cf_hits[0].geography == "IN"
+    cf_detail = store.get_process(cf_hits[0].db_id, cf_hits[0].process_id)
+    assert any(ex.flow_name == "Carbon dioxide, fossil" and ex.amount == pytest.approx(2.15) for ex in cf_detail.exchanges)
+
+
+def test_open_factor_converters_base_carbone_desnz_epa_owid(tmp_path: Path) -> None:
+    """Verify Base Carbone, UK DESNZ, US EPA Hub, and OWID grid converters index cleanly."""
+    import io
+
+    from ecolens.databases.base_carbone import convert_base_carbone_csv_to_jsonld_zip
+    from ecolens.databases.desnz import convert_desnz_xlsx_to_jsonld_zip
+    from ecolens.databases.epa_hub import convert_epa_hub_xlsx_to_jsonld_zip
+    from ecolens.databases.owid_grid import convert_owid_electricity_csv_to_jsonld_zip
+
+    data_dir = tmp_path / "data"
+    (data_dir / "databases").mkdir(parents=True)
+
+    # 1. ADEME Base Carbone CSV
+    bc_csv = (
+        "Type Ligne;Identifiant de l'élément;Statut de l'élément;Type poste;Nom base français;"
+        "Nom base anglais;Nom attribut anglais;Nom frontière anglais;Code de la catégorie;"
+        "Unité français;Unité anglais;Source;Localisation géographique;Incertitude;"
+        "Total poste non décomposé;CO2f;CH4f;N2O\n"
+        "Elément;1001;Valide générique;;Acier;Steel billet;primary;cradle to gate;"
+        "Achats de biens > Métaux;kgCO2e/kg;kgCO2e/kg;ADEME;Europe;20;2,10;2,05;0,001;0,0001\n"
+    ).encode("cp1252")
+    assert convert_base_carbone_csv_to_jsonld_zip(bc_csv, data_dir / "databases" / "bc_test.zip") == 1
+
+    # 2. OWID / Ember Electricity Intensity CSV
+    owid_csv = (
+        "Entity,Code,Year,Carbon intensity\n"
+        "India,IND,2024,705.0\n"
+        "India,IND,2025,670.13\n"
+    ).encode("utf-8")
+    assert convert_owid_electricity_csv_to_jsonld_zip(owid_csv, data_dir / "databases" / "owid_test.zip") == 1
+
+    def _minimal_xlsx(sheet_rows: list[list[str]], second_sheet: bool = False) -> bytes:
+        def _col_letter(idx: int) -> str:
+            res = ""
+            n = idx + 1
+            while n > 0:
+                n, rem = divmod(n - 1, 26)
+                res = chr(65 + rem) + res
+            return res
+
+        rows_xml = []
+        for r_i, row in enumerate(sheet_rows, start=1):
+            cells = []
+            for c_i, val in enumerate(row):
+                if val == "":
+                    continue
+                ref = f"{_col_letter(c_i)}{r_i}"
+                cells.append(f'<c r="{ref}" t="inlineStr"><is><t>{val}</t></is></c>')
+            rows_xml.append(f'<row r="{r_i}">{"".join(cells)}</row>')
+        sheet_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            f'<sheetData>{"".join(rows_xml)}</sheetData></worksheet>'
+        )
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr(
+                "xl/workbook.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                '<sheets><sheet name="Sheet1" sheetId="1"/></sheets></workbook>',
+            )
+            if second_sheet:
+                zf.writestr("xl/worksheets/sheet1.xml", sheet_xml)
+                zf.writestr("xl/worksheets/sheet2.xml", sheet_xml)
+            else:
+                zf.writestr("xl/worksheets/sheet1.xml", sheet_xml)
+        return buf.getvalue()
+
+    # 3. UK DESNZ minimal XLSX
+    desnz_xlsx = _minimal_xlsx(
+        [
+            ["ID", "Scope", "Level 1", "Level 2", "Level 3", "Level 4", "Column Text", "UOM", "GHG/Unit", "GHG Conversion Factor 2026"],
+            ["1_1_1_1_1", "Scope 3", "Material use", "Plastics", "PET", "", "Primary material production", "tonnes", "kg CO2e", "2150.0"],
+        ],
+        second_sheet=True,
+    )
+    assert convert_desnz_xlsx_to_jsonld_zip(desnz_xlsx, data_dir / "databases" / "desnz_test.zip") == 1
+
+    # 4. US EPA Hub minimal XLSX
+    epa_xlsx = _minimal_xlsx(
+        [
+            ["", "Table 9", "Scope 3 Waste"],
+            ["", "", "HDPE", "0.21", "0.02", "2.80", "NA", "NA", "NA"],
+        ]
+    )
+    assert convert_epa_hub_xlsx_to_jsonld_zip(epa_xlsx, data_dir / "databases" / "epa_test.zip") == 3
+
+    store = DatabaseStore(data_dir=data_dir)
+    assert len(store.search_processes(q="Steel billet")) == 1
+    assert len(store.search_processes(q="670.13")) == 0
+    owid_hits = store.search_processes(q="Electricity grid carbon intensity - India")
+    assert len(owid_hits) == 1
+    assert "2025" in owid_hits[0].name
+    assert len(store.search_processes(q="PET")) == 1
+    assert len(store.search_processes(q="HDPE waste treatment - Combusted")) == 1
+
+
+

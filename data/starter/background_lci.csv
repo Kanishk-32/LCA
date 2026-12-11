@@ -6,11 +6,11 @@ recycled_material,kg,co2_fossil,kg,0.45,Generic starter recycled feedstock proxy
 thermal_energy,MJ,co2_fossil,kg,0.072,Generic starter thermal heat/steam proxy (replace with boiler LCI)
 renewable_electricity,kWh,co2_fossil,kg,0.032,Generic starter renewable lifecycle proxy (replace with PPA LCI)
 electricity_grid,MWh,co2_fossil,kg,740.0,Generic fossil-heavy power grid (Masjedi et al. / IEA)
-electricity_grid,MWh,ch4_fossil,kg,0.528,Generic fossil-heavy power grid (Masjedi et al. / Ecoinvent)
-electricity_grid,MWh,n2o,kg,0.0213,Generic fossil-heavy power grid (Masjedi et al. / Ecoinvent)
-electricity_grid,MWh,nox,kg,2.55,Generic power grid NOx intensity
-electricity_grid,MWh,sox,kg,8.80,Generic power grid SOx intensity
-electricity_grid,MWh,pm,kg,2.20,Generic power grid PM intensity
+electricity_grid,MWh,ch4_fossil,kg,0.528,Global fossil grid baseline CH4 (scaled by regional CO2 intensity when no regional factor is published)
+electricity_grid,MWh,n2o,kg,0.0213,Global fossil grid baseline N2O (scaled by regional CO2 intensity when no regional factor is published)
+electricity_grid,MWh,nox,kg,2.55,Global fossil grid baseline NOx (scaled by regional CO2 intensity when no regional factor is published)
+electricity_grid,MWh,sox,kg,8.80,Global fossil grid baseline SOx (scaled by regional CO2 intensity when no regional factor is published)
+electricity_grid,MWh,pm,kg,2.20,Global fossil grid baseline PM (scaled by regional CO2 intensity when no regional factor is published)
 steam_hp,ton,co2_fossil,kg,117.7,Generic industrial boiler HP steam (Masjedi et al. / Ecoinvent)
 steam_hp,ton,ch4_fossil,kg,0.0751,Generic industrial boiler HP steam
 steam_hp,ton,nox,kg,0.365,Generic industrial boiler HP steam
