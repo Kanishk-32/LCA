@@ -18,6 +18,7 @@ import zlib
 from ecolens.config import download_timeout_seconds, ecospold_db_id, geo_priority, max_upload_mb, pack_download_url
 from ecolens.data_io.paths import get_data_dir
 from ecolens.databases.ecospold1 import iter_ecospold1_zip
+from ecolens.databases.ilcd import iter_ilcd_processes
 from ecolens.databases.lcia_results_xlsx import parse_bafu_lcia_results_zip
 from ecolens.databases.olca_jsonld import iter_jsonld_lcia_methods, iter_jsonld_processes
 from ecolens.databases.schema import (
@@ -131,13 +132,15 @@ def _detect_zip_format(zip_path: Path) -> str:
         "openlca.json" in names
         or "meta.info" in names
         or "context.json" in names
-        or any(n.startswith(("processes/", "lcia_methods/")) for n in names)
+        or any(n.startswith(("processes/", "lcia_methods/")) and n.endswith(".json") for n in names)
     ):
         return "olca_jsonld"
     if any(n.startswith("ecoSpold files/") and n.endswith(".xml") for n in names) or any(
         n.endswith(".xml") and "process_" in n for n in names
     ):
         return "ecospold1"
+    if any(("processes/" in n and n.endswith(".xml")) or n.startswith("ILCD/") for n in names):
+        return "ilcd"
     if any(n.endswith(".xlsx") for n in names):
         return "lcia_xlsx"
     return "unknown"
@@ -484,6 +487,69 @@ class DatabaseStore:
                     m_count,
                     c_count,
                     olca_note,
+                ),
+            )
+
+        elif fmt == "ilcd":
+            conn.execute("DELETE FROM processes WHERE db_id = ?", (db_id,))
+            conn.execute("DELETE FROM exchanges WHERE db_id = ?", (db_id,))
+            proc_rows = []
+            ex_rows = []
+            for proc in iter_ilcd_processes(zp, db_id=db_id):
+                proc_rows.append(
+                    (
+                        db_id,
+                        proc.process_id,
+                        proc.name,
+                        proc.name.lower(),
+                        proc.geography,
+                        proc.category,
+                        proc.sub_category,
+                        proc.unit,
+                        proc.amount,
+                        proc.technology,
+                        proc.included_processes,
+                        proc.general_comment,
+                        proc.time_period,
+                    )
+                )
+                for ex in proc.exchanges:
+                    ex_rows.append(
+                        (
+                            db_id,
+                            proc.process_id,
+                            ex.flow_name,
+                            ex.flow_name.lower(),
+                            ex.category,
+                            ex.sub_category,
+                            ex.unit,
+                            ex.amount,
+                            1 if ex.is_input else 0,
+                            1 if ex.is_elementary else 0,
+                            ex.location,
+                        )
+                    )
+            if proc_rows:
+                conn.executemany(
+                    "INSERT OR REPLACE INTO processes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    proc_rows,
+                )
+                conn.executemany(
+                    "INSERT INTO exchanges (db_id, process_id, flow_name, flow_name_lower, category, sub_category, unit, amount, is_input, is_elementary, location) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    ex_rows,
+                )
+            conn.execute(
+                "INSERT INTO databases VALUES (?,?,?,?,?,?,?,?,?)",
+                (
+                    db_id,
+                    zp.stem,
+                    "ilcd",
+                    zp.name,
+                    sig,
+                    len(proc_rows),
+                    0,
+                    0,
+                    "ILCD XML unit-process LCI library",
                 ),
             )
 

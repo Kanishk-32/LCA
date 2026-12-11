@@ -1,0 +1,146 @@
+{
+  "id": "mining_and_metals",
+  "version": 1,
+  "title": "Mining, Mineral Extraction & Metal Refining",
+  "description": "Ore extraction, rock haulage, comminution, concentration/leaching, smelting, and metal refining.",
+  "blueprint_id": "cradle_to_gate",
+  "triggers": [
+    "mining", "mine", "ore", "gold", "copper", "iron", "lithium", "nickel", "cobalt",
+    "bauxite", "zinc", "silver", "smelting", "refining", "tailings", "quarry", "coal"
+  ],
+  "defaults": {
+    "functional_unit_amount": 1.0,
+    "functional_unit_unit": "kg",
+    "functional_unit_product": "refined metal product",
+    "scope": "cradle_to_gate",
+    "method": "gwp100_ar6",
+    "headline_category": "climate_change",
+    "grid_region": "global_fossil"
+  },
+  "default_stages": [
+    {
+      "id": "mining_diesel",
+      "name": "Haulage & Mining Diesel",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_1",
+      "default_flows": ["diesel"],
+      "notes": "Fuel for haul trucks, shovels, and drills"
+    },
+    {
+      "id": "blasting_reagents",
+      "name": "Explosives & Processing Reagents",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["explosives_anfo", "quicklime"],
+      "notes": "Blasting agents and concentrator/leach reagents"
+    },
+    {
+      "id": "grid_power",
+      "name": "Crushing, Grinding & Plant Power",
+      "node_type": "source",
+      "stage": "gate",
+      "ghg_scope": "scope_2",
+      "default_flows": ["electricity_grid"],
+      "notes": "Comminution and electrowinning/refinery power"
+    },
+    {
+      "id": "ore_extraction_and_processing",
+      "name": "Extraction, Concentration & Refining",
+      "node_type": "process",
+      "stage": "gate",
+      "ghg_scope": "scope_1",
+      "default_flows": ["finished_product"],
+      "notes": "Ore excavation, milling, separation, and metal recovery"
+    },
+    {
+      "id": "tailings_management",
+      "name": "Tailings & Waste Rock Disposal",
+      "node_type": "waste",
+      "stage": "grave",
+      "default_flows": ["tailings"],
+      "notes": "Residue storage management"
+    },
+    {
+      "id": "final_product",
+      "name": "Refined Metal Output",
+      "node_type": "product",
+      "stage": "gate",
+      "default_flows": ["finished_product"],
+      "notes": "Functional unit metal"
+    },
+    {
+      "id": "env_sink",
+      "name": "Environment",
+      "node_type": "environment",
+      "stage": "gate",
+      "default_flows": ["co2_fossil"],
+      "notes": "Fuel combustion and process emissions sink"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "ORE_TONNES_PER_KG",
+      "value": 0.1,
+      "min": 0.001,
+      "max": 2000.0,
+      "unit": "t",
+      "source": "Generic mineral concentrate mass-ratio screening assumption; replace with reserve grade and recovery",
+      "description": "Ore tonnes handled per kg recovered metal"
+    }
+  ],
+  "questions": [
+    {
+      "id": "mining_route",
+      "text": "What kind of mining operation is this?",
+      "term": "extraction route",
+      "why": "Open-pit mines move overburden waste rock with heavy diesel fleets; underground mines rely heavily on ventilation and hoisting electricity.",
+      "type": "choice",
+      "default": { "value": "open_pit", "source": "archetype:mining_and_metals@1" },
+      "choices": [
+        { "id": "open_pit", "label": "Open-pit mine", "hint": "Includes overburden strip ratio and haul diesel" },
+        { "id": "underground", "label": "Underground mine", "hint": "Higher electricity intensity, lower strip ratio" },
+        { "id": "secondary", "label": "Secondary recycling / scrap recovery", "hint": "Skips primary ore comminution" }
+      ],
+      "required": true,
+      "impact_rank": 1,
+      "affects": ["ore_extraction_and_processing"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "ore_tonnes_per_kg",
+      "text": "Roughly how many tonnes of ore must be processed per kg of final metal?",
+      "term": "inverse ore grade & recovery",
+      "why": "Lower ore grades multiply crushing electricity, diesel haulage, and tailings volume linearly.",
+      "type": "number",
+      "unit_options": ["t"],
+      "default": { "value": 0.1, "unit": "t", "source": "archetype:mining_and_metals@1" },
+      "valid_range": { "min": 0.001, "max": 5000.0, "soft": true },
+      "required": true,
+      "impact_rank": 2,
+      "affects": ["ORE_TONNES_PER_KG"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "site_power_source",
+      "text": "How is crushing and processing electricity supplied?",
+      "term": "power mix",
+      "why": "Comminution power is frequently #1 or #2 driver alongside haulage diesel.",
+      "type": "choice",
+      "default": { "value": "grid", "source": "archetype:mining_and_metals@1" },
+      "choices": [
+        { "id": "grid", "label": "Regional electricity grid", "hint": "Uses selected country/grid emission factor" },
+        { "id": "onsite_diesel", "label": "On-site diesel generators", "hint": "High direct Scope 1 combustion" },
+        { "id": "hybrid_solar", "label": "Hybrid grid + on-site solar/renewables", "hint": "Lower electricity intensity" }
+      ],
+      "required": true,
+      "impact_rank": 3,
+      "affects": ["grid_power"],
+      "unsure_policy": "use_default"
+    }
+  ],
+  "advice": [
+    "Electrifying mine haulage or adding on-site renewables for grinding typically reduces metal footprints faster than reagent tweaks."
+  ]
+}

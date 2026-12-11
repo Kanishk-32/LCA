@@ -16,8 +16,24 @@ class UnknownRegionError(ValueError):
     """Raised when a grid region id is not in the starter grid_factors.csv."""
 
 
+_GRID_EMISSION_COLUMNS = {
+    "ch4_fossil": "ch4_per_mwh",
+    "n2o": "n2o_per_mwh",
+    "nox": "nox_per_mwh",
+    "sox": "sox_per_mwh",
+    "pm": "pm_per_mwh",
+}
+
+
 class GridFactor:
-    """CO2-equivalent intensity of a power grid, in kg CO2e per kWh."""
+    """CO2-equivalent intensity of a power grid, in kg CO2e per kWh.
+
+    ``co2_per_mwh`` is always required. Optional per-emission columns
+    (``ch4_per_mwh``, ``n2o_per_mwh``, ``nox_per_mwh``, ``sox_per_mwh``,
+    ``pm_per_mwh``) let a region override the generic grid LCI row for that
+    pollutant. When a column is blank, the engine scales the generic starter
+    row by the region's CO2 intensity ratio and labels the result as scaled.
+    """
 
     def __init__(
         self,
@@ -26,6 +42,7 @@ class GridFactor:
         source: Optional[str],
         data_type: Optional[str] = None,
         license: Optional[str] = None,
+        emission_factors: Optional[dict[str, Optional[float]]] = None,
     ):
         self.region = region
         self.co2_per_mwh = float(co2_per_mwh)
@@ -33,6 +50,14 @@ class GridFactor:
         self.source = source
         self.data_type = data_type
         self.license = license
+        self.emission_factors = {
+            key: (float(value) if value is not None else None)
+            for key, value in (emission_factors or {}).items()
+        }
+
+    def emission_factor_per_mwh(self, emission_flow: str) -> Optional[float]:
+        """Return a region-specific pollutant factor, or None when not published."""
+        return self.emission_factors.get(emission_flow)
 
 
 def _data_default_region(factors: dict[str, "GridFactor"]) -> str:
@@ -77,6 +102,26 @@ def get_available_grid_regions(data_dir: Optional[Path] = None) -> list[str]:
     return sorted(load_grid_factors(data_dir).keys())
 
 
+def _optional_float(value: object) -> Optional[float]:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        return None
+
+
+def default_grid_factor() -> "GridFactor":
+    """Return the baseline grid factor from data (global fossil where available)."""
+    factors = load_grid_factors()
+    if not factors:
+        raise UnknownRegionError("No grid regions loaded from grid_factors.csv.")
+    return factors[_data_default_region(factors)]
+
+
 def load_grid_factors(data_dir: Optional[Path] = None) -> dict[str, GridFactor]:
     """Load regional grid emission factors from data/starter/grid_factors.csv."""
     root = get_data_dir(data_dir)
@@ -91,12 +136,17 @@ def load_grid_factors(data_dir: Optional[Path] = None) -> dict[str, GridFactor]:
                 co2_per_mwh = float(row["co2_per_mwh"])
             except (TypeError, ValueError):
                 continue
+            emission_factors = {
+                emission_flow: _optional_float(row.get(column))
+                for emission_flow, column in _GRID_EMISSION_COLUMNS.items()
+            }
             factors[region] = GridFactor(
                 region,
                 co2_per_mwh,
                 row.get("source"),
                 data_type=(row.get("data_type") or None),
                 license=(row.get("license") or None),
+                emission_factors=emission_factors,
             )
     return factors
 

@@ -16,14 +16,15 @@ EcoLens keeps all runtime factors external in CSV/JSON/database files and record
 | `methods/ef_3_1.csv` | EU Environmental Footprint v3.1 (Climate, Acidification, Eutrophication, PM, POCP, Ecotoxicity, Human Toxicity) | EC EF v3.1 characterization tables |
 | `methods/recipe_2016.csv` | ReCiPe 2016 v1.03 Midpoint (H) (Climate, Acidification, Eutrophication, Oxidants, Ecotoxicity, Human Toxicity) | RIVM / Huijbregts et al. (2017) ReCiPe 2016 |
 | `methods/*.csv` | Acidification, eutrophication, POCP, ODP, PM formation midpoint categories | Published midpoint CF tables cited per row |
-| `grid_factors.csv` | Generic starter regional grids plus `*_bafu` regional grids solved from `BAFU-2026` | Open starter rows + BAFU:2026 Terms of Use (`Clause 2.1` study use; Clause 2.3 quotation included per row) |
+| `grid_factors.csv` | Generic starter regional grids plus `*_bafu` regional grids solved from `BAFU-2026`. CO2 always uses the regional column; optional `ch4_per_mwh`, `n2o_per_mwh`, `nox_per_mwh`, `sox_per_mwh`, and `pm_per_mwh` columns override individual pollutants. Blank pollutant cells are scaled from the `global_fossil` row by the region's CO2 intensity ratio and labelled as scaled in the result provenance. | Open starter rows + BAFU:2026 Terms of Use (`Clause 2.1` study use; Clause 2.3 quotation included per row) |
 | `pedigree_matrix.csv` | DQI variance table mapping scores 1–5 to lognormal variance contributions | Weidema & Wesnaes (1996) / Frischknecht et al. (2007) Table 4.2 |
 
 ## 2. Templates and Blueprints (`data/templates/`, `data/starter/blueprints/`)
 
-- **Blueprints** are structural starting skeletons. Their amounts are deliberate default placeholders so validation and mass balance can run; they are marked `data_quality: "generic"` and labelled "replace with measured data".
-- **Demo templates** (`ammonia_urea`, `bakery`, `packaging`, `urea_cradle_to_grave`) are illustrative examples built from generic/starter values. They are not site-specific inventories and must be replaced before external reporting.
-- **`granular_urea_boundaries`** is the exception: it is derived from a published source and is regression-tested against the published totals.
+- **Blueprints** are structural starting skeletons. Their amounts are deliberate default placeholders so validation and mass balance can run; they are marked `data_quality: "generic"` and labelled "replace with measured data". Their `project.data_status` is explicitly `structural`.
+- **Demo templates** (`ammonia_urea`, `bakery`, `packaging`, `urea_cradle_to_grave`) are illustrative examples built from generic/starter values. They are not site-specific inventories and must be replaced before external reporting. Their `project.data_status` is explicitly `synthetic`.
+- **`granular_urea_boundaries`** is the exception: it is derived from a published source and is regression-tested against the published totals. Its `project.data_status` is explicitly `published`.
+- Templates and blueprints declare `project.data_status` so the UI never has to guess provenance from free-text names or descriptions.
 
 ## 3. Local LCA Databases (`data/databases/`, gitignored)
 

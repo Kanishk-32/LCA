@@ -1,0 +1,30 @@
+id,name,kind,default_unit,density_kg_per_m3,ghg_category,balance_role,description,source
+polyethylene_waste,Polyethylene waste (LDPE/HDPE),material,kg,940.0,scope_3_cat12,,Post-consumer or industrial polyethylene waste feedstock,agent_supplement_v1
+polyethylene_resin,Polyethylene resin (virgin),material,kg,950.0,scope_3_cat1,,Virgin LDPE/HDPE plastic resin pellet feedstock,agent_supplement_v1
+gold_ore,Gold ore,material,t,,scope_3_cat1,,Run-of-mine gold-bearing ore sent to comminution,agent_supplement_v1
+gold_dore,Gold doré bar,material,kg,,,,Semi-pure gold-silver doré bullion intermediate,agent_supplement_v1
+refined_gold,Refined gold (99.99%),material,kg,,,,Commercial fine gold output,agent_supplement_v1
+diesel,Diesel fuel,material,L,840.0,scope_1,fuel,Liquid diesel fuel for mobile mining and transport equipment,agent_supplement_v1
+explosives_anfo,ANFO blasting explosives,material,kg,,scope_3_cat1,,Ammonium nitrate fuel oil explosive for mining rock breakage,agent_supplement_v1
+quicklime,Quicklime (CaO),material,kg,,scope_3_cat1,,Burnt lime pH regulator for leaching and flue-gas scrubbing,agent_supplement_v1
+sodium_cyanide,Sodium cyanide (NaCN),material,kg,,scope_3_cat1,,Lixiviant reagent for gold CIL/CIP extraction,agent_supplement_v1
+activated_carbon,Activated carbon,material,kg,,scope_3_cat1,,Adsorbent carbon for gold recovery or flue-gas polishing,agent_supplement_v1
+grinding_media_steel,Steel grinding media,material,kg,,scope_3_cat1,,Forged steel balls/rods consumed in comminution mills,agent_supplement_v1
+mining_waste_rock,Mining waste rock,material,t,,,,Overburden and barren rock moved during open-pit or underground mining,agent_supplement_v1
+tailings,Mine tailings slurry solids,material,t,,,,Fine ground ore residue routed to tailings storage,agent_supplement_v1
+process_water,Process water (industrial),material,m3,1000.0,scope_3_cat1,,Industrial process and makeup water,agent_supplement_v1
+bottom_ash,Incinerator bottom ash,material,kg,,,,Solid bottom ash residue routed to landfill or recovery,agent_supplement_v1
+fly_ash_residue,Flue-gas APC fly ash residue,material,kg,,,,Air pollution control residue sent to hazardous/controlled landfill,agent_supplement_v1
+cotton_fiber,Cotton fiber (ginned),material,kg,,scope_3_cat1,,Raw cotton fiber input for textile spinning and weaving,agent_supplement_v1
+aluminum_ingot,Aluminum ingot (primary),material,kg,,scope_3_cat1,,Primary cast aluminum feedstock for forming and packaging,agent_supplement_v1
+recycled_aluminum,Aluminum scrap (secondary),material,kg,,scope_3_cat1,,Recovered aluminum scrap input for remelting,agent_supplement_v1
+glass_cullet,Recycled glass cullet,material,kg,,scope_3_cat1,,Crushed post-consumer glass feedstock,agent_supplement_v1
+bioplastic_resin,Bio-based polymer resin,material,kg,,scope_3_cat1,,Renewable feedstock polymer resin input,agent_supplement_v1
+organic_feedstock,Organic biomass feedstock,material,kg,,scope_3_cat1,,Agricultural or biogenic raw feedstock,agent_supplement_v1
+electricity_export,Exported electricity (avoided grid),energy,kWh,,scope_2,,Recovered net electricity exported to displace local grid power,agent_supplement_v1
+co2_biogenic,Carbon dioxide (biogenic),emission,kg,,,,Biogenic CO2 emitted from biomass combustion or fermentation,agent_supplement_v1
+hcl_air,Hydrogen chloride (to air),emission,kg,,,,Acid gas HCl emitted from waste incineration stack,agent_supplement_v1
+dioxins_air,Dioxins and furans (to air),emission,ug,,,,Trace PCDD/F stack emissions from combustion,agent_supplement_v1
+mercury_air,Mercury (to air),emission,kg,,,,Trace gaseous mercury emission to air,agent_supplement_v1
+cyanide_water,Cyanide (to water),emission,kg,,,,Free/WAD cyanide release to surface or groundwater,agent_supplement_v1
+heavy_metals_water,Heavy metals unspecified (to water),emission,kg,,,,Trace metal leachate emission to water,agent_supplement_v1

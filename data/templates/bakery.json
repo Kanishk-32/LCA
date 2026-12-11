@@ -7,6 +7,7 @@
       "unit": "kg"
     },
     "method": "gwp100_ar6",
+    "data_status": "synthetic",
     "description": "Synthetic cradle-to-gate teaching example for 100 kg of bread using placeholder data. Do not use for reporting."
   },
   "nodes": [

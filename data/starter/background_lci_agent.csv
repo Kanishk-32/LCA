@@ -1,0 +1,16 @@
+flow_id,flow_unit,emission_flow,emission_unit,factor,source
+diesel,L,co2_fossil,kg,0.52,Generic well-to-tank diesel refining/supply proxy (DEFRA WTT)
+diesel,L,nox,kg,0.0021,Generic diesel upstream supply NOx proxy
+polyethylene_resin,kg,co2_fossil,kg,1.95,Generic virgin PE resin cradle-to-gate proxy (PlasticsEurope average range)
+explosives_anfo,kg,co2_fossil,kg,1.65,Generic ammonium nitrate / ANFO manufacture proxy
+quicklime,kg,co2_fossil,kg,1.15,Generic calcination + fuel quicklime cradle-to-gate proxy
+sodium_cyanide,kg,co2_fossil,kg,2.90,Generic sodium cyanide synthesis proxy
+activated_carbon,kg,co2_fossil,kg,4.20,Generic steam-activated carbon proxy
+grinding_media_steel,kg,co2_fossil,kg,2.10,Generic forged EAF/BOF alloy steel grinding media proxy
+cotton_fiber,kg,co2_fossil,kg,3.10,Generic conventional ginned cotton fiber cradle-to-gate proxy
+aluminum_ingot,kg,co2_fossil,kg,8.50,Generic global primary aluminum ingot cradle-to-gate proxy
+recycled_aluminum,kg,co2_fossil,kg,0.65,Generic secondary remelted aluminum ingot proxy
+glass_cullet,kg,co2_fossil,kg,0.35,Generic sorted recycled glass cullet proxy
+bioplastic_resin,kg,co2_fossil,kg,2.20,Generic bio-polymer cradle-to-gate conversion proxy
+organic_feedstock,kg,co2_fossil,kg,0.45,Generic agricultural organic feedstock cultivation proxy
+process_water,m3,co2_fossil,kg,0.34,Generic municipal/industrial water supply proxy

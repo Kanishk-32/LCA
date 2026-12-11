@@ -380,14 +380,25 @@ def _generate_background_emissions(
         return []
 
     from ecolens.config import natural_gas_lhv_mj_per_m3
-    from ecolens.data_io.grid import UnknownRegionError, apply_grid_to_electricity, get_grid_region
+    from ecolens.data_io.grid import (
+        UnknownRegionError,
+        default_grid_factor,
+        grid_factor_for_region,
+        get_grid_region,
+    )
     from ecolens.data_io.library import load_flow_densities
 
     grid_region = region or get_grid_region()
     try:
-        grid_co2_per_mwh = apply_grid_to_electricity(1.0, grid_region)
+        grid_factor = grid_factor_for_region(grid_region)
     except UnknownRegionError as exc:
         raise MatrixBuildError(str(exc)) from exc
+
+    # Baseline used to scale pollutants that have no published regional factor.
+    try:
+        baseline_grid = default_grid_factor()
+    except UnknownRegionError:
+        baseline_grid = grid_factor
 
     densities = load_flow_densities()
     ng_lhv = natural_gas_lhv_mj_per_m3()
@@ -432,9 +443,27 @@ def _generate_background_emissions(
                             f"Flow '{edge.flow}' from '{node.name}': {exc}"
                         ) from exc
 
-                if edge.flow == "electricity_grid" and bf.emission_flow == "co2_fossil":
-                    emission_amt = qty * grid_co2_per_mwh * scale_adj
-                    source = f"{bf.source or 'grid LCI'} (grid region: {grid_region})"
+                if edge.flow == "electricity_grid":
+                    if bf.emission_flow == "co2_fossil":
+                        emission_amt = qty * grid_factor.co2_per_mwh * scale_adj
+                        source = f"{bf.source or 'grid LCI'} (grid region: {grid_region})"
+                    else:
+                        regional_factor = grid_factor.emission_factor_per_mwh(bf.emission_flow)
+                        if regional_factor is not None:
+                            emission_amt = qty * regional_factor * scale_adj
+                            source = f"{bf.source or 'grid LCI'} (grid region: {grid_region})"
+                        else:
+                            # No published regional pollutant factor: scale the generic
+                            # starter intensity by the region's CO2 intensity ratio so a
+                            # low-carbon grid is not charged the global fossil burdens.
+                            baseline_co2 = baseline_grid.co2_per_mwh
+                            ratio = (grid_factor.co2_per_mwh / baseline_co2) if baseline_co2 else 1.0
+                            emission_amt = qty * bf.factor * ratio * scale_adj
+                            source = (
+                                f"{bf.source or 'grid LCI'} "
+                                f"(scaled from {baseline_grid.region} by CO2 intensity ratio "
+                                f"{ratio:.3f}; grid region: {grid_region})"
+                            )
                 else:
                     emission_amt = qty * bf.factor * scale_adj
                     source = bf.source or "calculated background LCI"

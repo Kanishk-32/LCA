@@ -31,9 +31,18 @@ def load_processes(data_dir: Optional[Path] = None) -> list[LibraryProcessItem]:
 
 
 def load_flows(data_dir: Optional[Path] = None) -> list[FlowDefinition]:
-    """Load starter flow definitions from data/starter/flows.csv."""
+    """Load starter flow definitions from data/starter/flows.csv plus optional agent supplements."""
     root = get_data_dir(data_dir)
     rows = _read_csv_rows(root / "starter" / "flows.csv")
+    seen_ids = {row.get("id", "").strip() for row in rows if row.get("id")}
+    supplement_path = root / "starter" / "flows_agent.csv"
+    if supplement_path.exists():
+        for extra in _read_csv_rows(supplement_path):
+            fid = extra.get("id", "").strip()
+            if fid and fid not in seen_ids:
+                rows.append(extra)
+                seen_ids.add(fid)
+
     cleaned_rows = []
     for row in rows:
         item = dict(row)
@@ -85,6 +94,22 @@ def load_background_lci(data_dir: Optional[Path] = None) -> dict[str, list[Backg
     if not csv_path.exists():
         return {}
     rows = _read_csv_rows(csv_path)
+    seen_keys = {
+        (row.get("flow_id", "").strip(), row.get("flow_unit", "").strip(), row.get("emission_flow", "").strip())
+        for row in rows
+    }
+    supplement_path = root / "starter" / "background_lci_agent.csv"
+    if supplement_path.exists():
+        for extra in _read_csv_rows(supplement_path):
+            key = (
+                extra.get("flow_id", "").strip(),
+                extra.get("flow_unit", "").strip(),
+                extra.get("emission_flow", "").strip(),
+            )
+            if key[0] and key not in seen_keys:
+                rows.append(extra)
+                seen_keys.add(key)
+
     grouped: dict[str, list[BackgroundLciFactor]] = defaultdict(list)
     for row in rows:
         factor = BackgroundLciFactor.model_validate(row)
@@ -172,7 +197,13 @@ def get_method(method_id: str, data_dir: Optional[Path] = None) -> ImpactMethod:
 
 
 def _data_status_for_diagram(diagram: ProjectDiagram) -> str:
-    """Classify an entry as published, synthetic, or structural from its own metadata."""
+    """Classify an entry from explicit metadata, falling back to text heuristics."""
+    explicit = (diagram.project.data_status or "").strip().lower()
+    if explicit in {"published", "synthetic", "structural"}:
+        return explicit
+    if explicit == "unknown":
+        return "unknown"
+
     text = " ".join(
         part for part in (diagram.project.name, diagram.project.description) if part
     ).lower()

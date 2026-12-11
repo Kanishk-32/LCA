@@ -41,13 +41,19 @@ def test_grid_region_changes_calculated_electricity_co2(monkeypatch: pytest.Monk
     ren_payload = {**base_payload, "project": {**base_payload["project"], "grid_region": "renewable"}}
     res_ren = run_lca(ProjectDiagram.model_validate(ren_payload), gwp)
 
-    # Difference between global_fossil (740 kg/MWh) and europe (200 kg/MWh) for 1 MWh is exactly 540 kg CO2e.
-    assert res_global.solution.total_impact - res_eu.solution.total_impact == pytest.approx(540.0)
-    # Difference between global_fossil (740 kg/MWh) and renewable (50 kg/MWh) for 1 MWh is exactly 690 kg CO2e.
-    assert res_global.solution.total_impact - res_ren.solution.total_impact == pytest.approx(690.0)
+    # Every electricity_grid background pollutant is now region-aware: CO2 uses the
+    # published grid factor and, where no regional pollutant factor exists, CH4/N2O/
+    # NOx/SOx/PM are scaled by the region CO2 intensity ratio (200/740 or 50/740).
+    assert res_global.solution.inventory["co2_fossil"] == pytest.approx(740.0)
+    assert res_eu.solution.inventory["co2_fossil"] == pytest.approx(200.0)
+    assert res_ren.solution.inventory["co2_fossil"] == pytest.approx(50.0)
+    assert res_eu.solution.inventory["ch4_fossil"] < res_global.solution.inventory["ch4_fossil"]
+    assert res_ren.solution.inventory["nox"] < res_global.solution.inventory["nox"]
+    assert res_global.solution.total_impact - res_eu.solution.total_impact == pytest.approx(555.7252, rel=1e-4)
+    assert res_global.solution.total_impact - res_ren.solution.total_impact == pytest.approx(710.0933, rel=1e-4)
     assert res_eu.scope_breakdown is not None
     assert res_global.scope_breakdown is not None
-    assert res_global.scope_breakdown.scope_2_impact - res_eu.scope_breakdown.scope_2_impact == pytest.approx(540.0)
+    assert res_global.scope_breakdown.scope_2_impact - res_eu.scope_breakdown.scope_2_impact == pytest.approx(555.7252, rel=1e-4)
 
 
 def test_env_grid_region_fallback_and_project_override(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -109,8 +115,9 @@ def test_compare_endpoint_reflects_grid_region_switch() -> None:
     cmp_resp = client.post("/api/compare", json={"baseline": base, "alternative": alt})
     assert cmp_resp.status_code == 200
     data = cmp_resp.json()
-    # Bakery uses 80 kWh = 0.08 MWh -> (50 - 740) * 0.08 = -55.2 kg CO2e
-    assert data["delta_impact"] == pytest.approx(-55.2)
+    # Bakery uses 80 kWh = 0.08 MWh. All grid pollutants scale with the region's
+    # CO2 intensity, so the delta includes CH4/N2O in addition to CO2.
+    assert data["delta_impact"] == pytest.approx(-56.8075, rel=1e-4)
 
 
 def test_runtime_config_endpoint_exposes_ui_defaults() -> None:

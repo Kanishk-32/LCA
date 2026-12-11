@@ -7,6 +7,7 @@
       "unit": "t"
     },
     "method": "gwp100_ar6",
+    "data_status": "synthetic",
     "description": "Synthetic teaching example with placeholder numbers only. Do not use for reporting; replace every value with measured or cited data."
   },
   "nodes": [

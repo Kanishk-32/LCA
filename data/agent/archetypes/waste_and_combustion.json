@@ -1,0 +1,120 @@
+{
+  "id": "waste_and_combustion",
+  "version": 1,
+  "title": "Waste Treatment, Combustion & Recycling",
+  "description": "Incineration, waste-to-energy, open burning, landfilling, pyrolysis, composting, and material recycling.",
+  "blueprint_id": "cradle_to_grave",
+  "triggers": [
+    "waste", "incineration", "combustion", "burn", "burning", "landfill", "recycling", "recycle",
+    "pyrolysis", "compost", "ash", "flue gas", "disposal", "treatment"
+  ],
+  "defaults": {
+    "functional_unit_amount": 1000.0,
+    "functional_unit_unit": "kg",
+    "functional_unit_product": "waste stream treated (1 t)",
+    "scope": "cradle_to_grave",
+    "method": "gwp100_ar6",
+    "headline_category": "climate_change",
+    "grid_region": "global_fossil"
+  },
+  "default_stages": [
+    {
+      "id": "waste_feedstock",
+      "name": "Waste Input Stream",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["raw_material"],
+      "notes": "Waste stream delivered for treatment"
+    },
+    {
+      "id": "collection_transport",
+      "name": "Collection & Haul Transport",
+      "node_type": "transport",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["freight_transport"],
+      "notes": "Collection truck to treatment plant"
+    },
+    {
+      "id": "treatment_plant",
+      "name": "Treatment / Conversion Facility",
+      "node_type": "process",
+      "stage": "gate",
+      "ghg_scope": "scope_1",
+      "default_flows": ["finished_product"],
+      "notes": "Thermal oxidation, mechanical sorting, or anaerobic degradation"
+    },
+    {
+      "id": "residue_landfill",
+      "name": "Ash / Reject Landfill",
+      "node_type": "waste",
+      "stage": "grave",
+      "default_flows": ["bottom_ash"],
+      "notes": "Final mineral ash or non-recyclable rejects"
+    },
+    {
+      "id": "treated_output",
+      "name": "Waste Treated / Recovered Output",
+      "node_type": "product",
+      "stage": "grave",
+      "default_flows": ["finished_product"],
+      "notes": "Functional unit waste service"
+    },
+    {
+      "id": "env_sink",
+      "name": "Environment",
+      "node_type": "environment",
+      "stage": "grave",
+      "default_flows": ["co2_fossil", "ch4_fossil", "nox"],
+      "notes": "Stack combustion gases or landfill emissions"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "FOSSIL_CARBON_FRACTION",
+      "value": 0.45,
+      "min": 0.0,
+      "max": 1.0,
+      "unit": "kg/kg",
+      "source": "Generic mixed-waste fossil carbon share screening assumption; replace with waste composition analysis",
+      "description": "Fossil carbon mass share in dry waste feed"
+    }
+  ],
+  "questions": [
+    {
+      "id": "treatment_method",
+      "text": "How is the waste stream processed?",
+      "term": "treatment pathway",
+      "why": "Combustion converts carbon to stack CO2; landfilling generates fugitive methane; recycling earns material substitution credits.",
+      "type": "choice",
+      "default": { "value": "incineration_wte", "source": "archetype:waste_and_combustion@1" },
+      "choices": [
+        { "id": "incineration_wte", "label": "Waste-to-energy incineration", "hint": "Direct stack CO2 + avoided grid electricity" },
+        { "id": "mechanical_recycling", "label": "Mechanical sorting & recycling", "hint": "Power/wash inputs + virgin material credit" },
+        { "id": "sanitary_landfill", "label": "Sanitary landfill", "hint": "Long-term CH4 + gas capture balance" }
+      ],
+      "required": true,
+      "impact_rank": 1,
+      "affects": ["treatment_plant"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "energy_recovery_pct",
+      "text": "If burned with energy recovery, what % converts to usable electricity?",
+      "term": "net electrical efficiency",
+      "why": "Higher recovery displaces grid electricity via an avoided-burden credit.",
+      "type": "number",
+      "unit_options": ["%"],
+      "default": { "value": 20.0, "unit": "%", "source": "archetype:waste_and_combustion@1 modern WtE baseline" },
+      "valid_range": { "min": 0.0, "max": 60.0, "soft": true },
+      "required": true,
+      "impact_rank": 2,
+      "affects": ["treatment_plant"],
+      "unsure_policy": "use_default"
+    }
+  ],
+  "advice": [
+    "Keep gross combustion emissions clearly separated from avoided energy/material substitution credits."
+  ]
+}

@@ -4,6 +4,7 @@
     "functional_unit": { "node": "final_product", "amount": 1, "unit": "kg" },
     "method": "gwp100_ar6",
     "scope": "cradle_to_gate",
+    "data_status": "structural",
     "description": "Generic cradle-to-gate starting skeleton for any product. Replace placeholder unit values (1) with measured quantities or import database factors."
   },
   "nodes": [

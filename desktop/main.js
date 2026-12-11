@@ -158,7 +158,7 @@ function prepareWritableDataDir(appRoot) {
 
   fs.mkdirSync(dataDir, { recursive: true });
 
-  for (const folder of ["starter", "templates"]) {
+  for (const folder of ["starter", "templates", "agent"]) {
     copyMissingFiles(
       path.join(appRoot, "data", folder),
       path.join(dataDir, folder)

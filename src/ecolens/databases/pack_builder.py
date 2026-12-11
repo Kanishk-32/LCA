@@ -1,66 +1,18 @@
 from __future__ import annotations
 
 from collections import deque
-import os
 from pathlib import Path
 import sqlite3
 from typing import Iterable, Optional
 
-from ecolens.config import ecospold_db_id
+from ecolens.config import ecospold_db_id, pack_methods, pack_seed_patterns, pack_target_geos
 from ecolens.databases.product_system import _pick_provider_from_cache
 from ecolens.databases.store import DatabaseStore, _SCHEMA_SQL
-
-DEFAULT_SEED_PATTERNS = (
-    "urea",
-    "ammonia",
-    "nitric acid",
-    "ammonium nitrate",
-    "diammonium phosphate",
-    "monoammonium phosphate",
-    "phosphoric acid",
-    "potassium chloride",
-    "npk",
-    "polyethylene",
-    "polypropylene",
-    "polyethylene terephthalate",
-    "natural gas, high pressure",
-    "natural gas, burned",
-    "electricity, high voltage",
-    "electricity, medium voltage",
-    "electricity, low voltage",
-    "steam, in chemical industry",
-    "transport, freight, lorry",
-    "transport, freight, sea",
-    "transport, freight, rail",
-    "methane, 96%",
-    "hydrogen",
-    "carbon dioxide, liquid",
-    "packaging film",
-)
-
-DEFAULT_TARGET_GEOS = {"IN", "NG", "ID", "UZ", "EG", "BR", "TR", "US", "AU", "MY", "RER", "GLO", "CH"}
-
-DEFAULT_METHODS = (
-    "EF v3.1",
-    "ReCiPe 2016 v1.03, midpoint (H)",
-    "IPCC 2021",
-    "CML v4.8 2016",
-    "TRACI 2.1",
-)
 
 DEFAULT_SKIP_MERGED_DBS = frozenset({
     "federal_lca_commons-commons_merged",
     "federal_lca_commons-commons_merged_hybrid",
 })
-
-
-def _env_tuple(name: str, default: tuple[str, ...]) -> tuple[str, ...]:
-    """Read a comma-separated environment override, falling back to the default tuple."""
-    raw = os.environ.get(name)
-    if not raw:
-        return default
-    items = tuple(value.strip() for value in raw.split(",") if value.strip())
-    return items or default
 
 
 def _build_multi_db_pack(
@@ -262,16 +214,16 @@ def build_compact_pack(
     if out_path.exists():
         out_path.unlink()
 
-    method_names_tup = tuple(method_names or _env_tuple("ECOLENS_PACK_METHODS", DEFAULT_METHODS))
+    method_names_tup = tuple(method_names or pack_methods())
     if db_id is None and seed_patterns is None and target_geos is None:
         return _build_multi_db_pack(store, out_path, method_names_tup, max_processes)
 
     db_id = db_id or ecospold_db_id()
     all_procs, by_name_unit = store.load_graph_cache(db_id)
 
-    seed_patterns = tuple(seed_patterns or _env_tuple("ECOLENS_PACK_SEEDS", DEFAULT_SEED_PATTERNS))
-    target_geos = set(target_geos or _env_tuple("ECOLENS_PACK_GEOS", tuple(sorted(DEFAULT_TARGET_GEOS))))
-    method_names = tuple(method_names or _env_tuple("ECOLENS_PACK_METHODS", DEFAULT_METHODS))
+    seed_patterns = tuple(seed_patterns or pack_seed_patterns())
+    target_geos = set(target_geos or pack_target_geos())
+    method_names = tuple(method_names or pack_methods())
     patterns = tuple(p.lower() for p in seed_patterns)
 
     # Seed with fertilizer/energy/chemical unit processes across target geographies.
@@ -497,6 +449,57 @@ def build_compact_pack(
         _shutil.copyfileobj(src_f, dst_f)
     out_path.unlink(missing_ok=True)
     return gz_path
+
+
+def merge_archives_into_pack(
+    pack_gz_path: Path,
+    archives: list[tuple[str, Path, Optional[str]]],
+) -> Path:
+    """Merge additional .zip archives (JSON-LD, ILCD, or EcoSpold v1) directly into an existing .sqlite.gz pack."""
+    import gzip as _gzip
+    import shutil as _shutil
+    import tempfile as _tempfile
+
+    from ecolens.databases.store import _detect_zip_format, _file_sig
+
+    store = DatabaseStore(data_dir=pack_gz_path.parent.parent)
+    with _tempfile.TemporaryDirectory(prefix="ecolens_merge_pack_") as td:
+        work_sqlite = Path(td) / "pack_work.sqlite"
+        if pack_gz_path.exists():
+            with _gzip.open(pack_gz_path, "rb") as src_f, work_sqlite.open("wb") as dst_f:
+                _shutil.copyfileobj(src_f, dst_f)
+
+        conn = sqlite3.connect(work_sqlite)
+        conn.row_factory = sqlite3.Row
+        conn.executescript(_SCHEMA_SQL)
+        try:
+            for db_id, zp, display_name in archives:
+                fmt = _detect_zip_format(zp)
+                if fmt == "unknown":
+                    continue
+                sig = _file_sig(zp)
+                store._index_zip_archive(conn, zp, db_id, fmt, sig)
+                if display_name:
+                    conn.execute(
+                        "UPDATE databases SET name = ?, source_file = ? WHERE id = ?",
+                        (display_name, pack_gz_path.name, db_id),
+                    )
+                else:
+                    conn.execute(
+                        "UPDATE databases SET source_file = ? WHERE id = ?",
+                        (pack_gz_path.name, db_id),
+                    )
+            conn.commit()
+            conn.execute("VACUUM")
+        finally:
+            conn.close()
+
+        tmp_gz = Path(td) / "pack_out.sqlite.gz"
+        with work_sqlite.open("rb") as src_f, _gzip.open(tmp_gz, "wb", compresslevel=9) as dst_f:
+            _shutil.copyfileobj(src_f, dst_f)
+        pack_gz_path.parent.mkdir(parents=True, exist_ok=True)
+        _shutil.move(str(tmp_gz), str(pack_gz_path))
+    return pack_gz_path
 
 
 if __name__ == "__main__":

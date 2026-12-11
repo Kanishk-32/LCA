@@ -51,6 +51,11 @@ def test_api_endpoints_end_to_end() -> None:
         "urea_cradle_to_grave",
     } <= template_ids
 
+    statuses = {t["id"]: t["data_status"] for t in templates}
+    assert statuses["granular_urea_boundaries"] == "published"
+    for synthetic_id in ("ammonia_urea", "bakery", "packaging", "urea_cradle_to_grave"):
+        assert statuses[synthetic_id] == "synthetic", statuses[synthetic_id]
+
     for tmpl in templates:
         diagram = tmpl["diagram"]
         chk = client.post("/api/check", json=diagram)
@@ -107,6 +112,9 @@ def test_universal_blueprints_and_generic_library() -> None:
         "service_operations",
     }
     assert expected_ids <= {b["id"] for b in blueprints}
+
+    for bp in blueprints:
+        assert bp["data_status"] == "structural", bp["id"]
 
     for bp in blueprints:
         detail = client.get(f"/api/blueprints/{bp['id']}")

@@ -1,0 +1,104 @@
+{
+  "id": "transport_and_logistics",
+  "version": 1,
+  "title": "Freight Transport & Mobility Service",
+  "description": "Road trucking, ocean shipping, rail freight, air cargo, passenger fleets, and cold-chain logistics.",
+  "blueprint_id": "service_operations",
+  "triggers": [
+    "transport", "freight", "truck", "lorry", "ship", "maritime", "rail", "delivery", "logistics",
+    "fleet", "shipping", "aviation", "ev", "vehicle", "km", "tkm"
+  ],
+  "defaults": {
+    "functional_unit_amount": 1000.0,
+    "functional_unit_unit": "tkm",
+    "functional_unit_product": "freight service (1,000 tonne-km)",
+    "scope": "service_operations",
+    "method": "gwp100_ar6",
+    "headline_category": "climate_change",
+    "grid_region": "global_fossil"
+  },
+  "default_stages": [
+    {
+      "id": "fuel_supply",
+      "name": "Fuel / Grid Energy Supply",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["diesel"],
+      "notes": "Well-to-tank diesel or charging electricity"
+    },
+    {
+      "id": "haulage_operation",
+      "name": "Vehicle / Vessel Haulage Operation",
+      "node_type": "transport",
+      "stage": "gate",
+      "ghg_scope": "scope_1",
+      "default_flows": ["freight_transport"],
+      "notes": "Tank-to-wheel fuel burn over payload × distance"
+    },
+    {
+      "id": "delivered_service",
+      "name": "Freight Service Delivered",
+      "node_type": "product",
+      "stage": "gate",
+      "default_flows": ["freight_transport"],
+      "notes": "Functional unit in tonne-km"
+    },
+    {
+      "id": "env_sink",
+      "name": "Environment",
+      "node_type": "environment",
+      "stage": "gate",
+      "default_flows": ["co2_fossil", "nox", "pm"],
+      "notes": "Tailpipe exhaust emissions"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "DISTANCE_KM",
+      "value": 500.0,
+      "min": 1.0,
+      "max": 30000.0,
+      "unit": "km",
+      "source": "Generic regional haul screening assumption; replace with actual route distance",
+      "description": "One-way or loaded route distance"
+    }
+  ],
+  "questions": [
+    {
+      "id": "transport_mode",
+      "text": "Which transport mode moves the goods or passengers?",
+      "term": "freight mode",
+      "why": "Ocean container freight is ~10x less carbon-intensive per tkm than heavy diesel trucking, and ~50x lower than air freight.",
+      "type": "choice",
+      "default": { "value": "heavy_truck", "source": "archetype:transport_and_logistics@1" },
+      "choices": [
+        { "id": "heavy_truck", "label": "Heavy diesel truck / lorry", "hint": "~0.08–0.12 kg CO2e / tkm" },
+        { "id": "electric_truck", "label": "Battery-electric van/truck", "hint": "Depends heavily on charging grid" },
+        { "id": "rail_freight", "label": "Rail freight", "hint": "Low rolling resistance per tkm" },
+        { "id": "ocean_ship", "label": "Container ship / maritime", "hint": "Lowest fuel per tkm over long hauls" }
+      ],
+      "required": true,
+      "impact_rank": 1,
+      "affects": ["haulage_operation"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "payload_distance_km",
+      "text": "What is the route distance?",
+      "term": "haul distance",
+      "why": "Total fuel burn and tkm scale directly with distance.",
+      "type": "number",
+      "unit_options": ["km"],
+      "default": { "value": 500.0, "unit": "km", "source": "archetype:transport_and_logistics@1" },
+      "valid_range": { "min": 1.0, "max": 50000.0, "soft": true },
+      "required": true,
+      "impact_rank": 2,
+      "affects": ["DISTANCE_KM"],
+      "unsure_policy": "use_default"
+    }
+  ],
+  "advice": [
+    "Include empty backhaul return trips and refrigeration fuel/leakage when modeling refrigerated cold chains."
+  ]
+}

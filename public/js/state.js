@@ -52,17 +52,26 @@ class ProjectStore {
       blueprints: [],
       templates: [],
     };
+    // Last-resort fallbacks only; /api/config hydrates these on boot via
+    // store.setRuntimeDefaults(). Keep them in sync with src/ecolens/config.py.
     this.runtimeDefaults = {
       default_method: "gwp100_ar6",
       default_scope: "cradle_to_gate",
       default_unit: "kg",
       mass_balance_tolerance_pct: 5,
       energy_balance_tolerance_pct: 10,
+      dqi_score: 2,
+      uncertainty_sd_pct: 10,
+      infra_facilities: 1,
+      infra_annual_production: 100000,
+      infra_lifetime_years: 25,
       mc_iterations: 250,
       mc_min_iterations: 10,
       mc_max_iterations: 2000,
       sensitivity_steps: 7,
+      sensitivity_swing_pct: 20,
       search_limit: 40,
+      max_search_limit: 200,
       max_upload_mb: 95,
     };
     this.selection = { type: null, id: null };

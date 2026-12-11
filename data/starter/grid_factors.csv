@@ -1,18 +1,18 @@
-region,co2_per_mwh,source,data_type,license
-global_fossil,740.0,Generic fossil-heavy power grid (Masjedi et al. / IEA),generic,Open starter example
-india,700.0,India MoP average grid (generic starter factor),estimated,Open starter example
-china,550.0,China national grid average (generic starter factor),estimated,Open starter example
-united_states,420.0,US EPA eGRID 2022 average (generic starter factor),estimated,Open starter example
-europe,200.0,EU Eurostat average (generic starter factor),estimated,Open starter example
-nordic,45.0,Nordic low-carbon hydro/nuclear/wind grid (generic starter factor),estimated,Open starter example
-renewable,50.0,Contracted solar/wind renewable power (generic starter factor),estimated,Open starter example
-india_bafu,966.9317,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid IN; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
-nigeria_bafu,470.3428,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid NG; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
-indonesia_bafu,858.7116,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid ID; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
-brazil_bafu,84.2822,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid BR; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
-egypt_bafu,486.1694,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid EG; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
-turkey_bafu,549.5481,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid TR; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
-china_bafu,714.5254,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid CN; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
-united_states_bafu,421.2631,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid US; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
-europe_bafu,316.2239,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid RER; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
-switzerland_bafu,87.0010,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid CH; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
+region,co2_per_mwh,ch4_per_mwh,n2o_per_mwh,nox_per_mwh,sox_per_mwh,pm_per_mwh,source,data_type,license
+global_fossil,740.0,0.528,0.0213,2.55,8.80,2.20,Generic fossil-heavy power grid (Masjedi et al. / IEA),generic,Open starter example
+india,716.0,,,,,,"Central Electricity Authority (CEA) India CO2 Baseline Database v19.0 FY 2022-23 weighted avg incl. renewables (0.823 excl. renewables)",estimated,Government open publication
+china,550.0,,,,,,China national grid average (generic starter factor),estimated,Open starter example
+united_states,420.0,,,,,,US EPA eGRID 2022 average (generic starter factor),estimated,Open starter example
+europe,200.0,,,,,,EU Eurostat average (generic starter factor),estimated,Open starter example
+nordic,45.0,,,,,,Nordic low-carbon hydro/nuclear/wind grid (generic starter factor),estimated,Open starter example
+renewable,50.0,,,,,,Contracted solar/wind renewable power (generic starter factor),estimated,Open starter example
+india_bafu,966.9317,,,,,,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid IN; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
+nigeria_bafu,470.3428,,,,,,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid NG; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
+indonesia_bafu,858.7116,,,,,,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid ID; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
+brazil_bafu,84.2822,,,,,,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid BR; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
+egypt_bafu,486.1694,,,,,,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid EG; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
+turkey_bafu,549.5481,,,,,,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid TR; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
+china_bafu,714.5254,,,,,,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid CN; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
+united_states_bafu,421.2631,,,,,,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid US; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
+europe_bafu,316.2239,,,,,,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid RER; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
+switzerland_bafu,87.0010,,,,,,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid CH; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)

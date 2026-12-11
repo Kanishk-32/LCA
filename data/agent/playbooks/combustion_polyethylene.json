@@ -1,0 +1,263 @@
+{
+  "id": "combustion_polyethylene",
+  "version": 1,
+  "title": "Combustion & Waste-to-Energy Treatment of Polyethylene (PE)",
+  "archetype_id": "waste_and_combustion",
+  "triggers": [
+    "combustion of polyethylene",
+    "polyethylene combustion",
+    "polyethylene incineration",
+    "burn polyethylene",
+    "burning polyethylene",
+    "pe waste incineration",
+    "ldpe incineration",
+    "hdpe incineration",
+    "burning plastic"
+  ],
+  "defaults": {
+    "functional_unit_amount": 1000.0,
+    "functional_unit_unit": "kg",
+    "functional_unit_product": "PE waste treated (1,000 kg)",
+    "scope": "cradle_to_grave",
+    "method": "gwp100_ar6",
+    "headline_category": "climate_change",
+    "grid_region": "global_fossil"
+  },
+  "default_stages": [
+    {
+      "id": "pe_waste_supply",
+      "name": "Polyethylene Waste Feedstock",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["polyethylene_waste"],
+      "notes": "Post-consumer or industrial PE waste arriving for combustion"
+    },
+    {
+      "id": "collection_transport",
+      "name": "Waste Collection Transport",
+      "node_type": "transport",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["freight_transport"],
+      "notes": "Haulage from collection point to incinerator"
+    },
+    {
+      "id": "incinerator",
+      "name": "Waste-to-Energy Incinerator",
+      "node_type": "process",
+      "stage": "gate",
+      "ghg_scope": "scope_1",
+      "default_flows": ["co2_fossil", "hcl_air", "nox", "bottom_ash"],
+      "notes": "Complete thermal oxidation and energy recovery boiler"
+    },
+    {
+      "id": "ash_landfill",
+      "name": "Bottom & APC Ash Disposal",
+      "node_type": "waste",
+      "stage": "grave",
+      "default_flows": ["bottom_ash"],
+      "notes": "Residual mineral ash disposal"
+    },
+    {
+      "id": "treated_output",
+      "name": "PE Waste Treated (1 t)",
+      "node_type": "product",
+      "stage": "grave",
+      "default_flows": ["finished_product"],
+      "notes": "Functional unit waste service"
+    },
+    {
+      "id": "env_sink",
+      "name": "Environment",
+      "node_type": "environment",
+      "stage": "grave",
+      "default_flows": ["co2_fossil", "nox", "hcl_air"],
+      "notes": "Stack emissions sink"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "PE_MASS",
+      "value": 1000.0,
+      "min": 1.0,
+      "max": 1000000.0,
+      "unit": "kg",
+      "source": "Study functional unit (1,000 kg PE waste); edit for your own study",
+      "description": "As-received PE waste mass burned"
+    },
+    {
+      "name": "DRY_SHARE",
+      "value": 0.996,
+      "min": 0.5,
+      "max": 1.0,
+      "unit": "kg/kg",
+      "source": "BAFU polyethylene waste spec (0.4% moisture => 99.6% dry solids)",
+      "description": "Dry solids fraction (1 - moisture)"
+    },
+    {
+      "name": "C_FRACTION",
+      "value": 0.856,
+      "min": 0.80,
+      "max": 0.857,
+      "unit": "kg/kg",
+      "source": "stoichiometry (C2H4)n polymer formula 24.02/28.05",
+      "description": "Carbon mass fraction of pure dry polyethylene"
+    },
+    {
+      "name": "OXIDATION_FRACTION",
+      "value": 0.99,
+      "min": 0.95,
+      "max": 1.0,
+      "unit": "kg/kg",
+      "source": "IPCC 2006 / BAT incinerator carbon burnout factor",
+      "description": "Fraction of fossil carbon oxidized to CO2"
+    },
+    {
+      "name": "LHV_MJ_PER_KG",
+      "value": 42.5,
+      "min": 38.0,
+      "max": 44.0,
+      "unit": "MJ/kg",
+      "source": "IPCC / PlasticsEurope polyethylene lower heating value",
+      "description": "Lower heating value of dry PE"
+    },
+    {
+      "name": "EL_EFFICIENCY",
+      "value": 0.20,
+      "min": 0.0,
+      "max": 0.40,
+      "unit": "item",
+      "source": "Generic municipal WtE net electrical efficiency screening assumption (0-40%); replace with facility data",
+      "description": "Net electricity export efficiency per LHV input"
+    }
+  ],
+  "questions": [
+    {
+      "id": "burning_route",
+      "text": "What kind of combustion facility is burning the polyethylene?",
+      "term": "combustion route",
+      "why": "Controls oxidation completeness, flue-gas reagents, and whether energy is recovered.",
+      "type": "choice",
+      "default": { "value": "wte_incinerator", "source": "Generic BAT waste-to-energy screening route; change if the facility differs" },
+      "choices": [
+        { "id": "wte_incinerator", "label": "Municipal waste-to-energy (WtE) incinerator", "hint": "BAT flue-gas scrubbing + electricity credit" },
+        { "id": "cement_kiln", "label": "Cement kiln co-processing fuel", "hint": "Displaces coal/petcoke thermal energy" },
+        { "id": "boiler", "label": "Industrial steam boiler", "hint": "Heat recovery without electricity grid export" },
+        { "id": "open_burning", "label": "Uncontrolled / open burning", "hint": "No energy credit, elevated PM/CH4/dioxins" }
+      ],
+      "required": true,
+      "impact_rank": 1,
+      "affects": ["incinerator", "EL_EFFICIENCY"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "polymer_grade",
+      "text": "Which type of polyethylene is it?",
+      "term": "resin carbon content",
+      "why": "Pure LDPE/HDPE contains ~85.6% fossil carbon; film/contaminated bales lower PE carbon per wet kg.",
+      "type": "choice",
+      "default": { "value": "pure_pe", "source": "Generic clean LDPE/HDPE resin screening assumption; change for contaminated film" },
+      "choices": [
+        { "id": "pure_pe", "label": "LDPE / HDPE resin or clean pellets (~85.6% C)", "hint": "Stoichiometric maximum CO2 (~3.14 kg/kg dry)" },
+        { "id": "mixed_pe_film", "label": "Post-consumer mixed PE film (5% dirt/moisture)", "hint": "Adjusts dry active PE fraction" }
+      ],
+      "required": true,
+      "impact_rank": 2,
+      "affects": ["DRY_SHARE", "C_FRACTION"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "moisture_pct",
+      "text": "About how much water/moisture is in the polyethylene feed?",
+      "term": "moisture mass %",
+      "why": "Moisture lowers dry polymer mass burned and usable LHV per tonne.",
+      "type": "number",
+      "unit_options": ["%"],
+      "default": { "value": 0.4, "unit": "%", "source": "BAFU polyethylene waste spec (0.4% water)" },
+      "valid_range": { "min": 0.0, "max": 40.0, "soft": true },
+      "required": true,
+      "impact_rank": 3,
+      "affects": ["DRY_SHARE"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "el_efficiency_pct",
+      "text": "Is electricity recovered from the heat, and at what net efficiency %?",
+      "term": "WtE electrical efficiency",
+      "why": "Each kWh exported earns an avoided-grid credit against the local electricity grid.",
+      "type": "number",
+      "unit_options": ["%"],
+      "default": { "value": 20.0, "unit": "%", "source": "Generic municipal WtE net electrical efficiency screening assumption; replace with facility data" },
+      "valid_range": { "min": 0.0, "max": 45.0, "soft": true },
+      "required": true,
+      "impact_rank": 4,
+      "affects": ["EL_EFFICIENCY"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "grid_region",
+      "text": "Which regional electricity grid is displaced by recovered power?",
+      "term": "displaced electricity grid",
+      "why": "Replacing coal-heavy power produces a larger avoided-burden credit than hydro/nuclear grids.",
+      "type": "choice",
+      "default": { "value": "global_fossil", "source": "Global fossil-average grid is the conservative screening default; choose your actual displaced grid" },
+      "choices": [
+        { "id": "global_fossil", "label": "Global average grid" },
+        { "id": "europe", "label": "Europe grid" },
+        { "id": "india", "label": "India grid" },
+        { "id": "china", "label": "China grid" },
+        { "id": "nordic", "label": "Nordic hydro-rich grid" }
+      ],
+      "required": true,
+      "impact_rank": 5,
+      "affects": ["grid_region"],
+      "unsure_policy": "use_default"
+    }
+  ],
+  "structure": {
+    "nodes": [
+      { "id": "pe_waste_supply", "type": "source", "name": "Polyethylene waste stream", "stage": "cradle", "ghg_scope": "scope_3" },
+      { "id": "collection_transport", "type": "transport", "name": "Waste collection truck", "stage": "cradle", "ghg_scope": "scope_3" },
+      { "id": "incinerator", "type": "process", "name": "WtE combustion & flue-gas treatment", "stage": "gate", "ghg_scope": "scope_1" },
+      { "id": "grid_export_ref", "type": "source", "name": "Displaced grid electricity (avoided credit)", "stage": "grave", "ghg_scope": "scope_2" },
+      { "id": "ash_landfill", "type": "waste", "name": "Ash residue landfill", "stage": "grave" },
+      { "id": "treated_output", "type": "product", "name": "PE waste treated (1,000 kg)", "stage": "grave" },
+      { "id": "env_sink", "type": "environment", "name": "Environment", "stage": "grave" }
+    ],
+    "edges": [
+      { "from": "pe_waste_supply", "to": "collection_transport", "flow": "polyethylene_waste", "kind": "material", "unit": "kg", "formula": "PE_MASS", "source": "playbook:combustion_polyethylene@1", "data_type": "calculated" },
+      { "from": "collection_transport", "to": "incinerator", "flow": "polyethylene_waste", "kind": "material", "unit": "kg", "formula": "PE_MASS", "source": "playbook:combustion_polyethylene@1", "data_type": "calculated" },
+      { "from": "collection_transport", "to": "env_sink", "flow": "co2_fossil", "kind": "emission", "amount": 4.75, "unit": "kg", "source": "starter:freight_transport (50 km x 1 t x 0.095 kg CO2/tkm)", "data_type": "generic" },
+      { "from": "incinerator", "to": "env_sink", "flow": "co2_fossil", "kind": "emission", "unit": "kg", "formula": "PE_MASS * DRY_SHARE * C_FRACTION * OXIDATION_FRACTION * (44.01 / 12.011)", "source": "stoichiometry (C2H4)n", "data_type": "calculated" },
+      { "from": "incinerator", "to": "env_sink", "flow": "nox", "kind": "emission", "amount": 0.45, "unit": "kg", "source": "playbook:combustion_polyethylene@1 BAT SCR estimate", "data_type": "generic" },
+      { "from": "incinerator", "to": "ash_landfill", "flow": "bottom_ash", "kind": "material", "amount": 4.0, "unit": "kg", "source": "playbook:combustion_polyethylene@1 ash residue balance", "data_type": "estimated" },
+      { "from": "grid_export_ref", "to": "incinerator", "flow": "electricity_grid", "kind": "energy", "unit": "MWh", "formula": "(PE_MASS * DRY_SHARE * LHV_MJ_PER_KG * EL_EFFICIENCY) / 3600.0", "avoided": true, "source": "playbook:combustion_polyethylene@1 net WtE export credit", "data_type": "calculated" },
+      { "from": "incinerator", "to": "treated_output", "flow": "finished_product", "kind": "material", "unit": "kg", "formula": "PE_MASS", "source": "playbook:combustion_polyethylene@1", "data_type": "calculated" }
+    ]
+  },
+  "db_seeds": [
+    {
+      "role": "incineration_reference",
+      "queries": ["Disposal polyethylene municipal incineration", "polyethylene incineration"],
+      "prefer": { "geography": ["CH", "RER", "GLO"], "unit": "kg" }
+    }
+  ],
+  "sanity_bands": [
+    {
+      "category": "climate_change",
+      "unit": "kg CO2e per kg",
+      "min": 2.5,
+      "max": 3.6,
+      "basis": "Gross PE oxidation stoichiometry (3.14 kg CO2/kg dry PE) and BAFU CH anchor (3.03 kg CO2e/kg)"
+    }
+  ],
+  "crosscheck": {
+    "db_role": "incineration_reference",
+    "tolerance_pct": 25.0
+  },
+  "advice": [
+    "Mechanical recycling of clean PE avoids virgin polymer resin production (~1.95 kg CO2e/kg) and eliminates the ~3.1 kg CO2/kg stack release.",
+    "Exporting useful CHP heat alongside electricity dramatically lowers net emissions compared with electricity-only recovery."
+  ]
+}

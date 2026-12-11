@@ -1,0 +1,37 @@
+{
+  "phases": {
+    "intent": "Understand",
+    "plan": "Plan Pipeline",
+    "scope": "Scope & Unit",
+    "questions": "Refine Inputs",
+    "structure": "Generic Structure",
+    "verify": "Verify & Check",
+    "result": "Result & Grade"
+  },
+  "data_modes": {
+    "hybrid": {
+      "label": "Hybrid (DB + Guided)",
+      "description": "Use verified database matches where helpful, or plan from scratch when missing or overridden."
+    },
+    "no_database": {
+      "label": "No Database (Plan & User Data Only)",
+      "description": "Zero database answers: plan the full pipeline and build strictly from your inputs, formulas, and starter physics."
+    }
+  },
+  "messages": {
+    "understood": "I understood you want a Life Cycle Assessment of: {product} ({archetype_title}).",
+    "plan_intro": "Here is the generic lifecycle pipeline I plan to build ({stage_count} stages). You can add, remove, or rename stages before or after answering questions:",
+    "scope_proposed": "Suggested measurement basis (functional unit): {amount} {unit} of {product}, boundary: {scope}, region/grid: {region}, method: {method}.",
+    "assumption_logged": "I used the documented default ({value}{unit_suffix}) and logged it as assumption {assumption_id} ({effect} effect).",
+    "no_db_honored": "Database lookup is disabled for this session. I will build the entire pipeline from your answers, formulas, and starter utilities.",
+    "not_in_db_fallback": "No exact match was found in the background database, so I planned a custom generic pipeline for you to refine.",
+    "structure_ready": "Your editable generic LCA structure ({nodes} steps, {edges} flows) is live on the canvas. Modify any step or flow directly or ask me to adjust it.",
+    "blocked": "Calculation paused because critical validation checks failed: {issues}"
+  },
+  "grades": {
+    "A": "Good-practice model — all checks pass with measured or verified data and low uncertainty.",
+    "B": "Reliable estimate — model is valid; one or more key inputs use documented assumptions (sensitivity shown).",
+    "C": "Screening draft — built with generic defaults or partial factor/upstream coverage; replace key inputs with site data to tighten accuracy.",
+    "Blocked": "Model needs fixes before a final footprint can be shown."
+  }
+}

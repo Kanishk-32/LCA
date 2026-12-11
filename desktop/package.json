@@ -58,6 +58,10 @@
         "to": "app/data/templates"
       },
       {
+        "from": "../data/agent",
+        "to": "app/data/agent"
+      },
+      {
         "from": "../requirements.txt",
         "to": "app/requirements.txt"
       },

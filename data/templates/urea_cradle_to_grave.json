@@ -8,6 +8,7 @@
     },
     "method": "gwp100_ar6",
     "scope": "cradle_to_grave",
+    "data_status": "synthetic",
     "description": "Illustrative worked example (Scope 1/2/3) for 1 t granular urea. Values are generic/illustrative; replace with site-specific data before reporting."
   },
   "nodes": [

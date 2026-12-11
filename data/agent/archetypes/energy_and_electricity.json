@@ -1,0 +1,113 @@
+{
+  "id": "energy_and_electricity",
+  "version": 1,
+  "title": "Energy Generation, Fuels & Storage",
+  "description": "Power plants, solar/wind generation, boilers, district heating, hydrogen production, and battery storage systems.",
+  "blueprint_id": "cradle_to_gate",
+  "triggers": [
+    "electricity", "power", "solar", "pv", "wind", "turbine", "boiler", "heat", "district heating",
+    "battery", "cell", "redox", "vanadium", "sodium-ion", "fuel", "biodiesel", "ethanol", "biogas", "kWh", "MWh"
+  ],
+  "defaults": {
+    "functional_unit_amount": 1.0,
+    "functional_unit_unit": "MWh",
+    "functional_unit_product": "net energy delivered",
+    "scope": "cradle_to_gate",
+    "method": "gwp100_ar6",
+    "headline_category": "climate_change",
+    "grid_region": "global_fossil"
+  },
+  "default_stages": [
+    {
+      "id": "fuel_or_equipment_supply",
+      "name": "Fuel or Capital Equipment Supply",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["raw_material"],
+      "notes": "Amortized plant/battery materials or primary fuel supply"
+    },
+    {
+      "id": "auxiliary_power",
+      "name": "Auxiliary Parasitic Power",
+      "node_type": "source",
+      "stage": "gate",
+      "ghg_scope": "scope_2",
+      "default_flows": ["electricity_grid"],
+      "notes": "Pumps, blowers, or round-trip storage charging losses"
+    },
+    {
+      "id": "energy_conversion",
+      "name": "Energy Generation / Conversion",
+      "node_type": "process",
+      "stage": "gate",
+      "ghg_scope": "scope_1",
+      "default_flows": ["finished_product"],
+      "notes": "Conversion efficiency and direct combustion emissions"
+    },
+    {
+      "id": "final_product",
+      "name": "Delivered Energy Output",
+      "node_type": "product",
+      "stage": "gate",
+      "default_flows": ["finished_product"],
+      "notes": "Functional unit of useful energy"
+    },
+    {
+      "id": "env_sink",
+      "name": "Environment",
+      "node_type": "environment",
+      "stage": "gate",
+      "default_flows": ["co2_fossil"],
+      "notes": "Direct combustion and upstream emissions sink"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "CONVERSION_EFFICIENCY",
+      "value": 0.45,
+      "min": 0.05,
+      "max": 0.99,
+      "unit": "item",
+      "source": "Generic net conversion efficiency screening assumption (CCGT range ~0.45-0.62); replace with plant specification",
+      "description": "Fraction of primary energy converted to delivered useful energy"
+    }
+  ],
+  "questions": [
+    {
+      "id": "energy_carrier",
+      "text": "What primary fuel or energy source drives the system?",
+      "term": "primary energy source",
+      "why": "Fossil fuels produce high direct stack CO2; renewables shift almost all impact to amortized equipment manufacturing.",
+      "type": "choice",
+      "default": { "value": "natural_gas", "source": "archetype:energy_and_electricity@1" },
+      "choices": [
+        { "id": "natural_gas", "label": "Natural gas / fossil thermal", "hint": "Fuel combustion + upstream methane" },
+        { "id": "solar_wind", "label": "Solar PV / Wind (zero-fuel)", "hint": "Infrastructure manufacturing amortized over lifetime MWh" },
+        { "id": "biomass_biogas", "label": "Biomass / Biogas", "hint": "Biogenic carbon + supply-chain energy" },
+        { "id": "battery_storage", "label": "Battery / Energy storage system", "hint": "Charging grid losses + cell manufacturing" }
+      ],
+      "required": true,
+      "impact_rank": 1,
+      "affects": ["fuel_or_equipment_supply", "energy_conversion"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "conversion_efficiency_pct",
+      "text": "What is the overall conversion or round-trip efficiency?",
+      "term": "thermal / storage efficiency",
+      "why": "Lower efficiency increases fuel or charging input inversely (1 / efficiency).",
+      "type": "number",
+      "unit_options": ["%"],
+      "default": { "value": 45.0, "unit": "%", "source": "archetype:energy_and_electricity@1" },
+      "valid_range": { "min": 5.0, "max": 99.0, "soft": true },
+      "required": true,
+      "impact_rank": 2,
+      "affects": ["CONVERSION_EFFICIENCY"],
+      "unsure_policy": "use_default"
+    }
+  ],
+  "advice": [
+    "Use EcoLens's infrastructure amortization helper to spread capital equipment impacts across total lifetime kWh/MWh."
+  ]
+}
