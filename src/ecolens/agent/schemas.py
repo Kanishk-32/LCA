@@ -385,6 +385,7 @@ class AgentTurnRequest(BaseModel):
     data_mode: Optional[DataMode] = None
     plan_edit: Optional[PlanEdit] = None
     structure_edit: Optional[StructureEditRequest] = None
+    candidate: Optional[DbCandidate] = None
     diagram: Optional[ProjectDiagram] = None
 
 
@@ -396,6 +397,7 @@ class AgentTurnResponse(BaseModel):
     question: Optional[Question] = None
     diagram: Optional[ProjectDiagram] = None
     qa: Optional[QaSummary] = None
+    explanation: Optional[dict[str, Any]] = None
     done: bool = False
 
 

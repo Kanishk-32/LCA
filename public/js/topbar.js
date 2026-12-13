@@ -1,3 +1,4 @@
+import { toggleAgentPanel } from "./agent/agent-panel.js?v=20261211";
 import { api } from "./api.js?v=20261206";
 import { autoLayoutDiagram } from "./editor/layout.js?v=20261206";
 import { setLibraryTab } from "./editor/library-panel.js?v=20261206";
@@ -292,6 +293,12 @@ export function bindTopbarAndShortcuts(canvas, actions, onLibraryFilter) {
       tag === "TEXTAREA" ||
       tag === "SELECT" ||
       active?.getAttribute?.("contenteditable") === "true";
+
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      toggleAgentPanel();
+      return;
+    }
 
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
       if (isTyping || hasOpenModal()) return;

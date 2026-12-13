@@ -374,3 +374,27 @@ def desktop_dmg_url() -> str:
 def pack_download_url() -> str:
     """Optional remote HTTPS URL to fetch/cache a compact SQLite pack when none is bundled locally."""
     return _env("ECOLENS_PACK_URL") or ""
+
+
+# --- LCA Agent configuration ----------------------------------------------
+
+
+def agent_provider() -> str:
+    """Optional LLM provider ('none', 'anthropic', 'openai', or 'gemini')."""
+    raw = (_env("ECOLENS_AGENT_PROVIDER") or "none").strip().lower()
+    return raw if raw in {"none", "anthropic", "openai", "gemini"} else "none"
+
+
+def agent_model() -> str:
+    """Model identifier for optional LLM enhancement when provider != 'none'."""
+    return _env("ECOLENS_AGENT_MODEL") or ""
+
+
+def agent_max_turn_tokens() -> int:
+    """Maximum output token cap for optional LLM turn calls."""
+    return _env_int("ECOLENS_AGENT_MAX_TURN_TOKENS", 2000, minimum=256, maximum=16000)
+
+
+def agent_tool_timeout_seconds() -> int:
+    """Per-tool wall-clock budget keeping serverless turns well under 30s."""
+    return _env_int("ECOLENS_AGENT_TOOL_TIMEOUT_SECONDS", 8, minimum=1, maximum=25)

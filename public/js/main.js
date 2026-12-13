@@ -1,4 +1,5 @@
 import { createWorkspaceActions } from "./actions.js?v=20261206";
+import { initAgentPanel, toggleAgentPanel } from "./agent/agent-panel.js?v=20261211";
 import { initChecksToggle, renderChecksDock, runChecksNow, scheduleLiveCheck } from "./checks.js?v=20261206";
 import { initCursorFlow } from "./cursor-flow.js?v=20261206";
 import { FlowCanvas } from "./editor/canvas.js?v=20261206";
@@ -144,6 +145,22 @@ async function initApp() {
       canvas.fitToDiagram();
     }
     await runChecksNow();
+  }
+
+  const agentCtrl = initAgentPanel(canvas, actions, async () => {
+    await runChecksNow();
+  });
+  document.getElementById("btn-agent-toggle")?.addEventListener("click", () => agentCtrl?.toggle());
+
+  const params = new URLSearchParams(window.location.search);
+  const agentPrompt = params.get("prompt");
+  const agentMode = params.get("data_mode") === "no_database" ? "no_database" : "hybrid";
+  if (params.get("agent") === "1") {
+    if (agentPrompt && agentPrompt.trim()) {
+      agentCtrl?.startPrompt(agentPrompt.trim(), agentMode);
+    } else {
+      toggleAgentPanel(true);
+    }
   }
   window.__ECOLENS_READY__ = true;
 }
