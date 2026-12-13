@@ -804,6 +804,15 @@ async function initLanding() {
   btnImport?.addEventListener("click", () => fileInput?.click());
   btnMobileImport?.addEventListener("click", () => fileInput?.click());
 
+  document.getElementById("landing-agent-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const promptVal = document.getElementById("landing-agent-input")?.value?.trim() || "";
+    const noDb = document.getElementById("landing-agent-nodb")?.checked;
+    const modeParam = noDb ? "&data_mode=no_database" : "";
+    const promptParam = promptVal ? `&prompt=${encodeURIComponent(promptVal)}` : "";
+    window.location.href = `/app.html?agent=1${promptParam}${modeParam}`;
+  });
+
   fileInput?.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
     if (!file) return;

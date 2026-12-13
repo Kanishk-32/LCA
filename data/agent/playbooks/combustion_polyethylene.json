@@ -226,8 +226,8 @@
       { "id": "env_sink", "type": "environment", "name": "Environment", "stage": "grave" }
     ],
     "edges": [
-      { "from": "pe_waste_supply", "to": "collection_transport", "flow": "polyethylene_waste", "kind": "material", "unit": "kg", "formula": "PE_MASS", "source": "playbook:combustion_polyethylene@1", "data_type": "calculated" },
-      { "from": "collection_transport", "to": "incinerator", "flow": "polyethylene_waste", "kind": "material", "unit": "kg", "formula": "PE_MASS", "source": "playbook:combustion_polyethylene@1", "data_type": "calculated" },
+      { "from": "pe_waste_supply", "to": "collection_transport", "flow": "polyethylene_scrap", "kind": "material", "unit": "kg", "formula": "PE_MASS", "source": "playbook:combustion_polyethylene@1", "data_type": "calculated" },
+      { "from": "collection_transport", "to": "incinerator", "flow": "polyethylene_scrap", "kind": "material", "unit": "kg", "formula": "PE_MASS", "source": "playbook:combustion_polyethylene@1", "data_type": "calculated" },
       { "from": "collection_transport", "to": "env_sink", "flow": "co2_fossil", "kind": "emission", "amount": 4.75, "unit": "kg", "source": "starter:freight_transport (50 km x 1 t x 0.095 kg CO2/tkm)", "data_type": "generic" },
       { "from": "incinerator", "to": "env_sink", "flow": "co2_fossil", "kind": "emission", "unit": "kg", "formula": "PE_MASS * DRY_SHARE * C_FRACTION * OXIDATION_FRACTION * (44.01 / 12.011)", "source": "stoichiometry (C2H4)n", "data_type": "calculated" },
       { "from": "incinerator", "to": "env_sink", "flow": "nox", "kind": "emission", "amount": 0.45, "unit": "kg", "source": "playbook:combustion_polyethylene@1 BAT SCR estimate", "data_type": "generic" },

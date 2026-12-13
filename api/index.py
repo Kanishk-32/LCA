@@ -17,6 +17,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from ecolens.api.routes_agent import router as agent_router
 from ecolens.api.routes_analysis import router as analysis_router
 from ecolens.api.routes_calculation import router as calculation_router
 from ecolens.api.routes_databases import router as databases_router
@@ -53,6 +54,7 @@ app.include_router(library_router)
 app.include_router(calculation_router)
 app.include_router(analysis_router)
 app.include_router(databases_router)
+app.include_router(agent_router)
 
 _PUBLIC_DIR = Path(
     os.environ.get("ECOLENS_PUBLIC_DIR")

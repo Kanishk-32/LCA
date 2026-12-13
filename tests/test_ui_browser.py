@@ -610,3 +610,46 @@ def test_system_boundary_is_movable_and_resizable_in_browser(
     assert moved_new_b["x"] > new_b["x"]
     assert moved_new_b["y"] > new_b["y"]
     assert not browser.exceptions
+
+
+def test_lca_agent_docked_workflow_and_no_db_mode_in_browser(
+    live_server_url: str,
+    browser: _BrowserSession,
+) -> None:
+    """Landing quick launcher boots docked Agent panel in No DB mode, renders canvas, and runs edits cleanly."""
+    browser.goto(live_server_url)
+    browser.wait_for("document.querySelector('#landing-agent-form') !== null")
+
+    # Submit quick-launch prompt with No DB toggle checked from landing hero bar
+    browser.eval_js(
+        """(() => {
+          document.querySelector('#landing-agent-input').value = 'Build an LCA of a vertical mushroom farm';
+          document.querySelector('#landing-agent-nodb').checked = true;
+          document.querySelector('#btn-landing-agent').click();
+        })()"""
+    )
+
+    browser.wait_for("window.location.pathname.endsWith('/app.html') && window.__ECOLENS_READY__ === true")
+    browser.wait_for("document.querySelector('#workspace-grid.show-agent #agent-plan-card') !== null")
+
+    # Verify No Database mode is active cleanly
+    assert browser.eval_js("document.querySelector('#agent-mode-no-db').classList.contains('is-active')") is True
+
+    # Approve plan -> question appears -> fast-forward with Build structure now -> canvas + result card render
+    browser.eval_js("document.querySelector('#agent-plan-approve').click()")
+    browser.wait_for("document.querySelector('#agent-question-card') !== null")
+    browser.eval_js("document.querySelector('#agent-skip-build').click()")
+
+    browser.wait_for("document.querySelector('#agent-result-card') !== null")
+    browser.wait_for("document.querySelectorAll('#canvas-nodes-layer .flow-node').length >= 5")
+
+    grade_txt = browser.eval_js("document.querySelector('#agent-result-grade').textContent")
+    assert "Grade" in grade_txt
+
+    # Modify structure via docked chip (+ Recycling Credit)
+    before_nodes = browser.eval_js("document.querySelectorAll('#canvas-nodes-layer .flow-node').length")
+    browser.eval_js("document.querySelector('[data-agent-mod=\"add_credit\"]').click()")
+    browser.wait_for(f"document.querySelectorAll('#canvas-nodes-layer .flow-node').length > {before_nodes}")
+
+    assert not browser.exceptions
+

@@ -1,0 +1,339 @@
+from __future__ import annotations
+
+from typing import Optional
+
+from ecolens.agent import tools
+from ecolens.agent.schemas import AgentSession, PlaybookSpec, QaGateResult, QaSummary
+from ecolens.api.schemas import CalculateResponse
+from ecolens.data_io.library import load_background_lci
+from ecolens.databases import DatabaseStore
+from ecolens.graph import ValidationReport
+from ecolens.models import ProjectDiagram
+
+
+def _normalize_db_climate_unit(score: float, unit: str) -> float:
+    low = (unit or "").lower()
+    if "gram" in low or low == "g co2 eq":
+        return score / 1000.0
+    if "metric ton" in low or low.startswith("t "):
+        return score * 1000.0
+    return score
+
+
+def run_qa_gates(
+    session: AgentSession,
+    diagram: ProjectDiagram,
+    *,
+    playbook: Optional[PlaybookSpec] = None,
+    validation: Optional[ValidationReport] = None,
+    calculation: Optional[CalculateResponse] = None,
+    store: Optional[DatabaseStore] = None,
+    run_mc: bool = True,
+) -> QaSummary:
+    """Evaluate all 11 ISO-aligned quality & completeness gates and assign A/B/C/Blocked grade."""
+    gates: list[QaGateResult] = []
+    reasons: list[str] = []
+
+    val_report = validation or tools.validate_project(diagram)
+
+    # 1. G-VALID
+    error_issues = [i for i in val_report.issues if i.severity == "error"]
+    gates.append(
+        QaGateResult(
+            id="G-VALID",
+            status="pass" if val_report.valid else "fail",
+            message="Graph passes structural and validation rules."
+            if val_report.valid
+            else f"{len(error_issues)} blocking error(s): {error_issues[0].message}",
+            details={"errors": [i.code for i in error_issues]},
+        )
+    )
+    if not val_report.valid:
+        reasons.append("Critical validation errors block calculation.")
+
+    # 2. G-BALANCE
+    bal_issues = [i for i in val_report.issues if i.code in {"mass_balance_mismatch", "energy_balance_mismatch"}]
+    gates.append(
+        QaGateResult(
+            id="G-BALANCE",
+            status="pass" if not bal_issues else "warn",
+            message="Mass and energy balances within tolerance."
+            if not bal_issues
+            else "; ".join(i.message for i in bal_issues[:2]),
+        )
+    )
+
+    # 3. G-UNITS
+    unit_issues = [
+        i for i in val_report.issues if i.code in {"invalid_unit", "incompatible_flow_units", "incompatible_method_unit", "invalid_functional_unit"}
+    ]
+    gates.append(
+        QaGateResult(
+            id="G-UNITS",
+            status="pass" if not unit_issues else "fail",
+            message="All flow, method, and functional units are compatible." if not unit_issues else unit_issues[0].message,
+        )
+    )
+
+    # 4. G-FU
+    fu_issues = [
+        i for i in val_report.issues if i.code in {"no_steps_in_scope", "missing_functional_unit_node", "unlinked_product", "functional_unit_mismatch"}
+    ]
+    gates.append(
+        QaGateResult(
+            id="G-FU",
+            status="pass" if not fu_issues else "fail",
+            message="Functional unit node is connected inside active scope." if not fu_issues else fu_issues[0].message,
+        )
+    )
+
+    # 5. G-SOLVE
+    calc_res = calculation
+    solve_err: Optional[str] = None
+    if calc_res is None and val_report.valid:
+        try:
+            calc_res = tools.calculate_project(diagram)
+        except Exception as exc:
+            solve_err = str(exc)
+
+    if calc_res is not None:
+        gates.append(
+            QaGateResult(
+                id="G-SOLVE",
+                status="pass",
+                message=f"Solved cleanly: {calc_res.result.solution.total_impact:.4g} {calc_res.result.solution.impact_unit}.",
+                details={
+                    "total_impact": calc_res.result.solution.total_impact,
+                    "impact_per_unit": calc_res.result.impact_per_unit,
+                    "unit": calc_res.result.solution.impact_unit,
+                },
+            )
+        )
+    else:
+        gates.append(
+            QaGateResult(
+                id="G-SOLVE",
+                status="fail",
+                message=solve_err or "Cannot solve because validation failed.",
+            )
+        )
+        reasons.append(solve_err or "Calculation blocked.")
+
+    # 6. G-COMPLETE (missing characterization factor check via report_missing_factors)
+    completeness_pct = 100.0
+    non_climate_criteria = {"nox", "sox", "pm", "hcl_air", "hf_air", "mercury_air", "cyanide_water", "dioxins_air"}
+    if calc_res is not None:
+        mf = tools.check_missing_factors(diagram)
+        completeness_pct = round(float(mf.completeness_pct), 1)
+        all_missing = [item.flow_id for item in mf.missing_flows]
+        relevant_missing = (
+            [fid for fid in all_missing if fid not in non_climate_criteria]
+            if diagram.project.method == "gwp100_ar6"
+            else all_missing
+        )
+        if relevant_missing:
+            gates.append(
+                QaGateResult(
+                    id="G-COMPLETE",
+                    status="warn",
+                    message=f"{len(relevant_missing)} emission flow(s) uncharacterized in {diagram.project.method}: {', '.join(relevant_missing[:4])}.",
+                    details={"uncharacterized": all_missing, "coverage_pct": completeness_pct},
+                )
+            )
+            reasons.append("Uncharacterized emission flows score 0 under selected LCIA method.")
+        elif all_missing:
+            gates.append(
+                QaGateResult(
+                    id="G-COMPLETE",
+                    status="pass",
+                    message=(
+                        f"{mf.characterized_count} GHG flow(s) characterized; non-GHG pollutants "
+                        f"({', '.join(all_missing[:4])}) tracked separately (switch method to ef_3_1 to score)."
+                    ),
+                    details={"uncharacterized": all_missing, "coverage_pct": completeness_pct},
+                )
+            )
+        else:
+            gates.append(
+                QaGateResult(
+                    id="G-COMPLETE",
+                    status="pass",
+                    message=f"100% of {mf.characterized_count} biosphere flow(s) characterized.",
+                    details={"coverage_pct": 100.0},
+                )
+            )
+    else:
+        gates.append(QaGateResult(id="G-COMPLETE", status="na", message="Skipped because model did not solve."))
+        completeness_pct = 0.0
+
+    # 7. G-BACKGROUND (upstream burden coverage for source nodes)
+    bg_keys = set(load_background_lci().keys())
+    uncovered_sources: list[str] = []
+    for node in diagram.nodes:
+        if node.type != "source":
+            continue
+        if session.data_mode == "hybrid" and node.sub_diagram is not None:
+            continue
+        out_edges = [e for e in diagram.edges if e.source_node == node.id]
+        if any(e.flow in bg_keys for e in out_edges):
+            continue
+        if any(e.kind == "emission" for e in out_edges):
+            continue
+        # If linked process outputs explicit emissions, note generic feedstock upstream gap clearly
+        uncovered_sources.append(node.name)
+
+    if uncovered_sources:
+        gates.append(
+            QaGateResult(
+                id="G-BACKGROUND",
+                status="warn",
+                message=(
+                    "Custom feedstock supply without background LCI upstream factor: "
+                    + ", ".join(uncovered_sources[:3])
+                    + (" (link a database provider or add upstream emissions)." if session.data_mode == "hybrid" else " (modeled strictly from foreground inputs).")
+                ),
+                details={"uncovered_sources": uncovered_sources},
+            )
+        )
+        reasons.append("One or more raw material inputs have no upstream background LCI factor.")
+    else:
+        gates.append(
+            QaGateResult(
+                id="G-BACKGROUND",
+                status="pass",
+                message="All energy, transport, and utility inputs carry starter/DB upstream burdens.",
+            )
+        )
+
+    # 8. G-SANITY (playbook sanity bands when defined)
+    if calc_res is not None and playbook is not None and playbook.sanity_bands:
+        band = playbook.sanity_bands[0]
+        if "gross" in band.basis.lower():
+            fu_amt = max(1e-9, float(calc_res.result.functional_unit_amount))
+            gross_total = sum(b.impact for b in calc_res.result.contributions.by_box if b.impact > 0.0)
+            per_unit = gross_total / fu_amt
+        else:
+            per_unit = float(calc_res.result.impact_per_unit)
+        in_band = band.min <= per_unit <= band.max
+        gates.append(
+            QaGateResult(
+                id="G-SANITY",
+                status="pass" if in_band else "warn",
+                message=(
+                    f"Per-FU impact {per_unit:.4g} {band.unit} is within expected range [{band.min:g}, {band.max:g}] ({band.basis})."
+                    if in_band
+                    else f"Per-FU impact {per_unit:.4g} {band.unit} lies outside reference range [{band.min:g}, {band.max:g}]; verify inputs."
+                ),
+                details={"per_unit": per_unit, "min": band.min, "max": band.max},
+            )
+        )
+        if not in_band:
+            reasons.append("Result falls outside documented sanity band.")
+    else:
+        gates.append(
+            QaGateResult(
+                id="G-SANITY",
+                status="na",
+                message="No preset literature band defined for custom product model.",
+            )
+        )
+
+    # 9. G-XCHECK (STRICTLY N/A when data_mode == "no_database")
+    if session.data_mode == "no_database":
+        gates.append(
+            QaGateResult(
+                id="G-XCHECK",
+                status="na",
+                message="Skipped (N/A) because session data_mode is 'no_database'.",
+            )
+        )
+    elif calc_res is not None and session.selected_db_ref is not None:
+        try:
+            ref = session.selected_db_ref
+            db_sol = tools.solve_db_reference(
+                ref.db_id,
+                ref.process_id,
+                lcia_method_id="EF v3.1",
+                amount=1.0,
+                data_mode=session.data_mode,
+                store=store,
+            )
+            climate_cat = next(
+                (c for c in db_sol.category_scores if "climate change" in c.category.lower()),
+                db_sol.category_scores[0] if db_sol.category_scores else None,
+            )
+            if climate_cat is not None:
+                db_per_unit = _normalize_db_climate_unit(climate_cat.total_impact, climate_cat.unit)
+                tol = playbook.crosscheck.tolerance_pct if (playbook and playbook.crosscheck) else 35.0
+                model_val = float(calc_res.result.impact_per_unit)
+                diff_pct = (abs(model_val - db_per_unit) / max(1e-9, abs(db_per_unit))) * 100.0
+                gates.append(
+                    QaGateResult(
+                        id="G-XCHECK",
+                        status="pass" if diff_pct <= tol else "warn",
+                        message=f"Model {model_val:.4g} vs DB '{ref.name}' {db_per_unit:.4g} kg CO2e (delta {diff_pct:.1f}%, tol {tol:g}%).",
+                        details={"db_value": db_per_unit, "model_value": model_val, "delta_pct": round(diff_pct, 2)},
+                    )
+                )
+            else:
+                gates.append(QaGateResult(id="G-XCHECK", status="na", message="No matching climate category in DB method."))
+        except Exception as exc:
+            gates.append(QaGateResult(id="G-XCHECK", status="na", message=f"DB cross-check skipped ({exc})."))
+    else:
+        gates.append(QaGateResult(id="G-XCHECK", status="na", message="No confirmed DB anchor linked."))
+
+    # 10. G-UNCERT (Monte Carlo fixed-seed CV)
+    cv_pct: Optional[float] = None
+    if calc_res is not None and run_mc:
+        try:
+            mc = tools.project_uncertainty(diagram, iterations=100, seed=42)
+            cv_pct = round(float(mc.cv_pct), 2)
+            gates.append(
+                QaGateResult(
+                    id="G-UNCERT",
+                    status="pass" if cv_pct < 35.0 else "warn",
+                    message=f"Monte Carlo mean {mc.mean:.4g} (p5={mc.p5:.4g}, p95={mc.p95:.4g}, CV={cv_pct:.1f}%).",
+                    details={"mean": mc.mean, "p5": mc.p5, "p95": mc.p95, "cv_pct": cv_pct},
+                )
+            )
+        except Exception as exc:
+            gates.append(QaGateResult(id="G-UNCERT", status="warn", message=f"Uncertainty check incomplete: {exc}"))
+    else:
+        gates.append(QaGateResult(id="G-UNCERT", status="na", message="Monte Carlo uncertainty not executed."))
+
+    # 11. G-PROV (100% provenance source + data_type)
+    missing_prov = [e.flow for e in diagram.edges if not e.source or not e.data_type]
+    gates.append(
+        QaGateResult(
+            id="G-PROV",
+            status="pass" if not missing_prov else "warn",
+            message="All flows carry provenance source and data_type."
+            if not missing_prov
+            else f"{len(missing_prov)} edge(s) missing source/data_type.",
+        )
+    )
+    if missing_prov:
+        reasons.append("Some flows lack explicit provenance metadata.")
+
+    # Assign final confidence grade
+    if any(g.status == "fail" for g in gates) or not val_report.valid or calc_res is None:
+        grade = "Blocked"
+    else:
+        high_assumptions = sum(1 for a in session.assumptions if a.effect == "high")
+        has_bg_warn = any(g.id == "G-BACKGROUND" and g.status == "warn" for g in gates)
+        has_complete_warn = any(g.id == "G-COMPLETE" and g.status == "warn" for g in gates)
+        has_sanity_warn = any(g.id == "G-SANITY" and g.status == "warn" for g in gates)
+        if has_complete_warn or has_bg_warn or has_sanity_warn or high_assumptions >= 2:
+            grade = "C"
+        elif high_assumptions >= 1 or (cv_pct is not None and cv_pct >= 15.0) or missing_prov:
+            grade = "B"
+        else:
+            grade = "A"
+
+    return QaSummary(
+        valid=val_report.valid and calc_res is not None,
+        completeness_pct=completeness_pct,
+        grade=grade,  # type: ignore[arg-type]
+        reasons=reasons,
+        gates=gates,
+    )

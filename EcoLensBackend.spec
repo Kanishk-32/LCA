@@ -7,7 +7,7 @@ from PyInstaller.utils.hooks import collect_all
 
 datas = []
 binaries = []
-hiddenimports = ['api.index', 'ecolens.api.routes_analysis', 'ecolens.api.routes_calculation', 'ecolens.api.routes_databases', 'ecolens.api.routes_library']
+hiddenimports = ['api.index', 'ecolens.api.routes_agent', 'ecolens.api.routes_analysis', 'ecolens.api.routes_calculation', 'ecolens.api.routes_databases', 'ecolens.api.routes_library']
 hiddenimports += collect_submodules('ecolens')
 
 # Bundle the data library so a frozen backend is not dependent on the repo checkout.

@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/css/base.css?v=20261209" />
   <link rel="stylesheet" href="/css/components.css?v=20261209b" />
   <link rel="stylesheet" href="/css/landing.css?v=20261209b" />
+  <link rel="stylesheet" href="/css/agent.css?v=20261211" />
 </head>
 <body class="landing-redesign">
   <!-- Minimal Editorial Top Navigation -->
@@ -126,6 +127,22 @@
           </button>
           <a class="el-btn el-btn-outline-dark" href="#how-it-works">Explore How It Works</a>
         </div>
+
+        <form class="landing-agent-bar" id="landing-agent-form" aria-label="Ask LCA Agent quick launcher">
+          <input
+            class="landing-agent-input"
+            id="landing-agent-input"
+            type="text"
+            placeholder="Describe any product or process (e.g. gold mining, algae film, mushroom farm)..."
+          />
+          <label class="landing-agent-nodb" title="Build strictly from your inputs without database lookups">
+            <input id="landing-agent-nodb" type="checkbox" />
+            <span>No DB</span>
+          </label>
+          <button class="el-btn el-btn-sm el-btn-emerald" id="btn-landing-agent" type="submit">
+            Ask LCA Agent →
+          </button>
+        </form>
 
         <div class="hero-utility-bar">
           <div class="hero-workspace-pills">

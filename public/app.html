@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/css/layout.css?v=20261206" />
   <link rel="stylesheet" href="/css/components.css?v=20261209b" />
   <link rel="stylesheet" href="/css/editor.css?v=20261208" />
+  <link rel="stylesheet" href="/css/agent.css?v=20261211" />
   <link rel="stylesheet" href="/css/print.css?v=20261206" />
 </head>
 <body class="app-shell">
@@ -45,6 +46,8 @@
       <button id="total-result-pill" class="total-result-pill hidden" type="button" title="View full calculation breakdown">
         Total: —
       </button>
+      <span id="agent-grade-badge" class="agent-grade-badge hidden" title="LCA Agent confidence grade"></span>
+      <button id="btn-agent-toggle" class="btn btn-sm agent-btn-accent" type="button" title="Open guided LCA Agent (Ctrl/Cmd+K)">Ask LCA Agent</button>
       <button id="btn-theme-toggle" class="btn btn-sm" type="button" title="Switch to Light Mode">☀ Light</button>
       <button id="btn-databases" class="btn btn-sm" type="button" title="Browse EcoSpold / openLCA databases and solve product systems">Databases</button>
       <button id="btn-check" class="btn btn-sm" type="button">Check</button>
@@ -143,6 +146,8 @@
       </div>
       <div class="panel-scroll" id="properties-panel"></div>
     </aside>
+
+    <aside class="agent-dock" id="agent-dock" aria-label="EcoLens LCA Agent"></aside>
   </div>
 
   <footer class="checks-dock">
