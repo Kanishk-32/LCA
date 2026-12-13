@@ -630,6 +630,8 @@ def test_lca_agent_docked_workflow_and_no_db_mode_in_browser(
     )
 
     browser.wait_for("window.location.pathname.endsWith('/app.html') && window.__ECOLENS_READY__ === true")
+    search = browser.eval_js("window.location.search")
+    assert "agent=1" in search and "data_mode=no_database" in search
     browser.wait_for("document.querySelector('#workspace-grid.show-agent #agent-plan-card') !== null")
 
     # Verify No Database mode is active cleanly

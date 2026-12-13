@@ -128,15 +128,17 @@
           <a class="el-btn el-btn-outline-dark" href="#how-it-works">Explore How It Works</a>
         </div>
 
-        <form class="landing-agent-bar" id="landing-agent-form" aria-label="Ask LCA Agent quick launcher">
+        <form class="landing-agent-bar" id="landing-agent-form" action="/app.html" method="get" aria-label="Ask LCA Agent quick launcher">
+          <input type="hidden" name="agent" value="1" />
           <input
             class="landing-agent-input"
             id="landing-agent-input"
+            name="prompt"
             type="text"
             placeholder="Describe any product or process (e.g. gold mining, algae film, mushroom farm)..."
           />
           <label class="landing-agent-nodb" title="Build strictly from your inputs without database lookups">
-            <input id="landing-agent-nodb" type="checkbox" />
+            <input id="landing-agent-nodb" name="data_mode" value="no_database" type="checkbox" />
             <span>No DB</span>
           </label>
           <button class="el-btn el-btn-sm el-btn-emerald" id="btn-landing-agent" type="submit">
