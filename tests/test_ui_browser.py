@@ -327,6 +327,10 @@ def test_landing_page_loads_structures_and_templates_in_browser(
     assert has_demo_cta is True
     browser.wait_for("Boolean(document.querySelector('.site-brand-mark img')?.complete)")
     assert browser.eval_js("document.querySelector('.site-brand-mark img')?.naturalWidth > 0") is True
+    assert browser.eval_js("Boolean(document.querySelector('#btn-download-dmg') && document.querySelector('#btn-download-win'))") is True
+    browser.click("#tab-install-win")
+    assert browser.eval_js("!document.querySelector('#install-steps-win').classList.contains('hidden')") is True
+    assert browser.eval_js("document.querySelector('#install-steps-mac').classList.contains('hidden')") is True
     assert not browser.exceptions
 
 

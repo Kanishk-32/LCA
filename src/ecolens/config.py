@@ -342,14 +342,8 @@ def water_density_kg_per_m3() -> float:
 # --- Desktop installer distribution ---------------------------------------
 
 
-def desktop_dmg_filename() -> str:
-    """Filename shown for the macOS Apple Silicon DMG download."""
-    return _env("ECOLENS_DMG_FILENAME") or "EcoLens-0.1.0-arm64.dmg"
-
-
-def desktop_dmg_path() -> Optional[Path]:
-    """Return local path to the built macOS DMG installer when present on disk."""
-    filename = desktop_dmg_filename()
+def _desktop_artifact_path(filename: str) -> Optional[Path]:
+    """Return local path to a built desktop installer under desktop/dist/ when present."""
     candidates = [
         get_data_dir().parent / "desktop" / "dist" / filename,
         Path(__file__).resolve().parents[2] / "desktop" / "dist" / filename,
@@ -361,14 +355,44 @@ def desktop_dmg_path() -> Optional[Path]:
     return None
 
 
-def desktop_dmg_url() -> str:
-    """Download URL for the standalone macOS DMG installer."""
-    explicit = _env("ECOLENS_DMG_URL")
+def _desktop_artifact_url(env_var: str, local_path: Optional[Path], route_path: str) -> str:
+    """Resolve download URL from environment override or local desktop installer route."""
+    explicit = _env(env_var)
     if explicit:
         return explicit
-    if desktop_dmg_path() is not None:
-        return "/api/downloads/desktop-dmg"
+    if local_path is not None:
+        return route_path
     return ""
+
+
+def desktop_dmg_filename() -> str:
+    """Filename shown for the macOS Apple Silicon DMG download."""
+    return _env("ECOLENS_DMG_FILENAME") or "EcoLens-0.1.0-arm64.dmg"
+
+
+def desktop_dmg_path() -> Optional[Path]:
+    """Return local path to the built macOS DMG installer when present on disk."""
+    return _desktop_artifact_path(desktop_dmg_filename())
+
+
+def desktop_dmg_url() -> str:
+    """Download URL for the standalone macOS DMG installer."""
+    return _desktop_artifact_url("ECOLENS_DMG_URL", desktop_dmg_path(), "/api/downloads/desktop-dmg")
+
+
+def desktop_win_filename() -> str:
+    """Filename shown for the Windows x64 NSIS installer download."""
+    return _env("ECOLENS_WIN_FILENAME") or "EcoLens-0.1.0-win-x64.exe"
+
+
+def desktop_win_path() -> Optional[Path]:
+    """Return local path to the built Windows EXE installer when present on disk."""
+    return _desktop_artifact_path(desktop_win_filename())
+
+
+def desktop_win_url() -> str:
+    """Download URL for the standalone Windows EXE installer."""
+    return _desktop_artifact_url("ECOLENS_WIN_URL", desktop_win_path(), "/api/downloads/desktop-win")
 
 
 def pack_download_url() -> str:

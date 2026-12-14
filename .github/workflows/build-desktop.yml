@@ -1,0 +1,145 @@
+name: Build Desktop Installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      pack_url:
+        description: "Optional HTTPS URL to ecolens_pack.sqlite.gz to bundle into the installers"
+        required: false
+        default: ""
+  push:
+    branches:
+      - "main"
+    paths:
+      - "api/**"
+      - "src/**"
+      - "public/**"
+      - "data/starter/**"
+      - "data/templates/**"
+      - "data/agent/**"
+      - "docs/**"
+      - "desktop/**"
+      - "EcoLensBackend.spec"
+      - "requirements.txt"
+      - ".github/workflows/build-desktop.yml"
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows x64 (.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install Python & PyInstaller dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Prepare optional database pack directory
+        shell: pwsh
+        env:
+          INPUT_PACK_URL: ${{ inputs.pack_url }}
+          SECRET_PACK_URL: ${{ secrets.ECOLENS_PACK_URL }}
+        run: |
+          New-Item -ItemType Directory -Force -Path data/packs | Out-Null
+          $packUrl = if ($env:INPUT_PACK_URL) { $env:INPUT_PACK_URL } else { $env:SECRET_PACK_URL }
+          if ($packUrl) {
+            Invoke-WebRequest -Uri $packUrl -OutFile "data/packs/ecolens_pack.sqlite.gz"
+          }
+
+      - name: Build Windows PyInstaller backend
+        shell: pwsh
+        run: |
+          pyinstaller --clean --noconfirm --workpath desktop/build/pyinstaller --distpath desktop/backend-dist EcoLensBackend.spec
+
+      - name: Package Windows NSIS installer
+        working-directory: desktop
+        run: |
+          npm ci
+          npm run check
+          npm run build:win
+
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ecolens-windows-x64
+          path: desktop/dist/*.exe
+
+      - name: Attach Windows installer to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: desktop/dist/*.exe
+
+  build-macos:
+    name: macOS (.dmg)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install Python & PyInstaller dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Prepare optional database pack directory
+        env:
+          INPUT_PACK_URL: ${{ inputs.pack_url }}
+          SECRET_PACK_URL: ${{ secrets.ECOLENS_PACK_URL }}
+        run: |
+          mkdir -p data/packs
+          pack_url="${INPUT_PACK_URL:-$SECRET_PACK_URL}"
+          if [ -n "$pack_url" ]; then
+            curl -fL "$pack_url" -o data/packs/ecolens_pack.sqlite.gz
+          fi
+
+      - name: Build macOS PyInstaller backend
+        run: |
+          pyinstaller --clean --noconfirm --workpath desktop/build/pyinstaller --distpath desktop/backend-dist EcoLensBackend.spec
+
+      - name: Package macOS DMG installer
+        working-directory: desktop
+        run: |
+          npm ci
+          npm run check
+          npm run build:mac
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ecolens-macos
+          path: desktop/dist/*.dmg
+
+      - name: Attach macOS DMG to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: desktop/dist/*.dmg

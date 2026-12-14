@@ -61,6 +61,8 @@ def read_runtime_config() -> dict[str, Any]:
         "pack_max_depth": config.default_pack_max_depth(),
         "desktop_dmg_filename": config.desktop_dmg_filename(),
         "desktop_dmg_url": config.desktop_dmg_url(),
+        "desktop_win_filename": config.desktop_win_filename(),
+        "desktop_win_url": config.desktop_win_url(),
     }
 
 
@@ -156,20 +158,41 @@ def api_get_glossary() -> list[dict[str, str]]:
     return entries
 
 
+def _serve_desktop_download(
+    local_path: Optional[Path],
+    remote_url: str,
+    media_type: str,
+    missing_detail: str,
+) -> Any:
+    """Serve a locally built desktop installer or redirect to a configured remote release URL."""
+    if local_path is not None:
+        return FileResponse(
+            path=str(local_path),
+            filename=local_path.name,
+            media_type=media_type,
+        )
+    if remote_url and remote_url.startswith(("http://", "https://")):
+        return RedirectResponse(url=remote_url, status_code=302)
+    raise HTTPException(status_code=404, detail=missing_detail)
+
+
 @router.get("/api/downloads/desktop-dmg")
 def api_download_desktop_dmg() -> Any:
     """Serve the built local macOS DMG installer or redirect to ECOLENS_DMG_URL."""
-    dmg_path = config.desktop_dmg_path()
-    if dmg_path is not None:
-        return FileResponse(
-            path=str(dmg_path),
-            filename=dmg_path.name,
-            media_type="application/x-apple-diskimage",
-        )
-    dmg_url = config.desktop_dmg_url()
-    if dmg_url and dmg_url.startswith(("http://", "https://")):
-        return RedirectResponse(url=dmg_url, status_code=302)
-    raise HTTPException(
-        status_code=404,
-        detail="Desktop DMG installer is not available on this host. Set ECOLENS_DMG_URL or build desktop/dist/*.dmg.",
+    return _serve_desktop_download(
+        local_path=config.desktop_dmg_path(),
+        remote_url=config.desktop_dmg_url(),
+        media_type="application/x-apple-diskimage",
+        missing_detail="Desktop DMG installer is not available on this host. Set ECOLENS_DMG_URL or build desktop/dist/*.dmg.",
+    )
+
+
+@router.get("/api/downloads/desktop-win")
+def api_download_desktop_win() -> Any:
+    """Serve the built local Windows EXE installer or redirect to ECOLENS_WIN_URL."""
+    return _serve_desktop_download(
+        local_path=config.desktop_win_path(),
+        remote_url=config.desktop_win_url(),
+        media_type="application/vnd.microsoft.portable-executable",
+        missing_detail="Windows EXE installer is not available on this host. Set ECOLENS_WIN_URL or build desktop/dist/*.exe.",
     )

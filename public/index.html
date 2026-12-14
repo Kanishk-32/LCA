@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="/assets/logo-192.png" />
   <link rel="stylesheet" href="/css/base.css?v=20261209" />
   <link rel="stylesheet" href="/css/components.css?v=20261209b" />
-  <link rel="stylesheet" href="/css/landing.css?v=20261209b" />
+  <link rel="stylesheet" href="/css/landing.css?v=20261214" />
   <link rel="stylesheet" href="/css/agent.css?v=20261211" />
 </head>
 <body class="landing-redesign">
@@ -60,7 +60,7 @@
     <a class="mobile-drawer-link" href="#starting-structures">Structures <span>↗</span></a>
     <a class="mobile-drawer-link" href="#how-it-works">How It Works <span>↗</span></a>
     <a class="mobile-drawer-link" href="#starter-templates">Examples <span>↗</span></a>
-    <a class="mobile-drawer-link" href="#desktop-app" data-desktop-hide>Desktop App (.dmg) <span>↗</span></a>
+    <a class="mobile-drawer-link" href="#desktop-app" data-desktop-hide>Desktop App (.dmg / .exe) <span>↗</span></a>
     <button class="mobile-drawer-link" id="btn-mobile-glossary" type="button">Glossary <span>↗</span></button>
     <button class="mobile-drawer-link" id="btn-mobile-import" type="button">Import JSON <span>↗</span></button>
     <a class="el-btn el-btn-lime" style="margin-top: 8px;" href="/app.html">Open Editor →</a>
@@ -601,11 +601,11 @@
       <div class="el-container desktop-download-grid">
         <div class="reveal">
           <span class="el-eyebrow">Desktop Application</span>
-          <h2 class="el-h2">Install ECO Lens on macOS</h2>
+          <h2 class="el-h2">Install ECO Lens on macOS &amp; Windows</h2>
           <p class="el-lead" style="color: var(--el-on-light-muted);">
             Run ECO Lens natively as a standalone desktop app with its bundled Python LCA solver, zero browser tab limits, and local storage for full EcoSpold v1 &amp; openLCA databases.
           </p>
-          <div style="margin-top: 26px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px;">
+          <div class="desktop-download-actions">
             <a
               class="el-btn el-btn-emerald"
               id="btn-download-dmg"
@@ -615,16 +615,31 @@
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               Download for macOS (.dmg)
             </a>
+            <a
+              class="el-btn el-btn-outline-light"
+              id="btn-download-win"
+              href="/api/downloads/desktop-win"
+              download="EcoLens-0.1.0-win-x64.exe"
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Download for Windows (.exe)
+            </a>
+          </div>
+          <div class="desktop-meta-stack">
             <span class="el-mono-pill" id="dmg-meta-label">macOS Apple Silicon (arm64) · EcoLens-0.1.0-arm64.dmg</span>
+            <span class="el-mono-pill" id="win-meta-label">Windows x64 (NSIS) · EcoLens-0.1.0-win-x64.exe</span>
           </div>
         </div>
 
         <div class="desktop-install-card reveal reveal-delay-1">
           <div class="desktop-install-head">
-            <span class="el-badge">Quick Install Guide</span>
+            <div class="desktop-os-tabs" role="tablist" aria-label="Desktop install instructions">
+              <button class="desktop-os-tab is-active" id="tab-install-mac" type="button" role="tab" aria-selected="true" aria-controls="install-steps-mac">macOS (.dmg)</button>
+              <button class="desktop-os-tab" id="tab-install-win" type="button" role="tab" aria-selected="false" aria-controls="install-steps-win">Windows (.exe)</button>
+            </div>
             <span class="el-mono-pill">Standalone · No Python setup needed</span>
           </div>
-          <ol class="desktop-install-steps">
+          <ol class="desktop-install-steps" id="install-steps-mac" role="tabpanel" aria-labelledby="tab-install-mac">
             <li>
               <strong>1. Open the Disk Image</strong>
               <span>Double-click <code id="dmg-file-inline">EcoLens-0.1.0-arm64.dmg</code> and drag <strong>EcoLens.app</strong> into your <strong>Applications</strong> folder.</span>
@@ -636,6 +651,20 @@
             <li>
               <strong>3. Add Full LCA Databases Locally</strong>
               <span>Place <code>.zip</code> or <code>.zolca</code> archives inside your EcoLens desktop data folder to browse and solve full supply chains offline.</span>
+            </li>
+          </ol>
+          <ol class="desktop-install-steps hidden" id="install-steps-win" role="tabpanel" aria-labelledby="tab-install-win">
+            <li>
+              <strong>1. Run the Windows Installer</strong>
+              <span>Double-click <code id="win-file-inline">EcoLens-0.1.0-win-x64.exe</code> to install <strong>EcoLens</strong> with Start Menu &amp; Desktop shortcuts.</span>
+            </li>
+            <li>
+              <strong>2. Allow Unsigned App (First Launch)</strong>
+              <span>If Windows SmartScreen prompts on first launch, click <strong>More info → Run anyway</strong> to start the bundled solver.</span>
+            </li>
+            <li>
+              <strong>3. Add Full LCA Databases Locally</strong>
+              <span>Place <code>.zip</code> or <code>.zolca</code> archives inside <code>%APPDATA%\ecolens-desktop\data\databases</code> to solve full supply chains offline.</span>
             </li>
           </ol>
         </div>
@@ -672,6 +701,13 @@
               href="/api/downloads/desktop-dmg"
               download="EcoLens-0.1.0-arm64.dmg"
             >Download macOS (.dmg)</a>
+            <a
+              class="el-btn el-btn-outline-dark"
+              id="btn-cta-win"
+              data-desktop-hide
+              href="/api/downloads/desktop-win"
+              download="EcoLens-0.1.0-win-x64.exe"
+            >Download Windows (.exe)</a>
           </div>
         </div>
 
@@ -686,6 +722,6 @@
     </section>
   </main>
 
-  <script type="module" src="/js/landing.js?v=20261209b"></script>
+  <script type="module" src="/js/landing.js?v=20261214"></script>
 </body>
 </html>

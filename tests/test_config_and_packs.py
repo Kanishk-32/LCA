@@ -143,3 +143,38 @@ def test_data_version_without_starter_files(tmp_path: Path, monkeypatch: pytest.
 
     monkeypatch.setattr(stamp_module, "_find_starter_data_dir", lambda: None)
     assert stamp_module.compute_data_version() == "starter-unavailable"
+
+
+def test_desktop_installer_config_and_download_routes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from fastapi.testclient import TestClient
+
+    from api.index import app
+
+    for key in ("ECOLENS_DMG_URL", "ECOLENS_DMG_FILENAME", "ECOLENS_WIN_URL", "ECOLENS_WIN_FILENAME"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(config, "_desktop_artifact_path", lambda _filename: None)
+
+    assert config.desktop_dmg_filename() == "EcoLens-0.1.0-arm64.dmg"
+    assert config.desktop_win_filename() == "EcoLens-0.1.0-win-x64.exe"
+
+    client = TestClient(app)
+    cfg = client.get("/api/config").json()
+    assert cfg["desktop_dmg_filename"] == "EcoLens-0.1.0-arm64.dmg"
+    assert cfg["desktop_win_filename"] == "EcoLens-0.1.0-win-x64.exe"
+    assert client.get("/api/downloads/desktop-win").status_code == 404
+
+    monkeypatch.setenv("ECOLENS_WIN_URL", "https://example.com/EcoLens-0.1.0-win-x64.exe")
+    redirect_resp = client.get("/api/downloads/desktop-win", follow_redirects=False)
+    assert redirect_resp.status_code == 302
+    assert redirect_resp.headers["location"] == "https://example.com/EcoLens-0.1.0-win-x64.exe"
+
+    fake_exe = tmp_path / "EcoLens-0.1.0-win-x64.exe"
+    fake_exe.write_bytes(b"MZ-test-installer")
+    monkeypatch.delenv("ECOLENS_WIN_URL", raising=False)
+    monkeypatch.setattr(config, "_desktop_artifact_path", lambda name: fake_exe if name.endswith(".exe") else None)
+    assert config.desktop_win_url() == "/api/downloads/desktop-win"
+    file_resp = client.get("/api/downloads/desktop-win")
+    assert file_resp.status_code == 200
+    assert file_resp.content == b"MZ-test-installer"

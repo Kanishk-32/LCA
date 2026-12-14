@@ -13,7 +13,8 @@
     "pack": "electron-builder --dir",
     "dist": "electron-builder",
     "build:mac": "electron-builder --mac dmg",
-    "build:win": "electron-builder --win nsis"
+    "build:win": "electron-builder --win nsis",
+    "build:win:full": "npm run build:backend && npm run build:win"
   },
   "devDependencies": {
     "electron": "^35.1.5",
@@ -30,7 +31,8 @@
       "main.js",
       "preload.js",
       "package.json",
-      "assets/icon.png"
+      "assets/icon.png",
+      "assets/icon.ico"
     ],
     "extraResources": [
       {
@@ -83,10 +85,24 @@
       ]
     },
     "win": {
-      "icon": "assets/icon.png",
+      "icon": "assets/icon.ico",
+      "artifactName": "${productName}-${version}-win-${arch}.${ext}",
       "target": [
-        "nsis"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "EcoLens"
     },
     "linux": {
       "icon": "assets/icon.png",

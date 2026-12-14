@@ -1,7 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 import os
 
-from PyInstaller.building.datastruct import Tree
 from PyInstaller.utils.hooks import collect_submodules
 from PyInstaller.utils.hooks import collect_all
 
@@ -14,7 +13,7 @@ hiddenimports += collect_submodules('ecolens')
 for _data_subdir in ('starter', 'templates', 'agent', 'packs'):
     _data_path = os.path.join('data', _data_subdir)
     if os.path.isdir(_data_path):
-        datas += Tree(_data_path, prefix=f'data/{_data_subdir}')
+        datas.append((_data_path, f'data/{_data_subdir}'))
 
 tmp_ret = collect_all('uvicorn')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
@@ -59,6 +58,7 @@ exe = EXE(
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
+    icon='desktop/assets/icon.ico' if (os.name == 'nt' and os.path.isfile('desktop/assets/icon.ico')) else None,
     codesign_identity=None,
     entitlements_file=None,
 )
