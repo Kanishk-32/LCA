@@ -208,7 +208,7 @@ def _create_ci_synth_data_dir() -> tempfile.TemporaryDirectory[str]:
     """Create an isolated data dir with a tiny EcoSpold zip when CI omits gitignored DB archives."""
     tmp = tempfile.TemporaryDirectory(prefix="ecolens_ui_data_")
     data_dir = Path(tmp.name)
-    for sub in ("starter", "templates"):
+    for sub in ("starter", "templates", "agent"):
         src = _ROOT_DIR / "data" / sub
         if src.exists():
             shutil.copytree(src, data_dir / sub)
