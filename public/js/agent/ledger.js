@@ -18,7 +18,6 @@ export function renderAssumptionLedger(session) {
         assumptions.length
           ? `<div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;">
               ${assumptions
-                .slice(0, 6)
                 .map(
                   (a) => `
                 <div style="font-size:0.71rem;padding:5px 7px;border-radius:6px;background:var(--bg-subtle);border:1px solid var(--border);">
@@ -32,6 +31,19 @@ export function renderAssumptionLedger(session) {
                 .join("")}
             </div>`
           : `<div style="font-size:0.72rem;color:var(--text-secondary);">All active inputs supplied directly by user.</div>`
+      }
+      ${
+        dbCands.length
+          ? `<div style="margin-top:6px;border-top:1px dashed var(--border);padding-top:6px;">
+              <div style="font-size:0.68rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px;">Database Candidates (${dbCands.length})</div>
+              ${dbCands
+                .slice(0, 4)
+                .map(
+                  (c) => `<div style="font-size:0.69rem;color:var(--text-secondary);margin-bottom:2px;">• <strong>${escapeHtml(c.name)}</strong> (${escapeHtml(c.db_id)}, ${escapeHtml(c.unit)}, score ${Math.round((c.score || 0) * 100)}%)</div>`
+                )
+                .join("")}
+            </div>`
+          : ""
       }
       ${
         logs.length

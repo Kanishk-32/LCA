@@ -172,3 +172,47 @@ def test_agent_turn_gold_mining_fast_path_and_standalone_explain() -> None:
     assert exp_body["qa"]["valid"] is True
     assert exp_body["explanation"]["total_impact"] > 0.0
     assert len(exp_body["explanation"]["hotspots"]) >= 1
+
+
+def test_agent_produces_distinct_models_and_detailed_breakdown() -> None:
+    """Different custom prompts produce distinct pipelines, impacts, and rich stage/flow/scope/category details."""
+    client = TestClient(app)
+
+    def _run_fast(prompt: str) -> dict:
+        r1 = client.post("/api/agent/turn", json={"action": "start", "user_input": prompt}).json()
+        r2 = client.post("/api/agent/turn", json={"action": "approve_plan", "session": r1["session"]}).json()
+        r3 = client.post("/api/agent/turn", json={"action": "skip_default", "session": r2["session"]}).json()
+        assert r3["done"] is True
+        return r3
+
+    shirt = _run_fast("Build an LCA of 1 item cotton shirt — don't use the database")
+    solar = _run_fast("Build an LCA of 1 MWh solar photovoltaic power — don't use the database")
+    waste = _run_fast("Build an LCA of 100 kg municipal waste incineration — don't use the database")
+
+    assert shirt["session"]["archetype_id"] == "manufacturing_product"
+    assert solar["session"]["archetype_id"] == "energy_and_electricity"
+    assert waste["session"]["archetype_id"] == "waste_and_combustion"
+
+    # Distinct per-unit footprints and structures across prompts
+    assert shirt["explanation"]["impact_per_unit"] != pytest.approx(waste["explanation"]["impact_per_unit"], rel=0.05)
+    assert shirt["explanation"]["total_impact"] < 10.0  # item-mass shirt transport, not 1 tonne
+    assert waste["explanation"]["total_impact"] > 100.0
+
+    # Detailed output payload populated for UI result card
+    exp = waste["explanation"]
+    assert len(exp["stage_breakdown"]) >= 3
+    assert any(st["top_flows"] for st in exp["stage_breakdown"])
+    assert len(exp["scopes"]) >= 3
+    assert len(exp["category_impacts"]) >= 5
+    assert exp["uncertainty"] is not None
+    assert len(exp["detailed_points"]) >= 3
+    assert len(exp["what_ifs"]) >= 2
+    assert len(exp["inventory_flows"]) >= 4
+    assert exp["provenance_summary"]["edge_count"] >= 4
+
+    # Engineering BOM decomposition expands multi-material stages even in No-DB mode
+    pv = _run_fast("Build an LCA of 1 m2 solar PV panel — don't use the database")
+    pv_stage_ids = {s["id"] for s in pv["session"]["plan"]["stages"]}
+    assert {"pv_silicon_cells", "pv_tempered_glass", "pv_aluminum_frame", "pv_eva_backsheet"} <= pv_stage_ids
+    assert pv["explanation"]["total_impact"] > solar["explanation"]["total_impact"]
+    assert pv["explanation"].get("sector_benchmark") is not None

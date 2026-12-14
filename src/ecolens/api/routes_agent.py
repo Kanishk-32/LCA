@@ -76,7 +76,8 @@ def api_agent_suggest(request: AgentSuggestRequest) -> AgentSuggestResponse:
     db_hits = []
     if intent.data_mode == "hybrid":
         seeds = pb.db_seeds if (pb and pb.db_seeds) else arch.db_seeds
-        queries = [q for s in seeds for q in s.queries] or [intent.product_name]
+        seed_queries = [q for s in seeds for q in s.queries]
+        queries = [intent.product_name] if (pb is None and intent.product_name) else (seed_queries or [intent.product_name])
         try:
             db_hits = rank_db_candidates(
                 queries,
@@ -85,6 +86,14 @@ def api_agent_suggest(request: AgentSuggestRequest) -> AgentSuggestResponse:
                 store=DatabaseStore(),
                 limit=5,
             )
+            if not db_hits and pb is None and seed_queries:
+                db_hits = rank_db_candidates(
+                    seed_queries,
+                    data_mode="hybrid",
+                    prefer_unit=intent.functional_unit.unit,
+                    store=DatabaseStore(),
+                    limit=5,
+                )
         except Exception:
             db_hits = []
 

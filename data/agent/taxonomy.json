@@ -1,0 +1,5004 @@
+{
+  "version": 1,
+  "synonyms": {
+    "pv": [
+      "photovoltaic",
+      "solar panel",
+      "solar module",
+      "multi-si"
+    ],
+    "solar": [
+      "photovoltaic",
+      "solar panel",
+      "slanted-roof installation"
+    ],
+    "ev": [
+      "electric vehicle",
+      "passenger car electric"
+    ],
+    "battery": [
+      "lithium-ion battery",
+      "li-ion",
+      "cathode",
+      "anode"
+    ],
+    "li-ion": [
+      "lithium-ion battery",
+      "anode, lithium-ion"
+    ],
+    "pet": [
+      "polyethylene terephthalate",
+      "polyester"
+    ],
+    "hdpe": [
+      "polyethylene, high density",
+      "polyethylene resin"
+    ],
+    "ldpe": [
+      "polyethylene, low density",
+      "packaging film"
+    ],
+    "pp": [
+      "polypropylene",
+      "polypropylene granulate"
+    ],
+    "pe": [
+      "polyethylene",
+      "polyethylene, high density"
+    ],
+    "shirt": [
+      "t-shirt",
+      "cotton shirt",
+      "apparel",
+      "cotton fibres"
+    ],
+    "t-shirt": [
+      "shirt - in cotton",
+      "cotton fibres",
+      "textile"
+    ],
+    "jeans": [
+      "cotton",
+      "denim",
+      "textile"
+    ],
+    "aluminum": [
+      "aluminium",
+      "alumina",
+      "aluminum alloy"
+    ],
+    "aluminium": [
+      "aluminum",
+      "alumina",
+      "aluminium, primary"
+    ],
+    "concrete": [
+      "cement",
+      "cem i",
+      "clinker",
+      "concrete, normal"
+    ],
+    "cement": [
+      "cem i cement",
+      "clinker",
+      "blast furnace slag cement"
+    ],
+    "cardboard": [
+      "corrugated board",
+      "paperboard",
+      "kraft paper"
+    ],
+    "carton": [
+      "corrugated board",
+      "cardboard"
+    ],
+    "pcb": [
+      "printed wiring board",
+      "printed circuit board",
+      "electronics"
+    ],
+    "laptop": [
+      "notebook computer",
+      "computer",
+      "electronics"
+    ],
+    "phone": [
+      "smartphone",
+      "mobile phone",
+      "electronics"
+    ],
+    "truck": [
+      "transport, freight, lorry",
+      "lorry"
+    ],
+    "ship": [
+      "transport, freight, sea",
+      "container ship"
+    ],
+    "train": [
+      "transport, freight, rail",
+      "rail transport"
+    ],
+    "electricity": [
+      "electricity, medium voltage",
+      "grid power"
+    ]
+  },
+  "boms": [
+    {
+      "id": "solar_pv_module",
+      "title": "Solar PV Panel & Module Assembly",
+      "triggers": [
+        "solar panel",
+        "solar pv panel",
+        "photovoltaic panel",
+        "photovoltaic module",
+        "pv module",
+        "solar module"
+      ],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "m2",
+      "electricity_kwh": 28.0,
+      "thermal_mj": 45.0,
+      "direct_co2_kg": 2.1,
+      "transport_km": 600.0,
+      "process_name": "Wafer Cell Tabbing, EVA Lamination & Framing",
+      "components": [
+        {
+          "id": "pv_silicon_cells",
+          "name": "Crystalline Silicon Solar Cells",
+          "flow_id": "component_part",
+          "amount_per_unit": 1.0,
+          "unit": "item",
+          "db_query": "photovoltaic cell",
+          "ghg_scope": "scope_3",
+          "notes": "Polysilicon ingot, wafer slicing, and cell metallization",
+          "source": "Screening material input for Solar PV Panel & Module Assembly; replace with supplier/EPD or database process."
+        },
+        {
+          "id": "pv_tempered_glass",
+          "name": "Low-Iron Tempered Solar Glass",
+          "flow_id": "glass_cullet",
+          "amount_per_unit": 8.5,
+          "unit": "kg",
+          "db_query": "flat glass",
+          "ghg_scope": "scope_3",
+          "notes": "Front protective glazing (~3.2 mm)",
+          "source": "Screening material input for Solar PV Panel & Module Assembly; replace with supplier/EPD or database process."
+        },
+        {
+          "id": "pv_aluminum_frame",
+          "name": "Anodized Aluminum Frame",
+          "flow_id": "aluminum_ingot",
+          "amount_per_unit": 2.1,
+          "unit": "kg",
+          "db_query": "aluminium alloy",
+          "ghg_scope": "scope_3",
+          "notes": "Extruded perimeter frame & junction mount",
+          "source": "Screening material input for Solar PV Panel & Module Assembly; replace with supplier/EPD or database process."
+        },
+        {
+          "id": "pv_eva_backsheet",
+          "name": "EVA Encapsulant & Polymer Backsheet",
+          "flow_id": "polyethylene_resin",
+          "amount_per_unit": 1.1,
+          "unit": "kg",
+          "db_query": "polyethylene resin",
+          "ghg_scope": "scope_3",
+          "notes": "Ethylene vinyl acetate encapsulation and protective backsheet",
+          "source": "Screening material input for Solar PV Panel & Module Assembly; replace with supplier/EPD or database process."
+        }
+      ],
+      "exclude": [],
+      "source": "Engineering screening BOM for Solar PV Panel & Module Assembly; order-of-magnitude estimate, replace with supplier EPD or database process.",
+      "process_steps": [
+        {
+          "id": "pv_wafer_cell",
+          "name": "Wafer, Cell & Ribbon Manufacturing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid",
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "pv_module_lamination",
+          "name": "Module Lamination & Encapsulation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "pv_frame_test",
+          "name": "Framing, Junction Box & Flash Test",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "lithium_ion_battery",
+      "title": "Lithium-Ion Battery Cell & Pack",
+      "triggers": [
+        "lithium battery",
+        "lithium-ion",
+        "li-ion",
+        "battery pack",
+        "ev battery",
+        "battery cell"
+      ],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "kg",
+      "electricity_kwh": 32.0,
+      "thermal_mj": 40.0,
+      "direct_co2_kg": 1.8,
+      "transport_km": 800.0,
+      "process_name": "Electrode Coating, Dry-Room Assembly & Formation",
+      "components": [
+        {
+          "id": "bat_cathode_material",
+          "name": "Cathode Active Material & Lithium",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.34,
+          "unit": "kg",
+          "db_query": "cathode lithium-ion battery",
+          "ghg_scope": "scope_3",
+          "notes": "NMC/LFP active cathode powder and binder",
+          "source": "Screening material input for Lithium-Ion Battery Cell & Pack; replace with supplier/EPD or database process."
+        },
+        {
+          "id": "bat_anode_graphite",
+          "name": "Graphite Anode & Copper Foil",
+          "flow_id": "activated_carbon",
+          "amount_per_unit": 0.22,
+          "unit": "kg",
+          "db_query": "anode lithium-ion battery graphite",
+          "ghg_scope": "scope_3",
+          "notes": "Battery-grade graphite and current collector",
+          "source": "Screening material input for Lithium-Ion Battery Cell & Pack; replace with supplier/EPD or database process."
+        },
+        {
+          "id": "bat_aluminum_casing",
+          "name": "Aluminum Cell Housing & Busbars",
+          "flow_id": "aluminum_ingot",
+          "amount_per_unit": 0.24,
+          "unit": "kg",
+          "db_query": "aluminium, primary",
+          "ghg_scope": "scope_3",
+          "notes": "Prismatic/pack structural enclosure",
+          "source": "Screening material input for Lithium-Ion Battery Cell & Pack; replace with supplier/EPD or database process."
+        },
+        {
+          "id": "bat_electrolyte_sep",
+          "name": "Electrolyte & Polyolefin Separator",
+          "flow_id": "polyethylene_resin",
+          "amount_per_unit": 0.16,
+          "unit": "kg",
+          "db_query": "polyethylene",
+          "ghg_scope": "scope_3",
+          "notes": "Separator membrane and carbonate solvent",
+          "source": "Screening material input for Lithium-Ion Battery Cell & Pack; replace with supplier/EPD or database process."
+        }
+      ],
+      "exclude": [],
+      "source": "Engineering screening BOM for Lithium-Ion Battery Cell & Pack; order-of-magnitude estimate, replace with supplier EPD or database process.",
+      "process_steps": [
+        {
+          "id": "bat_electrode_prep",
+          "name": "Cathode / Anode Slurry & Coating",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid",
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "bat_cell_assembly",
+          "name": "Cell Winding, Stacking & Electrolyte Fill",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "bat_formation",
+          "name": "Formation, Aging & Cell Test",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "bat_pack_assembly",
+          "name": "Module / Pack Assembly & BMS Integration",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "cotton_apparel",
+      "title": "Cotton Apparel & Garment Manufacturing",
+      "triggers": [
+        "cotton shirt",
+        "t-shirt",
+        "tshirt",
+        "cotton garment",
+        "jeans",
+        "denim",
+        "cotton tee"
+      ],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "item",
+      "electricity_kwh": 2.2,
+      "thermal_mj": 9.5,
+      "direct_co2_kg": 0.18,
+      "transport_km": 450.0,
+      "process_name": "Spinning, Weaving, Wet Dyeing & Garment Sewing",
+      "components": [
+        {
+          "id": "apparel_cotton_fiber",
+          "name": "Ginned Cotton Fiber Supply",
+          "flow_id": "cotton_fiber",
+          "amount_per_unit": 0.28,
+          "unit": "kg",
+          "db_query": "shirt in cotton",
+          "ghg_scope": "scope_3",
+          "notes": "Cultivation, irrigation, ginning, and baling (includes garment scrap)",
+          "source": "Screening material input for Cotton Apparel & Garment Manufacturing; replace with supplier/EPD or database process."
+        },
+        {
+          "id": "apparel_packaging",
+          "name": "Garment Polybag & Hangtag Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.03,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "Protective transit bag and cardboard hangtag",
+          "source": "Screening material input for Cotton Apparel & Garment Manufacturing; replace with supplier/EPD or database process."
+        }
+      ],
+      "exclude": [],
+      "source": "Engineering screening BOM for Cotton Apparel & Garment Manufacturing; order-of-magnitude estimate, replace with supplier EPD or database process.",
+      "process_steps": [
+        {
+          "id": "apparel_yarn",
+          "name": "Yarn Spinning & Fabric Preparation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "apparel_fabric",
+          "name": "Weaving / Knitting & Fabric Finishing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "apparel_dyeing",
+          "name": "Dyeing, Printing & Wet Finishing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy",
+            "process_water"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "apparel_cut_sew",
+          "name": "Cutting, Sewing & Garment Assembly",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "aluminum_can",
+      "title": "Aluminum Beverage Can Manufacturing",
+      "triggers": [
+        "aluminum can",
+        "aluminium can",
+        "soda can",
+        "beverage can"
+      ],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "kg",
+      "electricity_kwh": 1.9,
+      "thermal_mj": 3.5,
+      "direct_co2_kg": 0.22,
+      "transport_km": 300.0,
+      "process_name": "Can Body Cupping, Wall Ironing & Coating",
+      "components": [
+        {
+          "id": "can_primary_al",
+          "name": "Primary Aluminum Sheet",
+          "flow_id": "aluminum_ingot",
+          "amount_per_unit": 0.55,
+          "unit": "kg",
+          "db_query": "aluminium alloy",
+          "ghg_scope": "scope_3",
+          "notes": "Primary rolled sheet fraction",
+          "source": "Screening material input for Aluminum Beverage Can Manufacturing; replace with supplier/EPD or database process."
+        },
+        {
+          "id": "can_recycled_al",
+          "name": "Recycled UBC Aluminum Sheet",
+          "flow_id": "recycled_aluminum",
+          "amount_per_unit": 0.5,
+          "unit": "kg",
+          "db_query": "aluminum can",
+          "ghg_scope": "scope_3",
+          "notes": "Closed-loop remelted scrap aluminum share",
+          "source": "Screening material input for Aluminum Beverage Can Manufacturing; replace with supplier/EPD or database process."
+        }
+      ],
+      "exclude": [],
+      "source": "Engineering screening BOM for Aluminum Beverage Can Manufacturing; order-of-magnitude estimate, replace with supplier EPD or database process.",
+      "process_steps": [
+        {
+          "id": "can_sheet_rolling",
+          "name": "Aluminium Sheet Rolling & Blanking",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid",
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "can_body_draw",
+          "name": "Can Body Drawing, Ironing & Trimming",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "can_coating_print",
+          "name": "Internal Coating, Printing & Curing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "can_neck_test",
+          "name": "Necking, Flanging, Inspection & Palletising",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "concrete_structure",
+      "title": "Ready-Mix Concrete & Cementitious Material",
+      "triggers": [
+        "concrete",
+        "cem i",
+        "cement",
+        "mortar",
+        "precast concrete"
+      ],
+      "archetype_id": "chemical_and_materials",
+      "default_unit": "kg",
+      "electricity_kwh": 0.14,
+      "thermal_mj": 3.4,
+      "direct_co2_kg": 0.52,
+      "transport_km": 60.0,
+      "process_name": "Clinker Calcination, Grinding & Mixing",
+      "components": [
+        {
+          "id": "conc_clinker_feed",
+          "name": "Limestone, Clay & Binder Feedstock",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.55,
+          "unit": "kg",
+          "db_query": "CEM I cement, at plant",
+          "ghg_scope": "scope_3",
+          "notes": "Raw meal mineral extraction and gypsum addition",
+          "source": "Screening material input for Ready-Mix Concrete & Cementitious Material; replace with supplier/EPD or database process."
+        },
+        {
+          "id": "conc_water",
+          "name": "Process Mixing Water",
+          "flow_id": "process_water",
+          "amount_per_unit": 0.0005,
+          "unit": "m3",
+          "db_query": "water",
+          "ghg_scope": "scope_3",
+          "notes": "Hydration and cooling water",
+          "source": "Screening material input for Ready-Mix Concrete & Cementitious Material; replace with supplier/EPD or database process."
+        }
+      ],
+      "exclude": [],
+      "source": "Engineering screening BOM for Ready-Mix Concrete & Cementitious Material; order-of-magnitude estimate, replace with supplier EPD or database process.",
+      "process_steps": [
+        {
+          "id": "conc_raw_meal",
+          "name": "Raw Meal Preparation & Homogenisation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "conc_clinker_kiln",
+          "name": "Clinker Kiln & Fuel Combustion",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "conc_grinding",
+          "name": "Cement Grinding & Blending",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "conc_mix_cure",
+          "name": "Batching, Mixing, Placement & Curing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "process_water"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "cardboard_box",
+      "title": "Corrugated Cardboard Packaging",
+      "triggers": [
+        "cardboard",
+        "corrugated box",
+        "corrugated board",
+        "paper box",
+        "carton"
+      ],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "kg",
+      "electricity_kwh": 0.85,
+      "thermal_mj": 5.2,
+      "direct_co2_kg": 0.12,
+      "transport_km": 220.0,
+      "process_name": "Pulping, Fluting Corrugation & Die-Cutting",
+      "components": [
+        {
+          "id": "box_pulp_supply",
+          "name": "Kraftliner & Fluting Paper Pulp",
+          "flow_id": "cardboard_pulp",
+          "amount_per_unit": 1.08,
+          "unit": "kg",
+          "db_query": "corrugated board",
+          "ghg_scope": "scope_3",
+          "notes": "Virgin kraft and recovered paper fiber furnish",
+          "source": "Screening material input for Corrugated Cardboard Packaging; replace with supplier/EPD or database process."
+        }
+      ],
+      "exclude": [],
+      "source": "Engineering screening BOM for Corrugated Cardboard Packaging; order-of-magnitude estimate, replace with supplier EPD or database process.",
+      "process_steps": [
+        {
+          "id": "box_pulp_prep",
+          "name": "Pulp Preparation & Refining",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid",
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "box_board_forming",
+          "name": "Board Forming, Pressing & Drying",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "box_printing",
+          "name": "Printing, Die-Cutting & Folding",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "box_gluing",
+          "name": "Gluing, Bundling & Palletising",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "plastic_bottle_pet",
+      "title": "Plastic Bottle / Polymer Container Molding",
+      "triggers": [
+        "plastic bottle",
+        "pet bottle",
+        "hdpe bottle",
+        "polymer bottle",
+        "plastic container"
+      ],
+      "archetype_id": "chemical_and_materials",
+      "default_unit": "kg",
+      "electricity_kwh": 1.85,
+      "thermal_mj": 3.2,
+      "direct_co2_kg": 0.12,
+      "transport_km": 240.0,
+      "process_name": "Preform Injection & Stretch-Blow Molding",
+      "components": [
+        {
+          "id": "pet_resin_supply",
+          "name": "Polymer Resin Granulate (PET/PE)",
+          "flow_id": "polyethylene_resin",
+          "amount_per_unit": 1.04,
+          "unit": "kg",
+          "db_query": "polyethylene, high density",
+          "ghg_scope": "scope_3",
+          "notes": "Pelletized virgin/recycled polymer resin",
+          "source": "Screening material input for Plastic Bottle / Polymer Container Molding; replace with supplier/EPD or database process."
+        }
+      ],
+      "exclude": [],
+      "source": "Engineering screening BOM for Plastic Bottle / Polymer Container Molding; order-of-magnitude estimate, replace with supplier EPD or database process.",
+      "process_steps": [
+        {
+          "id": "pet_resin_drying",
+          "name": "Resin Drying & Handling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid",
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "pet_preform",
+          "name": "Preform Injection Moulding",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "pet_blow",
+          "name": "Blow Moulding & Cooling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "pet_fill_label",
+          "name": "Filling, Labelling & Packing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "glass_bottle",
+      "title": "Container Glass Melting & Blowing",
+      "triggers": [
+        "glass bottle",
+        "glass jar",
+        "container glass"
+      ],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "kg",
+      "electricity_kwh": 0.65,
+      "thermal_mj": 7.4,
+      "direct_co2_kg": 0.24,
+      "transport_km": 200.0,
+      "process_name": "Glass Furnace Melting, Forming & Annealing",
+      "components": [
+        {
+          "id": "glass_cullet_sand",
+          "name": "Silica Sand, Soda Ash & Recycled Cullet",
+          "flow_id": "glass_cullet",
+          "amount_per_unit": 1.12,
+          "unit": "kg",
+          "db_query": "flat glass",
+          "ghg_scope": "scope_3",
+          "notes": "Batch raw minerals plus post-consumer cullet",
+          "source": "Screening material input for Container Glass Melting & Blowing; replace with supplier/EPD or database process."
+        }
+      ],
+      "exclude": [],
+      "source": "Engineering screening BOM for Container Glass Melting & Blowing; order-of-magnitude estimate, replace with supplier EPD or database process.",
+      "process_steps": [
+        {
+          "id": "glass_batch",
+          "name": "Batch Mixing & Cullet Preparation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "glass_melting",
+          "name": "Furnace Melting & Refining",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "glass_forming",
+          "name": "Forming, Blowing & Inspection",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "glass_annealing",
+          "name": "Annealing Lehr & Packing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "steel_structural",
+      "title": "Structural Steel & Rolled Metal Section",
+      "triggers": [
+        "steel beam",
+        "stainless steel",
+        "structural steel",
+        "rebar",
+        "steel sheet"
+      ],
+      "archetype_id": "mining_and_metals",
+      "default_unit": "kg",
+      "electricity_kwh": 0.95,
+      "thermal_mj": 11.5,
+      "direct_co2_kg": 1.15,
+      "transport_km": 350.0,
+      "process_name": "Steelmaking, Continuous Casting & Hot Rolling",
+      "components": [
+        {
+          "id": "steel_feed_alloys",
+          "name": "Iron Ore, Scrap & Ferroalloys",
+          "flow_id": "grinding_media_steel",
+          "amount_per_unit": 1.08,
+          "unit": "kg",
+          "db_query": "cold rolled stainless steel",
+          "ghg_scope": "scope_3",
+          "notes": "Hot metal / EAF charge and alloying elements",
+          "source": "Screening material input for Structural Steel & Rolled Metal Section; replace with supplier/EPD or database process."
+        }
+      ],
+      "exclude": [],
+      "source": "Engineering screening BOM for Structural Steel & Rolled Metal Section; order-of-magnitude estimate, replace with supplier EPD or database process.",
+      "process_steps": [
+        {
+          "id": "steel_ironmaking",
+          "name": "Ironmaking / DRI & Scrap Melting",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "steel_steelmaking",
+          "name": "Basic Oxygen / EAF Steelmaking",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "steel_casting_rolling",
+          "name": "Casting, Rolling & Heat Treatment",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "steel_fabrication",
+          "name": "Cutting, Welding & Surface Protection",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "electronics_device",
+      "title": "Electronic Hardware, Mobile & PCB Assembly",
+      "triggers": [
+        "mobile",
+        "smartphone",
+        "mobile phone",
+        "handset",
+        "tablet",
+        "laptop",
+        "pcb",
+        "circuit board",
+        "computer"
+      ],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "item",
+      "electricity_kwh": 38.0,
+      "thermal_mj": 24.0,
+      "direct_co2_kg": 1.2,
+      "transport_km": 1800.0,
+      "process_name": "SMT Reflow Soldering, Chassis Milling & Final Assembly",
+      "components": [
+        {
+          "id": "elec_pcb_ic",
+          "name": "Integrated Circuits, SoC & Multi-Layer PCB",
+          "flow_id": "component_part",
+          "amount_per_unit": 2.0,
+          "unit": "item",
+          "db_query": "notebook computer",
+          "ghg_scope": "scope_3",
+          "notes": "Semiconductor dies, multi-layer PCB, and passive electronics",
+          "source": "Screening material input for Electronic Hardware, Mobile & PCB Assembly; replace with supplier/EPD or database process."
+        },
+        {
+          "id": "elec_display_glass",
+          "name": "Display Cover Glass & Li-Ion Cell Sub-Assembly",
+          "flow_id": "glass_cullet",
+          "amount_per_unit": 0.18,
+          "unit": "kg",
+          "db_query": "flat glass",
+          "ghg_scope": "scope_3",
+          "notes": "Optical cover glass, display panel, and compact cell pack",
+          "source": "Screening material input for Electronic Hardware, Mobile & PCB Assembly; replace with supplier/EPD or database process."
+        },
+        {
+          "id": "elec_al_enclosure",
+          "name": "Aluminum Housing & Thermal Frame",
+          "flow_id": "aluminum_ingot",
+          "amount_per_unit": 0.42,
+          "unit": "kg",
+          "db_query": "aluminium, primary",
+          "ghg_scope": "scope_3",
+          "notes": "CNC-machined enclosure and internal structural chassis",
+          "source": "Screening material input for Electronic Hardware, Mobile & PCB Assembly; replace with supplier/EPD or database process."
+        }
+      ],
+      "exclude": [
+        "medicine",
+        "pharmaceutical",
+        "drug"
+      ],
+      "source": "Engineering screening BOM for Electronic Hardware, Mobile & PCB Assembly; order-of-magnitude estimate, replace with supplier EPD or database process.",
+      "process_steps": [
+        {
+          "id": "elec_pcb_fab",
+          "name": "PCB Fabrication & Surface Mount Assembly",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "elec_component_mount",
+          "name": "Component Mounting, Reflow & Test",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "elec_display_module",
+          "name": "Display / Module & Enclosure Integration",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "elec_final_assembly",
+          "name": "Final Assembly, Software Flash & QA",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "vertical_mushroom_farm",
+      "title": "Controlled-Environment Mushroom Cultivation",
+      "triggers": [
+        "mushroom",
+        "vertical farm",
+        "indoor farm",
+        "hydroponic"
+      ],
+      "archetype_id": "agriculture_and_food",
+      "default_unit": "kg",
+      "electricity_kwh": 9.5,
+      "thermal_mj": 2.2,
+      "direct_co2_kg": 0.14,
+      "transport_km": 140.0,
+      "process_name": "Substrate Pasteurization, Fruiting HVAC & Harvest",
+      "components": [
+        {
+          "id": "mush_substrate",
+          "name": "Pasteurized Straw & Grain Spawn Substrate",
+          "flow_id": "organic_feedstock",
+          "amount_per_unit": 2.2,
+          "unit": "kg",
+          "db_query": "compost",
+          "ghg_scope": "scope_3",
+          "notes": "Agricultural residue substrate and sterile spawn",
+          "source": "Screening material input for Controlled-Environment Mushroom Cultivation; replace with supplier/EPD or database process."
+        },
+        {
+          "id": "mush_punnet",
+          "name": "Recyclable Punnet & Protective Film",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.04,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "Retail freshness punnet",
+          "source": "Screening material input for Controlled-Environment Mushroom Cultivation; replace with supplier/EPD or database process."
+        }
+      ],
+      "exclude": [],
+      "source": "Engineering screening BOM for Controlled-Environment Mushroom Cultivation; order-of-magnitude estimate, replace with supplier EPD or database process.",
+      "process_steps": [
+        {
+          "id": "mush_substrate_prep",
+          "name": "Substrate Pasteurisation & Spawn Inoculation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "mush_fruiting",
+          "name": "Climate-Controlled Fruiting & Lighting",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid",
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "mush_harvest_pack",
+          "name": "Harvest, Cooling & Punnet Packing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "coffee_roasting",
+      "title": "Roasted Coffee Beans & Packaging",
+      "triggers": [
+        "coffee",
+        "espresso",
+        "roasted coffee"
+      ],
+      "archetype_id": "agriculture_and_food",
+      "default_unit": "kg",
+      "electricity_kwh": 0.55,
+      "thermal_mj": 6.4,
+      "direct_co2_kg": 0.35,
+      "transport_km": 4200.0,
+      "process_name": "Green Bean Cleaning, Drum Roasting & Cooling",
+      "components": [
+        {
+          "id": "coffee_green_beans",
+          "name": "Green Arabica/Robusta Coffee Beans",
+          "flow_id": "organic_feedstock",
+          "amount_per_unit": 1.19,
+          "unit": "kg",
+          "db_query": "coffee",
+          "ghg_scope": "scope_3",
+          "notes": "Cultivation, wet processing, and drying (~16% moisture roasting loss)",
+          "source": "Screening material input for Roasted Coffee Beans & Packaging; replace with supplier/EPD or database process."
+        },
+        {
+          "id": "coffee_foil_bag",
+          "name": "Barrier Valve Bag Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.03,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "Multi-layer aroma barrier pouch",
+          "source": "Screening material input for Roasted Coffee Beans & Packaging; replace with supplier/EPD or database process."
+        }
+      ],
+      "exclude": [],
+      "source": "Engineering screening BOM for Roasted Coffee Beans & Packaging; order-of-magnitude estimate, replace with supplier EPD or database process.",
+      "process_steps": [
+        {
+          "id": "coffee_cleaning",
+          "name": "Green Bean Cleaning, Grading & Blending",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "coffee_roast",
+          "name": "Roasting & Cooling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "coffee_degas",
+          "name": "Degassing, Grinding & Quality Control",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "coffee_pack",
+          "name": "Valve-Bag Filling & Packaging",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "hydrogen_electrolysis",
+      "title": "Electrolytic Hydrogen Production (PEM / Alkaline)",
+      "triggers": [
+        "hydrogen",
+        "green hydrogen",
+        "h2 electrolysis"
+      ],
+      "archetype_id": "chemical_and_materials",
+      "default_unit": "kg",
+      "electricity_kwh": 52.0,
+      "thermal_mj": 0.5,
+      "direct_co2_kg": 0.02,
+      "transport_km": 80.0,
+      "process_name": "DI Water Splitting, Gas Drying & Compression",
+      "components": [
+        {
+          "id": "h2_demin_water",
+          "name": "Deionized Feed Water Supply",
+          "flow_id": "process_water",
+          "amount_per_unit": 0.011,
+          "unit": "m3",
+          "db_query": "water",
+          "ghg_scope": "scope_3",
+          "notes": "Stoichiometric water (~9 L/kg H2) plus RO/DI treatment",
+          "source": "Screening material input for Electrolytic Hydrogen Production (PEM / Alkaline); replace with supplier/EPD or database process."
+        }
+      ],
+      "exclude": [],
+      "source": "Engineering screening BOM for Electrolytic Hydrogen Production (PEM / Alkaline); order-of-magnitude estimate, replace with supplier EPD or database process.",
+      "process_steps": [
+        {
+          "id": "h2_water_treat",
+          "name": "Feed Water Demineralisation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "h2_electrolysis",
+          "name": "Electrolysis Cell Stack Operation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "h2_compression",
+          "name": "Compression, Drying & Purification",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "h2_storage",
+          "name": "Storage & Dispensing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "copper_wire",
+      "title": "Refined Copper Rod & Wire Drawing",
+      "triggers": [
+        "copper wire",
+        "copper rod",
+        "copper cable"
+      ],
+      "archetype_id": "mining_and_metals",
+      "default_unit": "kg",
+      "electricity_kwh": 4.2,
+      "thermal_mj": 8.5,
+      "direct_co2_kg": 1.6,
+      "transport_km": 500.0,
+      "process_name": "Smelting, Electrorefining & Wire Drawing",
+      "components": [
+        {
+          "id": "cu_concentrate",
+          "name": "Copper Concentrate & Cathode Feedstock",
+          "flow_id": "grinding_media_steel",
+          "amount_per_unit": 1.04,
+          "unit": "kg",
+          "db_query": "copper",
+          "ghg_scope": "scope_3",
+          "notes": "Primary concentrate and scrap anode charge",
+          "source": "Screening material input for Refined Copper Rod & Wire Drawing; replace with supplier/EPD or database process."
+        }
+      ],
+      "exclude": [],
+      "source": "Engineering screening BOM for Refined Copper Rod & Wire Drawing; order-of-magnitude estimate, replace with supplier EPD or database process.",
+      "process_steps": [
+        {
+          "id": "cu_smelting",
+          "name": "Concentrate Smelting & Converting",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "cu_refining",
+          "name": "Anode Refining & Electrolytic Cathode",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "cu_rod_cast",
+          "name": "Rod Casting & Rolling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "cu_wire_draw",
+          "name": "Wire Drawing, Annealing & Spooling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "ceramic_tile",
+      "title": "Ceramic Floor & Wall Tile Firing",
+      "triggers": [
+        "ceramic",
+        "porcelain tile",
+        "ceramic tile",
+        "brick"
+      ],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "kg",
+      "electricity_kwh": 0.45,
+      "thermal_mj": 6.8,
+      "direct_co2_kg": 0.32,
+      "transport_km": 180.0,
+      "process_name": "Clay Pressing, Glazing & Roller-Kiln Firing",
+      "components": [
+        {
+          "id": "clay_mineral_mix",
+          "name": "Clay, Feldspar & Silica Mineral Body",
+          "flow_id": "raw_material",
+          "amount_per_unit": 1.08,
+          "unit": "kg",
+          "db_query": "brick",
+          "ghg_scope": "scope_3",
+          "notes": "Quarry mineral body and surface glaze frit",
+          "source": "Screening material input for Ceramic Floor & Wall Tile Firing; replace with supplier/EPD or database process."
+        }
+      ],
+      "exclude": [],
+      "source": "Engineering screening BOM for Ceramic Floor & Wall Tile Firing; order-of-magnitude estimate, replace with supplier EPD or database process.",
+      "process_steps": [
+        {
+          "id": "tile_clay_prep",
+          "name": "Clay, Feldspar & Silica Body Preparation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "tile_pressing",
+          "name": "Spray Drying & Press Forming",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "tile_glazing",
+          "name": "Glazing, Decoration & Drying",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "tile_firing",
+          "name": "Kiln Firing & Sorting",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "textile_apparel",
+      "title": "Textile & Apparel Manufacturing",
+      "triggers": [
+        "shirt",
+        "apparel",
+        "garment",
+        "clothing",
+        "textile",
+        "fabric",
+        "dress",
+        "jacket",
+        "trouser",
+        "pants",
+        "sportswear",
+        "uniform",
+        "sweater",
+        "polyester shirt",
+        "nylon jacket"
+      ],
+      "exclude": [],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "item",
+      "electricity_kwh": 1.8,
+      "thermal_mj": 6.0,
+      "direct_co2_kg": 0.1,
+      "transport_km": 400,
+      "process_name": "Fibre Opening, Carding & Yarn Spinning",
+      "process_steps": [
+        {
+          "id": "textile_yarn",
+          "name": "Fibre Opening, Carding & Yarn Spinning",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "textile_fabric",
+          "name": "Weaving / Knitting & Fabric Preparation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "textile_dyeing",
+          "name": "Dyeing, Printing & Wet Finishing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy",
+            "process_water"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "textile_cut_sew",
+          "name": "Cutting, Sewing & Garment Assembly",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "textile_fiber",
+          "name": "Textile Fibre Supply (Cotton / Polyester / Nylon)",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.32,
+          "unit": "kg",
+          "db_query": "textile fibre",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "textile_dye",
+          "name": "Dyes, Finishing Agents & Process Chemicals",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.02,
+          "unit": "kg",
+          "db_query": "textile dye",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "textile_packaging",
+          "name": "Polybag, Hangtag & Carton Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.02,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "bread_bakery",
+      "title": "Bakery & Bread Production",
+      "triggers": [
+        "bread",
+        "bakery",
+        "baguette",
+        "bun",
+        "loaf",
+        "pastry",
+        "croissant"
+      ],
+      "exclude": [],
+      "archetype_id": "agriculture_and_food",
+      "default_unit": "kg",
+      "electricity_kwh": 0.6,
+      "thermal_mj": 5.5,
+      "direct_co2_kg": 0.05,
+      "transport_km": 150,
+      "process_name": "Ingredient Mixing, Kneading & Dividing",
+      "process_steps": [
+        {
+          "id": "bread_mixing",
+          "name": "Ingredient Mixing, Kneading & Dividing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "bread_proofing",
+          "name": "Proofing & Fermentation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "bread_baking",
+          "name": "Oven Baking",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "bread_cool_pack",
+          "name": "Cooling, Slicing & Packaging",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "bread_flour",
+          "name": "Wheat Flour Supply",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.65,
+          "unit": "kg",
+          "db_query": "wheat flour",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "bread_yeast",
+          "name": "Yeast, Salt & Improvers",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.015,
+          "unit": "kg",
+          "db_query": "yeast",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "bread_packaging",
+          "name": "Bread Wrap / Paper Bag Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.03,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "beef_livestock",
+      "title": "Beef Cattle Rearing & Processing",
+      "triggers": [
+        "beef",
+        "cattle",
+        "cow",
+        "livestock",
+        "steak",
+        "veal"
+      ],
+      "exclude": [],
+      "archetype_id": "agriculture_and_food",
+      "default_unit": "kg",
+      "electricity_kwh": 0.4,
+      "thermal_mj": 2.0,
+      "direct_co2_kg": 22.0,
+      "transport_km": 200,
+      "process_name": "Feed Crop Production & Feed Milling",
+      "process_steps": [
+        {
+          "id": "beef_feed_prod",
+          "name": "Feed Crop Production & Feed Milling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "beef_rearing",
+          "name": "Cattle Rearing, Enteric Fermentation & Manure",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": "Enteric fermentation, manure CH4/N2O and on-farm energy (reported as direct CO2e allowance)."
+        },
+        {
+          "id": "beef_slaughter",
+          "name": "Slaughter, Chilling & Carcass Breakdown",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "beef_pack",
+          "name": "Cutting, Packaging & Cold Storage",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "beef_feed",
+          "name": "Compound Feed, Forage & Pasture Inputs",
+          "flow_id": "organic_feedstock",
+          "amount_per_unit": 6.5,
+          "unit": "kg",
+          "db_query": "animal feed",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "beef_water",
+          "name": "Drinking & Cleaning Water",
+          "flow_id": "process_water",
+          "amount_per_unit": 0.1,
+          "unit": "m3",
+          "db_query": "water",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "beef_packaging",
+          "name": "Chilled Meat Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.01,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; direct CO2e includes enteric fermentation and manure CH4/N2O (IPCC-tier screening), replace with supplier EPD or database process."
+    },
+    {
+      "id": "dairy_milk",
+      "title": "Dairy Milk & Cultured Products",
+      "triggers": [
+        "milk",
+        "dairy",
+        "cheese",
+        "yogurt",
+        "butter"
+      ],
+      "exclude": [
+        "soy milk",
+        "oat milk",
+        "almond milk",
+        "rice milk",
+        "ice cream",
+        "soy cream"
+      ],
+      "archetype_id": "agriculture_and_food",
+      "default_unit": "kg",
+      "electricity_kwh": 0.25,
+      "thermal_mj": 1.2,
+      "direct_co2_kg": 0.9,
+      "transport_km": 250,
+      "process_name": "Farm Collection & Raw Milk Chilling",
+      "process_steps": [
+        {
+          "id": "dairy_collection",
+          "name": "Farm Collection & Raw Milk Chilling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "dairy_pasteurization",
+          "name": "Pasteurisation & Separation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "dairy_homogenization",
+          "name": "Homogenisation & Standardisation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "dairy_filling",
+          "name": "Filling, Sealing & Cold Distribution",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "dairy_raw_milk",
+          "name": "Raw Milk Supply",
+          "flow_id": "organic_feedstock",
+          "amount_per_unit": 1.03,
+          "unit": "kg",
+          "db_query": "cow milk at farm",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "dairy_packaging",
+          "name": "HDPE / Carton Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.04,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; direct CO2e includes enteric/manure CH4/N2O allowance, replace with supplier EPD or database process."
+    },
+    {
+      "id": "beer_brewing",
+      "title": "Beer Brewing & Packaging",
+      "triggers": [
+        "beer",
+        "brewery",
+        "ale",
+        "lager",
+        "stout",
+        "pilsner"
+      ],
+      "exclude": [],
+      "archetype_id": "agriculture_and_food",
+      "default_unit": "kg",
+      "electricity_kwh": 0.35,
+      "thermal_mj": 2.5,
+      "direct_co2_kg": 0.04,
+      "transport_km": 300,
+      "process_name": "Mashing, Lautering & Wort Boiling",
+      "process_steps": [
+        {
+          "id": "beer_mashing",
+          "name": "Mashing, Lautering & Wort Boiling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "beer_fermentation",
+          "name": "Fermentation & Maturation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "beer_filtration",
+          "name": "Filtration & Carbonation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "beer_bottling",
+          "name": "Bottling / Canning & Packing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "beer_malt",
+          "name": "Malted Barley / Cereal Adjuncts",
+          "flow_id": "organic_feedstock",
+          "amount_per_unit": 0.18,
+          "unit": "kg",
+          "db_query": "malt",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "beer_hops",
+          "name": "Hops & Brewing Aids",
+          "flow_id": "organic_feedstock",
+          "amount_per_unit": 0.002,
+          "unit": "kg",
+          "db_query": "hops",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "beer_bottle",
+          "name": "Glass Bottle / Can Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.4,
+          "unit": "kg",
+          "db_query": "glass bottle",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "beer_packaging",
+          "name": "Labels, Caps & Secondary Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.02,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "furniture_wood",
+      "title": "Wooden Furniture Manufacturing",
+      "triggers": [
+        "furniture",
+        "chair",
+        "table",
+        "desk",
+        "cabinet",
+        "sofa",
+        "wardrobe",
+        "bookshelf"
+      ],
+      "exclude": [],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "item",
+      "electricity_kwh": 1.2,
+      "thermal_mj": 3.0,
+      "direct_co2_kg": 0.08,
+      "transport_km": 300,
+      "process_name": "Lumber Drying & Panel Cutting",
+      "process_steps": [
+        {
+          "id": "furniture_drying",
+          "name": "Lumber Drying & Panel Cutting",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "furniture_machining",
+          "name": "CNC Machining, Drilling & Edge Banding",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "furniture_joinery",
+          "name": "Joinery, Sanding & Surface Finishing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "furniture_assembly",
+          "name": "Assembly, Upholstery & Packing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "furniture_timber",
+          "name": "Sawn Timber, Plywood & MDF",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.8,
+          "unit": "kg",
+          "db_query": "sawn timber",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "furniture_steel",
+          "name": "Steel Fittings, Fasteners & Frames",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.1,
+          "unit": "kg",
+          "db_query": "steel",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "furniture_adhesive",
+          "name": "Adhesive, Lacquer & Finishing Chemicals",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.02,
+          "unit": "kg",
+          "db_query": "adhesive",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "furniture_packaging",
+          "name": "Cardboard & Foam Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.05,
+          "unit": "kg",
+          "db_query": "cardboard",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "detergent",
+      "title": "Detergent, Soap & Cleaning Products",
+      "triggers": [
+        "detergent",
+        "soap",
+        "shampoo",
+        "cleaning product",
+        "laundry liquid",
+        "dishwash"
+      ],
+      "exclude": [],
+      "archetype_id": "chemical_and_materials",
+      "default_unit": "kg",
+      "electricity_kwh": 0.5,
+      "thermal_mj": 3.5,
+      "direct_co2_kg": 0.05,
+      "transport_km": 250,
+      "process_name": "Surfactant Mixing & Neutralisation",
+      "process_steps": [
+        {
+          "id": "det_mixing",
+          "name": "Surfactant Mixing & Neutralisation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "det_spray_dry",
+          "name": "Spray Drying / Granulation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "det_filling",
+          "name": "Filling, Capping & Labelling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "det_surfactant",
+          "name": "Surfactants (LAS / Alcohol Ethoxylates)",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.25,
+          "unit": "kg",
+          "db_query": "surfactant",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "det_builder",
+          "name": "Builders, Enzymes & Fragrance",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.2,
+          "unit": "kg",
+          "db_query": "sodium carbonate",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "det_packaging",
+          "name": "HDPE Bottle / Pouch Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.05,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "paint_coating",
+      "title": "Paint, Coating & Surface Finish",
+      "triggers": [
+        "paint",
+        "coating",
+        "varnish",
+        "lacquer",
+        "primer",
+        "emulsion"
+      ],
+      "exclude": [],
+      "archetype_id": "chemical_and_materials",
+      "default_unit": "kg",
+      "electricity_kwh": 0.6,
+      "thermal_mj": 1.5,
+      "direct_co2_kg": 0.08,
+      "transport_km": 200,
+      "process_name": "Pigment Dispersion & Wetting",
+      "process_steps": [
+        {
+          "id": "paint_dispersion",
+          "name": "Pigment Dispersion & Wetting",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "paint_milling",
+          "name": "Bead Milling & Let-Down",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "paint_tinting",
+          "name": "Tinting, Viscosity Adjustment & QC",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "paint_filling",
+          "name": "Can Filling, Labelling & Palletising",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "paint_tio2",
+          "name": "Titanium Dioxide & Pigments",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.15,
+          "unit": "kg",
+          "db_query": "titanium dioxide",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "paint_resin",
+          "name": "Acrylic / Alkyd Binder Resin",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.3,
+          "unit": "kg",
+          "db_query": "polymer resin",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "paint_solvent",
+          "name": "Solvent, Water & Additives",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.2,
+          "unit": "kg",
+          "db_query": "solvent",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "paint_packaging",
+          "name": "Metal Can / Pail Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.05,
+          "unit": "kg",
+          "db_query": "steel",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "paper_product",
+      "title": "Paper, Tissue & Printing Products",
+      "triggers": [
+        "paper",
+        "tissue",
+        "newsprint",
+        "office paper",
+        "printing paper"
+      ],
+      "exclude": [
+        "cardboard",
+        "corrugated",
+        "carton",
+        "box"
+      ],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "kg",
+      "electricity_kwh": 1.2,
+      "thermal_mj": 4.0,
+      "direct_co2_kg": 0.1,
+      "transport_km": 200,
+      "process_name": "Pulping, Screening & Bleaching",
+      "process_steps": [
+        {
+          "id": "paper_pulping",
+          "name": "Pulping, Screening & Bleaching",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "paper_making",
+          "name": "Paper Machine Forming, Pressing & Drying",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "paper_converting",
+          "name": "Calendering, Cutting & Converting",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "paper_pulp",
+          "name": "Wood Pulp / Recycled Fibre",
+          "flow_id": "raw_material",
+          "amount_per_unit": 1.05,
+          "unit": "kg",
+          "db_query": "pulp",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "paper_bleach",
+          "name": "Bleaching & Sizing Chemicals",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.02,
+          "unit": "kg",
+          "db_query": "sodium hydroxide",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "paper_packaging",
+          "name": "Wrap & Pallet Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.02,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "fertilizer_urea",
+      "title": "Nitrogen Fertiliser (Urea / NPK)",
+      "triggers": [
+        "fertilizer",
+        "fertiliser",
+        "urea",
+        "nitrogen fertilizer",
+        "npk",
+        "ammonium nitrate"
+      ],
+      "exclude": [],
+      "archetype_id": "chemical_and_materials",
+      "default_unit": "kg",
+      "electricity_kwh": 0.2,
+      "thermal_mj": 8.0,
+      "direct_co2_kg": 0.2,
+      "transport_km": 300,
+      "process_name": "Ammonia Synthesis & Purification",
+      "process_steps": [
+        {
+          "id": "fert_ammonia_syn",
+          "name": "Ammonia Synthesis & Purification",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "fert_urea_syn",
+          "name": "Urea Synthesis, Concentration & Prilling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "fert_granulation",
+          "name": "Granulation, Coating & Bagging",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "fert_ammonia",
+          "name": "Ammonia Feedstock",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.58,
+          "unit": "kg",
+          "db_query": "ammonia",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "fert_gas",
+          "name": "Natural Gas Feed & Fuel",
+          "flow_id": "natural_gas",
+          "amount_per_unit": 0.6,
+          "unit": "m3",
+          "db_query": "natural gas",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "fert_packaging",
+          "name": "Bag / Bulk Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.01,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "rubber_tire",
+      "title": "Rubber Tyre Manufacturing",
+      "triggers": [
+        "tire",
+        "tyre",
+        "rubber",
+        "vulcanised rubber"
+      ],
+      "exclude": [],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "kg",
+      "electricity_kwh": 1.0,
+      "thermal_mj": 5.0,
+      "direct_co2_kg": 0.15,
+      "transport_km": 300,
+      "process_name": "Rubber Compounding & Mixing",
+      "process_steps": [
+        {
+          "id": "tire_compound",
+          "name": "Rubber Compounding & Mixing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "tire_calender",
+          "name": "Calendering & Component Extrusion",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "tire_build",
+          "name": "Tyre Building & Bead Assembly",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "tire_cure",
+          "name": "Vulcanisation / Curing & Inspection",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "tire_rubber",
+          "name": "Synthetic / Natural Rubber Compound",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.55,
+          "unit": "kg",
+          "db_query": "synthetic rubber",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "tire_carbon",
+          "name": "Carbon Black & Silica Filler",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.25,
+          "unit": "kg",
+          "db_query": "carbon black",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "tire_steel",
+          "name": "Steel Cord & Bead Wire",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.15,
+          "unit": "kg",
+          "db_query": "steel",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "tire_packaging",
+          "name": "Wrap & Pallet Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.01,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "pharmaceutical",
+      "title": "Pharmaceutical & Medicine Production",
+      "triggers": [
+        "medicine",
+        "drug",
+        "pharmaceutical",
+        "tablet",
+        "capsule",
+        "vaccine"
+      ],
+      "exclude": [],
+      "archetype_id": "chemical_and_materials",
+      "default_unit": "kg",
+      "electricity_kwh": 2.0,
+      "thermal_mj": 3.0,
+      "direct_co2_kg": 0.05,
+      "transport_km": 400,
+      "process_name": "API Synthesis & Purification",
+      "process_steps": [
+        {
+          "id": "pharma_synthesis",
+          "name": "API Synthesis & Purification",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "pharma_formulation",
+          "name": "Formulation & Blending",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "pharma_tableting",
+          "name": "Tableting / Encapsulation & Coating",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "pharma_packaging",
+          "name": "Blister Packing, Cartoning & Serialisation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "pharma_api",
+          "name": "Active Pharmaceutical Ingredient (API)",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.02,
+          "unit": "kg",
+          "db_query": "api",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "pharma_excipient",
+          "name": "Excipients, Solvents & Reagents",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.08,
+          "unit": "kg",
+          "db_query": "excipient",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "pharma_packaging",
+          "name": "Blister, Bottle & Carton Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.05,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "cosmetic",
+      "title": "Cosmetic & Personal Care Products",
+      "triggers": [
+        "cosmetic",
+        "cream",
+        "lotion",
+        "makeup",
+        "skincare",
+        "moisturiser",
+        "moisturizer",
+        "face cream",
+        "skin cream"
+      ],
+      "exclude": [
+        "ice cream",
+        "ice-cream",
+        "frozen dessert"
+      ],
+      "archetype_id": "chemical_and_materials",
+      "default_unit": "kg",
+      "electricity_kwh": 0.35,
+      "thermal_mj": 1.0,
+      "direct_co2_kg": 0.03,
+      "transport_km": 300,
+      "process_name": "Oil / Water Phase Mixing & Emulsification",
+      "process_steps": [
+        {
+          "id": "cosmetic_mixing",
+          "name": "Oil / Water Phase Mixing & Emulsification",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "cosmetic_filling",
+          "name": "Filling, Sealing & Labelling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "cosmetic_oil",
+          "name": "Plant Oils, Waxes & Emollients",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.2,
+          "unit": "kg",
+          "db_query": "vegetable oil",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "cosmetic_emulsifier",
+          "name": "Emulsifiers, Preservatives & Fragrance",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.05,
+          "unit": "kg",
+          "db_query": "surfactant",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "cosmetic_packaging",
+          "name": "Jar, Tube & Carton Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.06,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "footwear",
+      "title": "Footwear Manufacturing",
+      "triggers": [
+        "shoe",
+        "sneaker",
+        "boot",
+        "footwear",
+        "sandal",
+        "trainer"
+      ],
+      "exclude": [],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "item",
+      "electricity_kwh": 0.8,
+      "thermal_mj": 1.5,
+      "direct_co2_kg": 0.08,
+      "transport_km": 350,
+      "process_name": "Upper Cutting & Component Preparation",
+      "process_steps": [
+        {
+          "id": "shoe_cutting",
+          "name": "Upper Cutting & Component Preparation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "shoe_stitching",
+          "name": "Stitching, Skiving & Upper Assembly",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "shoe_lasting",
+          "name": "Lasting, Sole Attaching & Pressing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "shoe_finishing",
+          "name": "Finishing, Inspection & Boxing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "shoe_upper",
+          "name": "Leather / Synthetic Upper Material",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.4,
+          "unit": "kg",
+          "db_query": "leather",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "shoe_sole",
+          "name": "Rubber / EVA Sole Compound",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.3,
+          "unit": "kg",
+          "db_query": "synthetic rubber",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "shoe_packaging",
+          "name": "Shoebox & Tissue Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.03,
+          "unit": "kg",
+          "db_query": "cardboard",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "bicycle",
+      "title": "Bicycle & Cycle Manufacturing",
+      "triggers": [
+        "bicycle",
+        "bike",
+        "cycle",
+        "e-bike",
+        "ebike"
+      ],
+      "exclude": [],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "item",
+      "electricity_kwh": 60.0,
+      "thermal_mj": 20.0,
+      "direct_co2_kg": 5.0,
+      "transport_km": 300,
+      "process_name": "Tube Cutting, Bending & Mitering",
+      "process_steps": [
+        {
+          "id": "bike_tube",
+          "name": "Tube Cutting, Bending & Mitering",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "bike_welding",
+          "name": "Frame Welding & Alignment",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "bike_painting",
+          "name": "Painting, Curing & Decaling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "bike_assembly",
+          "name": "Component Assembly, Adjustment & Packing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "bike_aluminum",
+          "name": "Aluminium Frame & Components",
+          "flow_id": "raw_material",
+          "amount_per_unit": 8.0,
+          "unit": "kg",
+          "db_query": "aluminium alloy",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "bike_steel",
+          "name": "Steel Fasteners, Chain & Bearings",
+          "flow_id": "raw_material",
+          "amount_per_unit": 2.0,
+          "unit": "kg",
+          "db_query": "steel",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "bike_rubber",
+          "name": "Tyres, Tubes & Grips",
+          "flow_id": "raw_material",
+          "amount_per_unit": 1.5,
+          "unit": "kg",
+          "db_query": "synthetic rubber",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "bike_plastic",
+          "name": "Saddle, Pedals & Plastic Parts",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.5,
+          "unit": "kg",
+          "db_query": "polyethylene",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "passenger_car",
+      "title": "Passenger Car Manufacturing",
+      "triggers": [
+        "car",
+        "automobile",
+        "passenger vehicle",
+        "sedan",
+        "suv",
+        "hatchback"
+      ],
+      "exclude": [
+        "bicycle",
+        "toy car",
+        "rail car",
+        "train car"
+      ],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "item",
+      "electricity_kwh": 1500.0,
+      "thermal_mj": 800.0,
+      "direct_co2_kg": 200.0,
+      "transport_km": 500,
+      "process_name": "Stamping & Body Panel Forming",
+      "process_steps": [
+        {
+          "id": "car_stamping",
+          "name": "Stamping & Body Panel Forming",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "car_body",
+          "name": "Body Welding & Paint Shop",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "car_powertrain",
+          "name": "Powertrain & Module Pre-Assembly",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "car_final",
+          "name": "Final Assembly, Test & Logistics",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "car_steel",
+          "name": "Steel Body, Chassis & Powertrain",
+          "flow_id": "raw_material",
+          "amount_per_unit": 900.0,
+          "unit": "kg",
+          "db_query": "steel",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "car_aluminum",
+          "name": "Aluminium Castings & Panels",
+          "flow_id": "raw_material",
+          "amount_per_unit": 150.0,
+          "unit": "kg",
+          "db_query": "aluminium alloy",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "car_plastic",
+          "name": "Plastics, Composites & Interior",
+          "flow_id": "raw_material",
+          "amount_per_unit": 120.0,
+          "unit": "kg",
+          "db_query": "polypropylene",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "car_glass",
+          "name": "Glazing & Lighting",
+          "flow_id": "raw_material",
+          "amount_per_unit": 40.0,
+          "unit": "kg",
+          "db_query": "flat glass",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "car_battery",
+          "name": "12 V / Traction Battery",
+          "flow_id": "raw_material",
+          "amount_per_unit": 20.0,
+          "unit": "kg",
+          "db_query": "lithium-ion battery",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "appliance_refrigerator",
+      "title": "Refrigeration & Home Appliance Manufacturing",
+      "triggers": [
+        "refrigerator",
+        "fridge",
+        "washing machine",
+        "air conditioner",
+        "appliance",
+        "hvac",
+        "heat pump",
+        "freezer"
+      ],
+      "exclude": [],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "item",
+      "electricity_kwh": 120.0,
+      "thermal_mj": 30.0,
+      "direct_co2_kg": 10.0,
+      "transport_km": 500,
+      "process_name": "Sheet Metal Stamping & Cabinet Forming",
+      "process_steps": [
+        {
+          "id": "app_stamping",
+          "name": "Sheet Metal Stamping & Cabinet Forming",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "app_foaming",
+          "name": "Polyurethane Foaming & Insulation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "app_assembly",
+          "name": "Compressor, Coil & Electrical Assembly",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "app_test",
+          "name": "Evacuation, Charging, Test & Packing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "app_steel",
+          "name": "Steel Cabinet & Chassis",
+          "flow_id": "raw_material",
+          "amount_per_unit": 35.0,
+          "unit": "kg",
+          "db_query": "steel",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "app_plastic",
+          "name": "Plastic Liners, Housings & Insulation",
+          "flow_id": "raw_material",
+          "amount_per_unit": 12.0,
+          "unit": "kg",
+          "db_query": "polypropylene",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "app_copper",
+          "name": "Copper Tubing & Electrical Windings",
+          "flow_id": "raw_material",
+          "amount_per_unit": 2.0,
+          "unit": "kg",
+          "db_query": "copper",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "app_refrigerant",
+          "name": "Refrigerant Charge",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.2,
+          "unit": "kg",
+          "db_query": "refrigerant r134a",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "water_supply",
+      "title": "Municipal Water Supply & Treatment",
+      "triggers": [
+        "tap water",
+        "drinking water",
+        "water supply",
+        "potable water",
+        "municipal water",
+        "water",
+        "process water"
+      ],
+      "exclude": [],
+      "archetype_id": "energy_and_electricity",
+      "default_unit": "m3",
+      "electricity_kwh": 0.5,
+      "thermal_mj": 0.0,
+      "direct_co2_kg": 0.01,
+      "transport_km": 0,
+      "process_name": "Abstraction & Raw Water Pumping",
+      "process_steps": [
+        {
+          "id": "water_extraction",
+          "name": "Abstraction & Raw Water Pumping",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "water_treatment",
+          "name": "Coagulation, Filtration & Disinfection",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "water_distribution",
+          "name": "Distribution Pumping & Storage",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "water_raw",
+          "name": "Raw Surface / Groundwater Intake",
+          "flow_id": "process_water",
+          "amount_per_unit": 1.05,
+          "unit": "m3",
+          "db_query": "tap water",
+          "ghg_scope": "scope_3",
+          "notes": "Raw water abstraction including 5% treatment loss",
+          "source": "Screening input for Potable Water Treatment & Supply; replace with utility data or database process."
+        },
+        {
+          "id": "water_chem",
+          "name": "Coagulant & Disinfection Chlorine",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.02,
+          "unit": "kg",
+          "db_query": "chemical, inorganic",
+          "ghg_scope": "scope_3",
+          "notes": "Treatment coagulant and disinfection dosing",
+          "source": "Screening input for Potable Water Treatment & Supply; replace with utility data or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "wastewater_treatment",
+      "title": "Wastewater Collection & Treatment",
+      "triggers": [
+        "wastewater",
+        "sewage",
+        "effluent",
+        "sewage treatment",
+        "waste water"
+      ],
+      "exclude": [],
+      "archetype_id": "waste_and_combustion",
+      "default_unit": "m3",
+      "electricity_kwh": 0.45,
+      "thermal_mj": 0.0,
+      "direct_co2_kg": 0.02,
+      "transport_km": 0,
+      "process_name": "Collection & Screening",
+      "process_steps": [
+        {
+          "id": "ww_collection",
+          "name": "Collection & Screening",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "ww_primary",
+          "name": "Primary Sedimentation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "ww_biological",
+          "name": "Biological Nutrient Removal & Aeration",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "ww_sludge",
+          "name": "Sludge Dewatering & Disposal",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "ww_influent",
+          "name": "Municipal / Industrial Influent Wastewater",
+          "flow_id": "process_water",
+          "amount_per_unit": 1.0,
+          "unit": "m3",
+          "db_query": "treatment, sewage",
+          "ghg_scope": "scope_3",
+          "notes": "Influent wastewater stream entering primary screening",
+          "source": "Screening input for Municipal / Industrial Wastewater Treatment; replace with facility data or database process."
+        },
+        {
+          "id": "ww_chem",
+          "name": "Coagulant & Polymer Flocculants",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.015,
+          "unit": "kg",
+          "db_query": "chemical, inorganic",
+          "ghg_scope": "scope_3",
+          "notes": "Ferric/alum coagulant and polymer dosing",
+          "source": "Screening input for Municipal / Industrial Wastewater Treatment; replace with facility data or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "freight_truck",
+      "title": "Road Freight Trucking",
+      "triggers": [
+        "truck",
+        "lorry",
+        "road freight",
+        "trucking",
+        "haulage"
+      ],
+      "exclude": [],
+      "archetype_id": "transport_and_logistics",
+      "default_unit": "tkm",
+      "electricity_kwh": 0.0,
+      "thermal_mj": 0.0,
+      "direct_co2_kg": 0.095,
+      "transport_km": 0,
+      "process_name": "Loading & Consolidation",
+      "process_steps": [
+        {
+          "id": "truck_loading",
+          "name": "Loading & Consolidation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "truck_haul",
+          "name": "Line-Haul Road Transport",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "truck_unloading",
+          "name": "Unloading & Depot Handling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "truck_diesel",
+          "name": "Diesel Fuel Supply",
+          "flow_id": "diesel",
+          "amount_per_unit": 0.035,
+          "unit": "L",
+          "db_query": "diesel",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "freight_rail",
+      "title": "Rail Freight Transport",
+      "triggers": [
+        "rail freight",
+        "train freight",
+        "rail transport",
+        "freight train",
+        "rail",
+        "train",
+        "railway"
+      ],
+      "exclude": [],
+      "archetype_id": "transport_and_logistics",
+      "default_unit": "tkm",
+      "electricity_kwh": 0.0,
+      "thermal_mj": 0.0,
+      "direct_co2_kg": 0.028,
+      "transport_km": 0,
+      "process_name": "Terminal Handling & Marshalling",
+      "process_steps": [
+        {
+          "id": "rail_terminal",
+          "name": "Terminal Handling & Marshalling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "rail_linehaul",
+          "name": "Line-Haul Rail Transport",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "rail_delivery",
+          "name": "Final Delivery & Depot Handling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "rail_power",
+          "name": "Electric Traction / Diesel Rail Energy",
+          "flow_id": "electricity_grid",
+          "amount_per_unit": 3e-05,
+          "unit": "MWh",
+          "db_query": "transport, freight, rail",
+          "ghg_scope": "scope_2",
+          "notes": "0.03 kWh/tkm electric traction equivalent",
+          "source": "Screening energy input for Rail Freight Transport; replace with operator data or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "freight_ship",
+      "title": "Ocean Freight Shipping",
+      "triggers": [
+        "ocean freight",
+        "container ship",
+        "sea freight",
+        "shipping",
+        "maritime freight",
+        "ship",
+        "vessel",
+        "maritime"
+      ],
+      "exclude": [],
+      "archetype_id": "transport_and_logistics",
+      "default_unit": "tkm",
+      "electricity_kwh": 0.0,
+      "thermal_mj": 0.0,
+      "direct_co2_kg": 0.015,
+      "transport_km": 0,
+      "process_name": "Port Loading & Container Handling",
+      "process_steps": [
+        {
+          "id": "ship_port_load",
+          "name": "Port Loading & Container Handling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "ship_voyage",
+          "name": "Ocean Voyage",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "ship_port_discharge",
+          "name": "Port Discharge & Hinterland Transfer",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "ship_fuel",
+          "name": "Heavy Fuel Oil / Marine Diesel",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.004,
+          "unit": "kg",
+          "db_query": "heavy fuel oil",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "air_freight",
+      "title": "Air Freight & Air Cargo",
+      "triggers": [
+        "air freight",
+        "air cargo",
+        "air transport",
+        "flight cargo",
+        "air",
+        "aircraft",
+        "plane"
+      ],
+      "exclude": [],
+      "archetype_id": "transport_and_logistics",
+      "default_unit": "tkm",
+      "electricity_kwh": 0.0,
+      "thermal_mj": 0.0,
+      "direct_co2_kg": 0.602,
+      "transport_km": 0,
+      "process_name": "Cargo Handling & Security Screening",
+      "process_steps": [
+        {
+          "id": "air_handling",
+          "name": "Cargo Handling & Security Screening",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "air_flight",
+          "name": "Aircraft Flight & Climb/Cruise",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "air_transfer",
+          "name": "Transfer & Final Delivery",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "air_fuel",
+          "name": "Aviation Fuel Supply",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.12,
+          "unit": "kg",
+          "db_query": "kerosene",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "rice",
+      "title": "Rice Cultivation, Milling & Packaging",
+      "triggers": [
+        "rice",
+        "paddy",
+        "basmati",
+        "jasmine rice"
+      ],
+      "exclude": [],
+      "archetype_id": "agriculture_and_food",
+      "default_unit": "kg",
+      "electricity_kwh": 0.3,
+      "thermal_mj": 0.5,
+      "direct_co2_kg": 0.05,
+      "transport_km": 150,
+      "process_name": "Paddy Cultivation & Irrigation",
+      "process_steps": [
+        {
+          "id": "rice_cultivation",
+          "name": "Paddy Cultivation & Irrigation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "rice_harvest",
+          "name": "Harvesting, Drying & Storage",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "rice_milling",
+          "name": "Husking, Milling & Polishing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "rice_packaging",
+          "name": "Grading, Bagging & Distribution",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "rice_paddy",
+          "name": "Paddy Rice Supply",
+          "flow_id": "organic_feedstock",
+          "amount_per_unit": 1.5,
+          "unit": "kg",
+          "db_query": "rice paddy",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "rice_water",
+          "name": "Irrigation Water",
+          "flow_id": "process_water",
+          "amount_per_unit": 0.05,
+          "unit": "m3",
+          "db_query": "water",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "rice_packaging",
+          "name": "Bag & Pallet Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.01,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "sugar",
+      "title": "Sugar Refining (Cane / Beet)",
+      "triggers": [
+        "sugar",
+        "sugarcane",
+        "sugar beet",
+        "refined sugar"
+      ],
+      "exclude": [],
+      "archetype_id": "agriculture_and_food",
+      "default_unit": "kg",
+      "electricity_kwh": 0.4,
+      "thermal_mj": 2.0,
+      "direct_co2_kg": 0.06,
+      "transport_km": 200,
+      "process_name": "Cane Crushing / Beet Slicing & Juice Extraction",
+      "process_steps": [
+        {
+          "id": "sugar_crushing",
+          "name": "Cane Crushing / Beet Slicing & Juice Extraction",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "sugar_clarification",
+          "name": "Juice Clarification & Evaporation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "sugar_crystallization",
+          "name": "Crystallisation & Centrifugation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "sugar_refining",
+          "name": "Refining, Drying & Bagging",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "sugar_cane",
+          "name": "Sugarcane / Sugar Beet Supply",
+          "flow_id": "organic_feedstock",
+          "amount_per_unit": 3.2,
+          "unit": "kg",
+          "db_query": "sugarcane",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "sugar_lime",
+          "name": "Lime, Flocculants & Processing Aids",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.02,
+          "unit": "kg",
+          "db_query": "lime",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "sugar_packaging",
+          "name": "Bag & Bulk Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.01,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "palm_oil",
+      "title": "Vegetable Oil Extraction & Refining",
+      "triggers": [
+        "palm oil",
+        "vegetable oil",
+        "cooking oil",
+        "soybean oil",
+        "canola oil",
+        "sunflower oil"
+      ],
+      "exclude": [],
+      "archetype_id": "agriculture_and_food",
+      "default_unit": "kg",
+      "electricity_kwh": 0.5,
+      "thermal_mj": 3.0,
+      "direct_co2_kg": 0.08,
+      "transport_km": 250,
+      "process_name": "Fruit Sterilisation & Threshing",
+      "process_steps": [
+        {
+          "id": "oil_sterilization",
+          "name": "Fruit Sterilisation & Threshing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "oil_pressing",
+          "name": "Pressing & Crude Oil Extraction",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "oil_clarification",
+          "name": "Clarification & Purification",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "oil_refining",
+          "name": "Refining, Fractionation & Packaging",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "oil_fruit",
+          "name": "Oil Palm Fruit / Oilseed Supply",
+          "flow_id": "organic_feedstock",
+          "amount_per_unit": 4.5,
+          "unit": "kg",
+          "db_query": "oil palm fruit",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "oil_packaging",
+          "name": "Bottle / Bulk Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.02,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "fish_aquaculture",
+      "title": "Aquaculture & Fish Processing",
+      "triggers": [
+        "fish",
+        "salmon",
+        "aquaculture",
+        "shrimp",
+        "seafood",
+        "tilapia"
+      ],
+      "exclude": [],
+      "archetype_id": "agriculture_and_food",
+      "default_unit": "kg",
+      "electricity_kwh": 0.6,
+      "thermal_mj": 1.5,
+      "direct_co2_kg": 0.08,
+      "transport_km": 300,
+      "process_name": "Hatchery & Juvenile Production",
+      "process_steps": [
+        {
+          "id": "fish_hatchery",
+          "name": "Hatchery & Juvenile Production",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "fish_growout",
+          "name": "Grow-Out, Aeration & Feeding",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "fish_harvest",
+          "name": "Harvesting, Slaughter & Chilling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "fish_processing",
+          "name": "Filleting, Freezing & Packaging",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "fish_feed",
+          "name": "Compound Aquafeed",
+          "flow_id": "organic_feedstock",
+          "amount_per_unit": 1.2,
+          "unit": "kg",
+          "db_query": "fish feed",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "fish_water",
+          "name": "Pond / Raceway Water",
+          "flow_id": "process_water",
+          "amount_per_unit": 0.2,
+          "unit": "m3",
+          "db_query": "water",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "fish_packaging",
+          "name": "Chilled / Frozen Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.02,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "poultry_eggs",
+      "title": "Poultry & Egg Production",
+      "triggers": [
+        "chicken",
+        "poultry",
+        "egg",
+        "eggs",
+        "turkey",
+        "broiler"
+      ],
+      "exclude": [],
+      "archetype_id": "agriculture_and_food",
+      "default_unit": "kg",
+      "electricity_kwh": 0.5,
+      "thermal_mj": 1.0,
+      "direct_co2_kg": 3.5,
+      "transport_km": 200,
+      "process_name": "Feed Production & Delivery",
+      "process_steps": [
+        {
+          "id": "poultry_feed_prod",
+          "name": "Feed Production & Delivery",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "poultry_rearing",
+          "name": "Rearing, Housing & Manure Management",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": "Rearing, housing, manure CH4/N2O and ventilation (reported as direct CO2e allowance)."
+        },
+        {
+          "id": "poultry_processing",
+          "name": "Processing / Egg Grading",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "poultry_packing",
+          "name": "Chilling, Packing & Distribution",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "poultry_feed",
+          "name": "Compound Poultry Feed",
+          "flow_id": "organic_feedstock",
+          "amount_per_unit": 2.0,
+          "unit": "kg",
+          "db_query": "animal feed",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "poultry_water",
+          "name": "Drinking & Cleaning Water",
+          "flow_id": "process_water",
+          "amount_per_unit": 0.05,
+          "unit": "m3",
+          "db_query": "water",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "poultry_packaging",
+          "name": "Egg Carton / Meat Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.02,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; direct CO2e includes manure CH4/N2O and housing energy, replace with supplier EPD or database process."
+    },
+    {
+      "id": "asphalt",
+      "title": "Asphalt & Bituminous Pavement",
+      "triggers": [
+        "asphalt",
+        "bitumen",
+        "road pavement",
+        "tarmac"
+      ],
+      "exclude": [],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "kg",
+      "electricity_kwh": 0.15,
+      "thermal_mj": 3.0,
+      "direct_co2_kg": 0.08,
+      "transport_km": 80,
+      "process_name": "Aggregate Drying & Bitumen Heating",
+      "process_steps": [
+        {
+          "id": "asphalt_heating",
+          "name": "Aggregate Drying & Bitumen Heating",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "asphalt_mixing",
+          "name": "Hot-Mix Asphalt Blending",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "asphalt_paving",
+          "name": "Transport, Paving & Compaction",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "asphalt_bitumen",
+          "name": "Bitumen Binder",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.06,
+          "unit": "kg",
+          "db_query": "bitumen",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "asphalt_aggregate",
+          "name": "Crushed Aggregate & Sand",
+          "flow_id": "raw_material",
+          "amount_per_unit": 1.0,
+          "unit": "kg",
+          "db_query": "gravel",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "insulation_mineral_wool",
+      "title": "Mineral Wool & Building Insulation",
+      "triggers": [
+        "insulation",
+        "mineral wool",
+        "glass wool",
+        "rock wool",
+        "stone wool"
+      ],
+      "exclude": [],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "kg",
+      "electricity_kwh": 0.8,
+      "thermal_mj": 6.0,
+      "direct_co2_kg": 0.12,
+      "transport_km": 150,
+      "process_name": "Cupola / Furnace Melting",
+      "process_steps": [
+        {
+          "id": "insul_melting",
+          "name": "Cupola / Furnace Melting",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "insul_fiberization",
+          "name": "Fiberisation & Web Forming",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "insul_curing",
+          "name": "Curing Oven & Cutting",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "insul_packing",
+          "name": "Packing & Palletising",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "insul_rock",
+          "name": "Basalt Rock / Recycled Glass Feed",
+          "flow_id": "raw_material",
+          "amount_per_unit": 1.05,
+          "unit": "kg",
+          "db_query": "basalt",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "insul_binder",
+          "name": "Phenolic Binder & Additives",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.03,
+          "unit": "kg",
+          "db_query": "phenolic resin",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "timber_sawn",
+      "title": "Sawn Timber & Wood Products",
+      "triggers": [
+        "timber",
+        "lumber",
+        "sawn wood",
+        "plywood",
+        "mdf",
+        "wood board"
+      ],
+      "exclude": [],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "m3",
+      "electricity_kwh": 2.0,
+      "thermal_mj": 5.0,
+      "direct_co2_kg": 0.15,
+      "transport_km": 200,
+      "process_name": "Log Debarking, Sawing & Edging",
+      "process_steps": [
+        {
+          "id": "timber_sawing",
+          "name": "Log Debarking, Sawing & Edging",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "timber_drying",
+          "name": "Kiln Drying",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "timber_planing",
+          "name": "Planing, Grading & Treatment",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "timber_packing",
+          "name": "Bundling & Dispatch",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "timber_logs",
+          "name": "Harvested Softwood Roundwood Logs",
+          "flow_id": "organic_feedstock",
+          "amount_per_unit": 420.0,
+          "unit": "kg",
+          "db_query": "sawnwood",
+          "ghg_scope": "scope_3",
+          "notes": "Forest harvesting and forwarding (~420 kg dry-equivalent wood per m3 sawn timber)",
+          "source": "Engineering screening BOM for Sawn Timber & Wood Products; replace with supplier EPD or database process."
+        },
+        {
+          "id": "timber_packaging",
+          "name": "Strapping & Weather Wrap",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.5,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "Bundle strapping per m3 lumber",
+          "source": "Screening material input for Sawn Timber & Wood Products; replace with supplier/EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "steel_ingot",
+      "title": "Crude Steel & Iron Production",
+      "triggers": [
+        "steel",
+        "crude steel",
+        "steel ingot",
+        "iron",
+        "pig iron"
+      ],
+      "exclude": [
+        "steel beam",
+        "steel sheet",
+        "stainless steel",
+        "structural steel",
+        "rebar",
+        "steel wire"
+      ],
+      "archetype_id": "mining_and_metals",
+      "default_unit": "kg",
+      "electricity_kwh": 0.6,
+      "thermal_mj": 12.0,
+      "direct_co2_kg": 1.5,
+      "transport_km": 300,
+      "process_name": "Ironmaking / DRI",
+      "process_steps": [
+        {
+          "id": "steel_ironmaking",
+          "name": "Ironmaking / DRI",
+          "stage": "gate",
+          "ghg_scope": "scope_1",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "steel_steelmaking",
+          "name": "Basic Oxygen / EAF Steelmaking",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "steel_cast",
+          "name": "Continuous Casting & Cooling",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "steel_ore",
+          "name": "Iron Ore Fines & Pellets",
+          "flow_id": "raw_material",
+          "amount_per_unit": 1.6,
+          "unit": "kg",
+          "db_query": "iron ore",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "steel_scrap",
+          "name": "Steel Scrap Charge",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.3,
+          "unit": "kg",
+          "db_query": "steel scrap",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "steel_coal",
+          "name": "Coking Coal & Coke",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.5,
+          "unit": "kg",
+          "db_query": "coking coal",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "steel_lime",
+          "name": "Limestone & Fluxes",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.1,
+          "unit": "kg",
+          "db_query": "limestone",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "aluminium_ingot",
+      "title": "Primary Aluminium Smelting",
+      "triggers": [
+        "aluminium",
+        "aluminum",
+        "aluminium ingot",
+        "aluminum ingot",
+        "primary aluminium",
+        "primary aluminum",
+        "foil",
+        "aluminium foil",
+        "aluminum foil",
+        "foil sheet"
+      ],
+      "exclude": [
+        "can",
+        "frame",
+        "window",
+        "wheel"
+      ],
+      "archetype_id": "mining_and_metals",
+      "default_unit": "kg",
+      "electricity_kwh": 14.0,
+      "thermal_mj": 8.0,
+      "direct_co2_kg": 2.0,
+      "transport_km": 400,
+      "process_name": "Bauxite Mining & Alumina Refining",
+      "process_steps": [
+        {
+          "id": "alu_mining",
+          "name": "Bauxite Mining & Alumina Refining",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "alu_smelt",
+          "name": "Hall-H\u00e9roult Electrolytic Smelting",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "alu_cast",
+          "name": "Ingot Casting & Homogenisation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "alu_bauxite",
+          "name": "Bauxite Ore",
+          "flow_id": "raw_material",
+          "amount_per_unit": 4.0,
+          "unit": "kg",
+          "db_query": "bauxite",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "alu_caustic",
+          "name": "Caustic Soda & Anode Carbon",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.5,
+          "unit": "kg",
+          "db_query": "caustic soda",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "alu_anode",
+          "name": "Carbon Anodes",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.4,
+          "unit": "kg",
+          "db_query": "carbon anode",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "copper_cathode",
+      "title": "Copper Mining & Refining",
+      "triggers": [
+        "copper",
+        "copper cathode",
+        "refined copper",
+        "copper concentrate"
+      ],
+      "exclude": [
+        "wire",
+        "cable",
+        "rod",
+        "pipe"
+      ],
+      "archetype_id": "mining_and_metals",
+      "default_unit": "kg",
+      "electricity_kwh": 2.5,
+      "thermal_mj": 6.0,
+      "direct_co2_kg": 1.1,
+      "transport_km": 300,
+      "process_name": "Mining, Crushing & Concentration",
+      "process_steps": [
+        {
+          "id": "cu_mining",
+          "name": "Mining, Crushing & Concentration",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "cu_smelt",
+          "name": "Smelting & Converting",
+          "stage": "gate",
+          "ghg_scope": "scope_1",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "cu_refine",
+          "name": "Electrolytic Refining & Cathode Casting",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "cu_ore",
+          "name": "Copper Concentrate & Blister Charge (~30% Cu)",
+          "flow_id": "raw_material",
+          "amount_per_unit": 1.85,
+          "unit": "kg",
+          "db_query": "copper ore",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "cu_flux",
+          "name": "Fluxes & Reagents",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.1,
+          "unit": "kg",
+          "db_query": "limestone",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "flat_glass",
+      "title": "Flat / Float Glass Production",
+      "triggers": [
+        "glass",
+        "flat glass",
+        "glass sheet",
+        "float glass"
+      ],
+      "exclude": [
+        "bottle",
+        "jar",
+        "container glass",
+        "fibre",
+        "wool"
+      ],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "kg",
+      "electricity_kwh": 0.5,
+      "thermal_mj": 8.0,
+      "direct_co2_kg": 0.6,
+      "transport_km": 200,
+      "process_name": "Batch Mixing & Cullet Preparation",
+      "process_steps": [
+        {
+          "id": "glass_batch",
+          "name": "Batch Mixing & Cullet Preparation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "glass_melt",
+          "name": "Furnace Melting & Refining",
+          "stage": "gate",
+          "ghg_scope": "scope_1",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "glass_float",
+          "name": "Float Forming & Annealing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "glass_sand",
+          "name": "Silica Sand",
+          "flow_id": "raw_material",
+          "amount_per_unit": 1.2,
+          "unit": "kg",
+          "db_query": "silica sand",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "glass_soda",
+          "name": "Soda Ash",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.3,
+          "unit": "kg",
+          "db_query": "soda ash",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "glass_lime",
+          "name": "Limestone & Dolomite",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.2,
+          "unit": "kg",
+          "db_query": "limestone",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "glass_cullet",
+          "name": "Recycled Cullet",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.3,
+          "unit": "kg",
+          "db_query": "cullet",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "plastic_resin",
+      "title": "Polymer Resin Production",
+      "triggers": [
+        "plastic",
+        "polymer",
+        "resin",
+        "polyethylene",
+        "polypropylene",
+        "pvc",
+        "polystyrene",
+        "pet resin",
+        "hdpe",
+        "ldpe",
+        "granulate"
+      ],
+      "exclude": [
+        "bottle",
+        "pipe",
+        "product",
+        "shirt",
+        "toy"
+      ],
+      "archetype_id": "chemical_and_materials",
+      "default_unit": "kg",
+      "electricity_kwh": 2.0,
+      "thermal_mj": 6.0,
+      "direct_co2_kg": 0.8,
+      "transport_km": 250,
+      "process_name": "Steam Cracking & Monomer Purification",
+      "process_steps": [
+        {
+          "id": "resin_cracking",
+          "name": "Steam Cracking & Monomer Purification",
+          "stage": "gate",
+          "ghg_scope": "scope_1",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "resin_polymer",
+          "name": "Polymerisation & Devolatilisation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "resin_pellet",
+          "name": "Pelletising, Drying & Bagging",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "resin_naphtha",
+          "name": "Naphtha / Natural Gas Feedstock",
+          "flow_id": "raw_material",
+          "amount_per_unit": 1.8,
+          "unit": "kg",
+          "db_query": "naphtha",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "resin_catalyst",
+          "name": "Catalysts & Additives",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.02,
+          "unit": "kg",
+          "db_query": "catalyst",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "municipal_waste",
+      "title": "Municipal Solid Waste Treatment",
+      "triggers": [
+        "municipal waste",
+        "msw",
+        "household waste",
+        "solid waste",
+        "mixed waste"
+      ],
+      "exclude": [
+        "wastewater",
+        "sewage",
+        "effluent"
+      ],
+      "archetype_id": "waste_and_combustion",
+      "default_unit": "kg",
+      "electricity_kwh": 0.05,
+      "thermal_mj": 0.0,
+      "direct_co2_kg": 0.1,
+      "transport_km": 50,
+      "process_name": "Collection & Transfer",
+      "process_steps": [
+        {
+          "id": "msw_collection",
+          "name": "Collection & Transfer",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "msw_sort",
+          "name": "Sorting & Material Recovery",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "msw_treatment",
+          "name": "Landfill / Combustion Treatment",
+          "stage": "gate",
+          "ghg_scope": "scope_1",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "msw_feed",
+          "name": "Mixed Municipal Solid Waste",
+          "flow_id": "raw_material",
+          "amount_per_unit": 1.0,
+          "unit": "kg",
+          "db_query": "municipal waste",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "msw_diesel",
+          "name": "Collection Diesel",
+          "flow_id": "diesel",
+          "amount_per_unit": 0.01,
+          "unit": "L",
+          "db_query": "diesel",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "ice_cream",
+      "title": "Ice Cream & Frozen Dessert Production",
+      "triggers": [
+        "ice cream",
+        "ice-cream",
+        "frozen dessert",
+        "gelato"
+      ],
+      "exclude": [],
+      "archetype_id": "agriculture_and_food",
+      "default_unit": "kg",
+      "electricity_kwh": 0.6,
+      "thermal_mj": 1.8,
+      "direct_co2_kg": 0.04,
+      "transport_km": 250,
+      "process_name": "Ingredient Mixing & Blending",
+      "process_steps": [
+        {
+          "id": "ice_mix",
+          "name": "Ingredient Mixing & Blending",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "ice_pasteurise",
+          "name": "Pasteurisation & Homogenisation",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "ice_freeze",
+          "name": "Freezing, Overrun & Hardening",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "ice_pack",
+          "name": "Filling, Packaging & Cold Storage",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "ice_milk",
+          "name": "Milk, Cream & Milk Solids",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.62,
+          "unit": "kg",
+          "db_query": "cow milk at farm",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "ice_sugar",
+          "name": "Sugar, Glucose Syrup & Stabilisers",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.18,
+          "unit": "kg",
+          "db_query": "sugar",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "ice_packaging",
+          "name": "Tub / Carton Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.04,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    },
+    {
+      "id": "plastic_film",
+      "title": "Plastic Film, Bag & Flexible Packaging",
+      "triggers": [
+        "plastic film",
+        "plastic bag",
+        "carrier bag",
+        "flexible packaging",
+        "polyethylene film",
+        "ldpe film",
+        "shrink film"
+      ],
+      "exclude": [],
+      "archetype_id": "manufacturing_product",
+      "default_unit": "kg",
+      "electricity_kwh": 1.1,
+      "thermal_mj": 2.0,
+      "direct_co2_kg": 0.06,
+      "transport_km": 200,
+      "process_name": "Resin Extrusion & Film Blowing",
+      "process_steps": [
+        {
+          "id": "film_extrusion",
+          "name": "Resin Extrusion & Film Blowing",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "film_printing",
+          "name": "Printing & Lamination",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "thermal_energy"
+          ],
+          "notes": ""
+        },
+        {
+          "id": "film_converting",
+          "name": "Bag Making, Sealing & Winding",
+          "stage": "gate",
+          "ghg_scope": "scope_2",
+          "default_flows": [
+            "electricity_grid"
+          ],
+          "notes": ""
+        }
+      ],
+      "components": [
+        {
+          "id": "film_resin",
+          "name": "Polyethylene Resin",
+          "flow_id": "raw_material",
+          "amount_per_unit": 1.02,
+          "unit": "kg",
+          "db_query": "polyethylene",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "film_additive",
+          "name": "Additives, Slip & Antiblock Agents",
+          "flow_id": "raw_material",
+          "amount_per_unit": 0.02,
+          "unit": "kg",
+          "db_query": "additive",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        },
+        {
+          "id": "film_packaging",
+          "name": "Wrap & Pallet Packaging",
+          "flow_id": "packaging_input",
+          "amount_per_unit": 0.01,
+          "unit": "kg",
+          "db_query": "packaging film",
+          "ghg_scope": "scope_3",
+          "notes": "",
+          "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+        }
+      ],
+      "source": "Engineering screening recipe; order-of-magnitude estimate, replace with supplier EPD or database process."
+    }
+  ]
+}

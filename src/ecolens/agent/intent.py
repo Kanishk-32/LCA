@@ -5,6 +5,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from ecolens.agent.bom import match_bom_recipe
 from ecolens.agent.loader import load_archetypes, load_playbooks
 from ecolens.agent.schemas import ArchetypeSpec, DataMode, FunctionalUnitDraft, PlaybookSpec
 
@@ -47,7 +48,18 @@ _OPERATION_KEYWORDS = (
     "weaving",
     "dyeing",
     "baking",
-    "roasting",
+    "welding",
+    "casting",
+    "machining",
+    "forging",
+    "coating",
+    "annealing",
+    "crushing",
+    "refining",
+    "bottling",
+    "pasteurization",
+    "calcination",
+    "sterilization",
     "incineration",
     "combustion",
     "pyrolysis",
@@ -79,6 +91,8 @@ class IntentResult(BaseModel):
     grid_region: str = "global_fossil"
     keywords: list[str] = Field(default_factory=list)
     operations: list[str] = Field(default_factory=list)
+    archetype_trigger_score: int = 0
+    bom_id: Optional[str] = None
 
 
 def sanitize_prompt_text(raw: str, max_len: int = 2000) -> str:
@@ -102,7 +116,16 @@ def _extract_product_name(prompt: str, fallback: str) -> str:
     txt = _strip_mode_suffixes(prompt)
     for pat in _LEAD_PHRASES:
         txt = re.sub(pat, "", txt, flags=re.I).strip()
-    txt = re.sub(r"\bfor\s+1\s*(?:kg|t|tonne|ton|mwh|kwh|item|unit|l)\b.*$", "", txt, flags=re.I).strip()
+    txt = re.sub(r"^(?:a|an|the)\s+", "", txt, flags=re.I).strip()
+    txt = re.sub(
+        r"^\d+(?:[.,]\d+)?\s*(?:kg|g|gram|grams|t|tonne|tonnes|ton|kwh|mwh|mj|gj|l|liter|liters|m3|m2|sqm|tkm|km|h|hr|hrs|hour|hours|item|items|unit|units|troy\s*oz|oz)\s+(?:of\s+)?",
+        "",
+        txt,
+        flags=re.I,
+    ).strip()
+    txt = re.sub(r"\bfor\s+\d+\s*(?:kg|t|tonne|ton|mwh|kwh|item|unit|l)\b.*$", "", txt, flags=re.I).strip()
+    txt = re.sub(r"\s+\b(?:with|including)\b\s+(?:cold\s+storage|refrigeration|packaging|recycling|composting).*$", "", txt, flags=re.I).strip()
+    txt = re.sub(r"\s+\bin\s+(?:india|europe|germany|france|uk|united\s+states|usa|china|nordic|norway|sweden)\b\s*$", "", txt, flags=re.I).strip()
     txt = txt.strip(" .?!\"'")
     if len(txt) < 2:
         return fallback
@@ -111,7 +134,7 @@ def _extract_product_name(prompt: str, fallback: str) -> str:
 
 def _extract_functional_unit(prompt_low: str, default_amt: float, default_unit: str, product: str) -> FunctionalUnitDraft:
     m = re.search(
-        r"\b(\d+(?:[.,]\d+)?)\s*(kg|t|tonne|tonnes|ton|kwh|mwh|mj|gj|l|liter|liters|m3|tkm|km|item|items|unit|units|troy\s*oz|oz)\b",
+        r"\b(\d+(?:[.,]\d+)?)\s*(kg|g|gram|grams|t|tonne|tonnes|ton|kwh|mwh|mj|gj|l|liter|liters|m3|m2|sqm|tkm|km|h|hr|hrs|hour|hours|item|items|unit|units|troy\s*oz|oz)\b",
         prompt_low,
         flags=re.I,
     )
@@ -122,6 +145,9 @@ def _extract_functional_unit(prompt_low: str, default_amt: float, default_unit: 
     raw_u = m.group(2).lower().strip()
     unit_map = {
         "kg": "kg",
+        "g": "g",
+        "gram": "g",
+        "grams": "g",
         "t": "t",
         "tonne": "t",
         "tonnes": "t",
@@ -134,8 +160,15 @@ def _extract_functional_unit(prompt_low: str, default_amt: float, default_unit: 
         "liter": "L",
         "liters": "L",
         "m3": "m3",
+        "m2": "m2",
+        "sqm": "m2",
         "tkm": "tkm",
         "km": "km",
+        "h": "h",
+        "hr": "h",
+        "hrs": "h",
+        "hour": "h",
+        "hours": "h",
         "item": "item",
         "items": "item",
         "unit": "item",
@@ -201,11 +234,12 @@ def parse_intent(
             best_pb_score = score
             matched_playbook = pb
 
+    best_arch_score = 0
     matched_arch: Optional[ArchetypeSpec] = None
     if matched_playbook is not None and matched_playbook.archetype_id in arch_map:
         matched_arch = arch_map[matched_playbook.archetype_id]
+        best_arch_score = max(10, best_pb_score)
     else:
-        best_arch_score = 0
         for arch in arch_map.values():
             score = 0
             for trig in arch.triggers:
@@ -220,6 +254,11 @@ def parse_intent(
 
     if matched_arch is None:
         matched_arch = arch_map.get("manufacturing_product") or next(iter(arch_map.values()))
+
+    product_name = _extract_product_name(clean, matched_arch.defaults.functional_unit_product)
+    bom_recipe = match_bom_recipe(clean, product_name) if matched_playbook is None else None
+    if bom_recipe is not None and bom_recipe.archetype_id in arch_map:
+        matched_arch = arch_map[bom_recipe.archetype_id]
 
     defaults = matched_playbook.defaults if matched_playbook is not None else matched_arch.defaults
     product_name = _extract_product_name(clean, defaults.functional_unit_product)
@@ -244,4 +283,6 @@ def parse_intent(
         grid_region=grid_region,
         keywords=keywords,
         operations=operations,
+        archetype_trigger_score=best_arch_score,
+        bom_id=bom_recipe.id if bom_recipe is not None else None,
     )

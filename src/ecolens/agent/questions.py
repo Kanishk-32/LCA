@@ -57,8 +57,13 @@ def build_question_queue(
     archetype: ArchetypeSpec,
     playbook: Optional[PlaybookSpec] = None,
 ) -> list[Question]:
-    """Return materiality-ranked questions (<= 8 required), filtered by prompt hints and visible_if."""
-    raw_questions = list(playbook.questions if playbook else archetype.questions)
+    """Return materiality-ranked questions (<= 8 required), preferring dynamic multi-hop questions when present."""
+    if playbook is not None:
+        raw_questions = list(playbook.questions)
+    elif session.dynamic_questions:
+        raw_questions = list(session.dynamic_questions)
+    else:
+        raw_questions = list(archetype.questions)
     eff = _effective_answer_map(raw_questions, session.answers)
 
     filtered: list[Question] = []

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional
 
 from ecolens.agent import tools
+from ecolens.agent.calc import convert_agent_unit
 from ecolens.agent.schemas import AgentSession, PlaybookSpec, QaGateResult, QaSummary
 from ecolens.api.schemas import CalculateResponse
 from ecolens.data_io.library import load_background_lci
@@ -121,7 +122,10 @@ def run_qa_gates(
 
     # 6. G-COMPLETE (missing characterization factor check via report_missing_factors)
     completeness_pct = 100.0
-    non_climate_criteria = {"nox", "sox", "pm", "hcl_air", "hf_air", "mercury_air", "cyanide_water", "dioxins_air"}
+    non_climate_criteria = {
+        "nox", "sox", "pm", "hcl_air", "hf_air", "mercury_air", "cyanide_water", "dioxins_air",
+        "bottom_ash", "solid_waste", "fly_ash_residue", "mining_waste_rock", "tailings", "co2_biogenic",
+    }
     if calc_res is not None:
         mf = tools.check_missing_factors(diagram)
         completeness_pct = round(float(mf.completeness_pct), 1)
@@ -250,33 +254,53 @@ def run_qa_gates(
     elif calc_res is not None and session.selected_db_ref is not None:
         try:
             ref = session.selected_db_ref
-            db_sol = tools.solve_db_reference(
-                ref.db_id,
-                ref.process_id,
-                lcia_method_id="EF v3.1",
-                amount=1.0,
-                data_mode=session.data_mode,
-                store=store,
+            db_store = store or DatabaseStore()
+            methods = db_store.list_lcia_methods()
+            ef_method = (
+                next((m for m in methods if m.name == "EF v3.1"), None)
+                or next((m for m in methods if "ipcc 2021" in m.name.lower()), None)
+                or (methods[0] if methods else None)
             )
-            climate_cat = next(
-                (c for c in db_sol.category_scores if "climate change" in c.category.lower()),
-                db_sol.category_scores[0] if db_sol.category_scores else None,
-            )
-            if climate_cat is not None:
-                db_per_unit = _normalize_db_climate_unit(climate_cat.total_impact, climate_cat.unit)
-                tol = playbook.crosscheck.tolerance_pct if (playbook and playbook.crosscheck) else 35.0
-                model_val = float(calc_res.result.impact_per_unit)
-                diff_pct = (abs(model_val - db_per_unit) / max(1e-9, abs(db_per_unit))) * 100.0
-                gates.append(
-                    QaGateResult(
-                        id="G-XCHECK",
-                        status="pass" if diff_pct <= tol else "warn",
-                        message=f"Model {model_val:.4g} vs DB '{ref.name}' {db_per_unit:.4g} kg CO2e (delta {diff_pct:.1f}%, tol {tol:g}%).",
-                        details={"db_value": db_per_unit, "model_value": model_val, "delta_pct": round(diff_pct, 2)},
-                    )
-                )
+            if ef_method is None:
+                gates.append(QaGateResult(id="G-XCHECK", status="na", message="No DB LCIA method available for cross-check."))
             else:
-                gates.append(QaGateResult(id="G-XCHECK", status="na", message="No matching climate category in DB method."))
+                db_sol = tools.solve_db_reference(
+                    ref.db_id,
+                    ref.process_id,
+                    lcia_method_id=ef_method.id,
+                    amount=1.0,
+                    data_mode=session.data_mode,
+                    store=db_store,
+                )
+                climate_cat = next(
+                    (c for c in db_sol.category_scores if "climate" in c.category_name.lower() or "gwp" in c.category_name.lower()),
+                    db_sol.category_scores[0] if db_sol.category_scores else None,
+                )
+                if climate_cat is not None and float(climate_cat.total_impact) != 0.0:
+                    db_per_unit = _normalize_db_climate_unit(climate_cat.total_impact, climate_cat.unit)
+                    tol = playbook.crosscheck.tolerance_pct if (playbook and playbook.crosscheck) else 35.0
+                    model_val = float(calc_res.result.impact_per_unit)
+                    # The DB solve is per 1 process unit. Convert the model's per-FU value into
+                    # the DB process unit before comparing, otherwise kg-vs-item/t comparisons
+                    # produce meaningless deltas.
+                    db_unit = (ref.unit or "").strip()
+                    fu_unit = (session.functional_unit.unit or "").strip()
+                    if db_unit and fu_unit and db_unit.lower() != fu_unit.lower():
+                        try:
+                            model_val = convert_agent_unit(model_val, fu_unit, db_unit)
+                        except Exception:
+                            pass
+                    diff_pct = (abs(model_val - db_per_unit) / max(1e-9, abs(db_per_unit))) * 100.0
+                    gates.append(
+                        QaGateResult(
+                            id="G-XCHECK",
+                            status="pass" if diff_pct <= tol else "warn",
+                            message=f"Model {model_val:.4g} vs DB '{ref.name}' {db_per_unit:.4g} kg CO2e (delta {diff_pct:.1f}%, tol {tol:g}%).",
+                            details={"db_value": db_per_unit, "model_value": model_val, "delta_pct": round(diff_pct, 2), "method": ef_method.name},
+                        )
+                    )
+                else:
+                    gates.append(QaGateResult(id="G-XCHECK", status="na", message=f"Linked DB process '{ref.name}' has no non-zero climate score in {ef_method.name}."))
         except Exception as exc:
             gates.append(QaGateResult(id="G-XCHECK", status="na", message=f"DB cross-check skipped ({exc})."))
     else:
@@ -329,6 +353,13 @@ def run_qa_gates(
             grade = "B"
         else:
             grade = "A"
+        # A fully screening/estimated model cannot earn an A grade: no primary measured
+        # data means the result is an order-of-magnitude estimate by construction.
+        data_types = {(e.data_type or "estimated") for e in diagram.edges}
+        if grade == "A" and "measured" not in data_types:
+            grade = "B"
+        if grade in {"A", "B"} and data_types and data_types <= {"generic"}:
+            grade = "C"
 
     return QaSummary(
         valid=val_report.valid and calc_res is not None,

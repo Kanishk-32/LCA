@@ -7,9 +7,11 @@ from pydantic import BaseModel, Field
 from ecolens.models import ProjectDiagram
 
 DataMode = Literal["hybrid", "no_database"]
-AgentPhase = Literal["intent", "plan", "scope", "questions", "structure", "verify", "result"]
+AgentPhase = Literal["intent", "chat", "clarify", "plan", "scope", "questions", "structure", "verify", "result"]
 TurnAction = Literal[
     "start",
+    "chat",
+    "clarify",
     "set_data_mode",
     "approve_plan",
     "edit_plan",
@@ -360,6 +362,11 @@ class AgentSession(BaseModel):
     qa: Optional[QaSummary] = None
     log: list[StepLog] = Field(default_factory=list)
     pending_question: Optional[Question] = None
+    dynamic_questions: list[Question] = Field(default_factory=list)
+    multihop_exchanges: list[dict[str, Any]] = Field(default_factory=list)
+    clarify_options: list[str] = Field(default_factory=list)
+    interaction_kind: str = "lca_build"
+    llm_usage: dict[str, Any] = Field(default_factory=dict)
     scenarios: list[dict[str, Any]] = Field(default_factory=list)
 
 
