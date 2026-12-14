@@ -1,4 +1,4 @@
-import { toggleAgentPanel } from "./agent/agent-panel.js?v=20261211";
+import { toggleAgentPanel } from "./agent/agent-panel.js?v=20261214";
 import { api } from "./api.js?v=20261206";
 import { autoLayoutDiagram } from "./editor/layout.js?v=20261206";
 import { setLibraryTab } from "./editor/library-panel.js?v=20261206";

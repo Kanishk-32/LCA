@@ -1,11 +1,11 @@
 import { autoLayoutDiagram } from "../editor/layout.js?v=20261206";
 import { store } from "../state.js?v=20261206";
 import { escapeHtml, showToast } from "../utils.js?v=20261206";
-import { agentApi } from "./agent-api.js";
-import { agentStore } from "./agent-state.js";
-import { renderAssumptionLedger } from "./ledger.js";
-import { bindQuestionCardHandlers, renderQuestionCard } from "./question-card.js";
-import { renderResultCard } from "./result-card.js";
+import { agentApi } from "./agent-api.js?v=20261214";
+import { agentStore } from "./agent-state.js?v=20261214";
+import { renderAssumptionLedger } from "./ledger.js?v=20261214";
+import { bindQuestionCardHandlers, renderQuestionCard } from "./question-card.js?v=20261214";
+import { renderResultCard } from "./result-card.js?v=20261214";
 
 const STEPS = [
   { key: "plan", label: "1. Plan" },
@@ -16,7 +16,7 @@ const STEPS = [
 ];
 
 function _phaseIndex(phase) {
-  const map = { intent: 0, plan: 0, scope: 1, questions: 1, structure: 2, verify: 3, result: 4 };
+  const map = { intent: 0, chat: 0, clarify: 0, plan: 0, scope: 1, questions: 1, structure: 2, verify: 3, result: 4 };
   return map[phase] ?? 0;
 }
 
@@ -69,37 +69,182 @@ export function initAgentPanel(canvas, actions, onSyncComplete) {
     pill.classList.remove("hidden");
   }
 
+  function _stageTypeMeta(st) {
+    if (st.node_type === "source") {
+      const flows = (st.default_flows || []).join(" ").toLowerCase();
+      if (flows.includes("electricity") || flows.includes("thermal") || flows.includes("steam")) {
+        return { label: "ENERGY SUPPLY", cls: "is-energy" };
+      }
+      return { label: "FEEDSTOCK", cls: "is-source" };
+    }
+    if (st.node_type === "transport") return { label: "TRANSPORT", cls: "is-transport" };
+    if (st.node_type === "process") return { label: "PROCESS STEP", cls: "is-process" };
+    if (st.node_type === "waste") return { label: "END-OF-LIFE", cls: "is-waste" };
+    if (st.node_type === "product") return { label: "FUNCTIONAL OUTPUT", cls: "is-sink" };
+    if (st.node_type === "environment") return { label: "BIOSPHERE SINK", cls: "is-sink" };
+    return { label: String(st.node_type || "STEP").toUpperCase(), cls: "" };
+  }
+
+  function _scopeBadgeLabel(scopeStr) {
+    const map = { scope_1: "Scope 1", scope_2: "Scope 2", scope_3: "Scope 3" };
+    return map[scopeStr] || "";
+  }
+
+  function _renderPlanStageRow(st) {
+    const meta = _stageTypeMeta(st);
+    const scopeLabel = _scopeBadgeLabel(st.ghg_scope);
+    const isSink = st.node_type === "product" || st.node_type === "environment";
+    const flows = (st.default_flows || []).slice(0, 2);
+    return `
+      <div class="agent-stage-card">
+        <div class="agent-stage-card-head">
+          <div class="agent-stage-badges">
+            <span class="agent-type-pill ${meta.cls}">${escapeHtml(meta.label)}</span>
+            ${scopeLabel ? `<span class="agent-stage-tag">${escapeHtml(scopeLabel)}</span>` : ""}
+            ${flows.map((f) => `<span class="agent-flow-chip">${escapeHtml(f)}</span>`).join("")}
+          </div>
+          ${
+            isSink
+              ? ""
+              : `<button class="btn btn-sm btn-ghost agent-stage-remove" type="button" data-plan-remove="${escapeHtml(st.id)}" title="Remove stage">×</button>`
+          }
+        </div>
+        <div class="agent-stage-card-name">${escapeHtml(st.name)}</div>
+        ${st.notes ? `<div class="agent-stage-note">${escapeHtml(st.notes)}</div>` : ""}
+      </div>`;
+  }
+
+  function _renderClarifyCard(session) {
+    if (!session || session.plan) return "";
+    if (session.phase !== "clarify" && session.phase !== "chat") return "";
+    const opts = session.clarify_options || [];
+    if (!opts.length) return "";
+    const title =
+      session.interaction_kind === "reject_imaginary"
+        ? "Try a Real Product or Process"
+        : session.phase === "clarify"
+        ? "Select Specific Product Variant"
+        : "Try an Example LCA";
+    return `
+      <div class="agent-card" id="agent-clarify-card">
+        <div class="agent-card-title"><span>${escapeHtml(title)}</span></div>
+        <div class="agent-chip-row">
+          ${opts
+            .map(
+              (opt) =>
+                `<button class="agent-chip" type="button" data-clarify-opt="${escapeHtml(opt)}">${escapeHtml(opt)}</button>`
+            )
+            .join("")}
+        </div>
+      </div>`;
+  }
+
   function _renderPlanCard(session) {
     const plan = session?.plan;
     if (!plan || session.qa) return "";
     if (session.phase !== "plan" && plan.approved) return "";
+
+    const GRID_LABELS = {
+      global_fossil: "Global average",
+      india: "India CEA",
+      europe: "Europe (EU-27)",
+      nordic: "Nordic hydro",
+      united_states: "US eGRID",
+      china: "China grid",
+      renewable: "100% Renewable PPA",
+    };
+    const fu = session.functional_unit || {};
+    const boundary = session.boundary || {};
+    const fuText = `${fu.amount ?? 1} ${fu.unit || "unit"} ${fu.product || plan.product_name || ""}`.trim();
+    const scopeText = (boundary.scope || plan.blueprint_id || "cradle_to_gate").replace(/_/g, "-");
+    const rawGrid = boundary.region || "global_fossil";
+    const gridText = GRID_LABELS[rawGrid] || rawGrid.replace(/_/g, " ");
+    const methodText = boundary.method || "gwp100_ar6";
+
+    const groups = [
+      {
+        title: "1. Upstream & Supply Chain (Cradle)",
+        stages: plan.stages.filter((s) => s.node_type !== "product" && s.node_type !== "environment" && s.stage === "cradle"),
+      },
+      {
+        title: "2. Core Facility & Gate Operations",
+        stages: plan.stages.filter((s) => s.node_type !== "product" && s.node_type !== "environment" && s.stage === "gate"),
+      },
+      {
+        title: "3. Downstream, Use & End-of-Life",
+        stages: plan.stages.filter((s) => s.node_type !== "product" && s.node_type !== "environment" && (s.stage === "use" || s.stage === "grave")),
+      },
+      {
+        title: "4. Reference Output & Biosphere Sinks",
+        stages: plan.stages.filter((s) => s.node_type === "product" || s.node_type === "environment"),
+      },
+    ].filter((g) => g.stages.length > 0);
+
+    const anchorRef = session.data_mode === "hybrid" ? (session.selected_db_ref || (session.db_candidates || [])[0] || null) : null;
+    const mhCount = (session.multihop_exchanges || []).length;
+    const llmTokens = Number(session.llm_usage?.total_tokens || 0);
+
     return `
       <div class="agent-card" id="agent-plan-card">
         <div class="agent-card-title">
-          <span>${escapeHtml(plan.title)}</span>
-          <span class="agent-stage-tag">${plan.stages.length} stages</span>
+          <span style="line-height:1.3;">${escapeHtml(plan.title)}</span>
+          <div style="display:flex;gap:4px;flex-shrink:0;align-items:center;">
+            ${mhCount ? `<span class="agent-stage-tag">${mhCount} DB flows</span>` : ""}
+            ${llmTokens > 0 ? `<span class="agent-stage-tag">Tier-2 ${llmTokens}t</span>` : ""}
+            <span class="agent-stage-tag">${plan.stages.length} stages</span>
+          </div>
         </div>
-        <div style="font-size:0.72rem;color:var(--text-secondary);line-height:1.4;">${escapeHtml(plan.rationale || "")}</div>
-        <div style="display:flex;flex-direction:column;gap:4px;">
-          ${plan.stages
+        <div style="font-size:0.72rem;color:var(--text-secondary);line-height:1.45;">${escapeHtml(plan.rationale || "")}</div>
+
+        <div class="agent-plan-meta-grid">
+          <div class="agent-kpi-box">
+            <div class="agent-kpi-label">Functional Unit</div>
+            <div class="agent-plan-meta-val">${escapeHtml(fuText)}</div>
+          </div>
+          <div class="agent-kpi-box">
+            <div class="agent-kpi-label">Boundary</div>
+            <div class="agent-plan-meta-val">${escapeHtml(scopeText)}</div>
+          </div>
+          <div class="agent-kpi-box">
+            <div class="agent-kpi-label">Grid Mix</div>
+            <div class="agent-plan-meta-val">${escapeHtml(gridText)}</div>
+          </div>
+          <div class="agent-kpi-box">
+            <div class="agent-kpi-label">LCIA Method</div>
+            <div class="agent-plan-meta-val mono">${escapeHtml(methodText)}</div>
+          </div>
+        </div>
+
+        ${
+          anchorRef
+            ? `<div class="agent-kpi-box">
+                <div class="agent-kpi-label">${session.selected_db_ref ? "Multi-Hop DB Anchor" : "Matched Database Reference"}</div>
+                <div style="font-size:0.71rem;font-weight:600;margin-top:2px;">${escapeHtml(anchorRef.name)}</div>
+                <div style="font-size:0.67rem;color:var(--text-secondary);">${escapeHtml(anchorRef.db_id)} · ${escapeHtml(anchorRef.unit || "unit")} · match ${Math.round((anchorRef.score || 0) * 100)}%</div>
+              </div>`
+            : ""
+        }
+
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${groups
             .map(
-              (st) => `
-              <div class="agent-stage-row">
-                <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                  <span class="agent-stage-tag">${escapeHtml(st.node_type)}</span>
-                  <span style="margin-left:5px;">${escapeHtml(st.name)}</span>
+              (grp) => `
+              <div class="agent-phase-group">
+                <div class="agent-phase-header">${escapeHtml(grp.title)}</div>
+                <div style="display:flex;flex-direction:column;gap:5px;">
+                  ${grp.stages.map(_renderPlanStageRow).join("")}
                 </div>
-                <button class="btn btn-sm btn-ghost" type="button" data-plan-remove="${escapeHtml(st.id)}" title="Remove stage" style="padding:1px 6px;">×</button>
               </div>`
             )
             .join("")}
         </div>
-        <form id="agent-add-stage-form" style="display:flex;gap:5px;">
-          <input id="agent-new-stage-name" class="input" type="text" placeholder="Add stage (e.g. cold storage)..." style="flex:1;min-width:0;font-size:0.74rem;" />
-          <button class="btn btn-sm" type="submit">+ Stage</button>
+
+        <form id="agent-add-stage-form" style="display:flex;gap:5px;padding-top:2px;">
+          <input id="agent-new-stage-name" class="input" type="text" placeholder="Add process or input stage (e.g. cold storage, painting)..." style="flex:1;min-width:0;font-size:0.74rem;" />
+          <button class="btn btn-sm" type="submit">+ Add Stage</button>
         </form>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
-          <button id="agent-plan-approve" class="btn btn-sm btn-primary" type="button" style="flex:1;">Refine Inputs →</button>
+          <button id="agent-plan-approve" class="btn btn-sm btn-primary" type="button" style="flex:1;">Refine Inputs & Parameters →</button>
           <button id="agent-skip-build" class="btn btn-sm" type="button">Build Now</button>
         </div>
       </div>`;
@@ -146,9 +291,9 @@ export function initAgentPanel(canvas, actions, onSyncComplete) {
                   Ask for <em>any</em> product — whether inside our 40+ databases or brand new (e.g. a mushroom farm, algae film, or gold mining). Choose <strong>No Database</strong> to build strictly from your own numbers.
                 </div>
                 <div class="agent-chip-row">
-                  <button class="agent-chip" type="button" data-agent-example="Build an LCA of combustion of polyethylene">PE combustion</button>
+                  <button class="agent-chip" type="button" data-agent-example="Build an LCA of 1 m2 solar PV panel">Solar PV panel</button>
                   <button class="agent-chip" type="button" data-agent-example="Build an LCA of 1 kg gold mining">Gold mining</button>
-                  <button class="agent-chip" type="button" data-agent-example="Build an LCA of a vertical mushroom farm — don't use the database">Mushroom farm (No DB)</button>
+                  <button class="agent-chip" type="button" data-agent-example="Build an LCA of 1 kg roasted coffee — don't use the database">Roasted coffee (No DB)</button>
                 </div>
               </div>`
             : ""
@@ -159,6 +304,7 @@ export function initAgentPanel(canvas, actions, onSyncComplete) {
               `<div class="agent-msg ${m.role === "user" ? "is-user" : m.role === "system" ? "is-system" : ""}">${escapeHtml(m.text)}</div>`
           )
           .join("")}
+        ${_renderClarifyCard(s)}
         ${_renderPlanCard(s)}
         ${renderQuestionCard(agentStore.question, {})}
         ${renderResultCard(s, s?.qa, agentStore.explanation)}
@@ -172,7 +318,13 @@ export function initAgentPanel(canvas, actions, onSyncComplete) {
             id="agent-prompt-input"
             class="input"
             type="text"
-            placeholder="${s ? "Ask to modify structure (e.g. 'add recycling credit')..." : "e.g. Build an LCA of a cotton T-shirt..."}"
+            placeholder="${
+              s && s.qa
+                ? "Edit structure ('add recycling credit') or ask LCA question (New for next product)..."
+                : s && s.plan
+                ? "Ask a question or edit structure (e.g. 'add cold storage')..."
+                : "e.g. Build an LCA of 1 kg CEM I cement..."
+            }"
             style="flex:1;min-width:0;"
             ${agentStore.busy ? "disabled" : ""}
           />
@@ -263,14 +415,27 @@ export function initAgentPanel(canvas, actions, onSyncComplete) {
       showToast("Saved scenario snapshot & baseline.");
     });
 
+    dock.querySelectorAll("[data-clarify-opt]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const chosen = btn.getAttribute("data-clarify-opt") || "";
+        const selectedNoDb = dock.querySelector("#agent-mode-no-db")?.classList.contains("is-active");
+        if (chosen) {
+          runTurn(
+            { action: "clarify", session: s, user_input: chosen, data_mode: selectedNoDb ? "no_database" : "hybrid" },
+            chosen
+          );
+        }
+      });
+    });
+
     dock.querySelector("#agent-composer-form")?.addEventListener("submit", (e) => {
       e.preventDefault();
       const input = dock.querySelector("#agent-prompt-input");
       const text = input?.value?.trim();
       if (!text) return;
       const selectedNoDb = dock.querySelector("#agent-mode-no-db")?.classList.contains("is-active");
-      if (!s) {
-        runTurn({ action: "start", user_input: text, data_mode: selectedNoDb ? "no_database" : "hybrid" }, text);
+      if (!s || !s.plan || s.phase === "chat" || s.phase === "clarify") {
+        runTurn({ action: "start", session: s || undefined, user_input: text, data_mode: selectedNoDb ? "no_database" : "hybrid" }, text);
       } else {
         runTurn({ action: "modify_structure", session: s, user_input: text }, text);
       }

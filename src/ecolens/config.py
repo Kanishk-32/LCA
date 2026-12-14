@@ -342,6 +342,17 @@ def water_density_kg_per_m3() -> float:
 # --- Desktop installer distribution ---------------------------------------
 
 
+_DEFAULT_RELEASE_BASE_URL = "https://github.com/Kanishk-32/LCA/releases/latest/download"
+
+
+def desktop_release_base_url() -> str:
+    """Base release URL used when no local installer or explicit asset URL is set."""
+    raw = _env("ECOLENS_RELEASE_BASE_URL")
+    if raw is not None:
+        return "" if raw.lower() in {"none", "off", "disabled"} else raw.rstrip("/")
+    return _DEFAULT_RELEASE_BASE_URL
+
+
 def _desktop_artifact_path(filename: str) -> Optional[Path]:
     """Return local path to a built desktop installer under desktop/dist/ when present."""
     candidates = [
@@ -355,14 +366,20 @@ def _desktop_artifact_path(filename: str) -> Optional[Path]:
     return None
 
 
-def _desktop_artifact_url(env_var: str, local_path: Optional[Path], route_path: str) -> str:
-    """Resolve download URL from environment override or local desktop installer route."""
+def _desktop_artifact_url(
+    env_var: str,
+    local_path: Optional[Path],
+    route_path: str,
+    filename: str,
+) -> str:
+    """Resolve download URL from override, local desktop installer route, or GitHub Releases."""
     explicit = _env(env_var)
     if explicit:
-        return explicit
+        return "" if explicit.lower() in {"none", "off", "disabled"} else explicit
     if local_path is not None:
         return route_path
-    return ""
+    base = desktop_release_base_url()
+    return f"{base}/{filename}" if base else ""
 
 
 def desktop_dmg_filename() -> str:
@@ -377,7 +394,12 @@ def desktop_dmg_path() -> Optional[Path]:
 
 def desktop_dmg_url() -> str:
     """Download URL for the standalone macOS DMG installer."""
-    return _desktop_artifact_url("ECOLENS_DMG_URL", desktop_dmg_path(), "/api/downloads/desktop-dmg")
+    return _desktop_artifact_url(
+        "ECOLENS_DMG_URL",
+        desktop_dmg_path(),
+        "/api/downloads/desktop-dmg",
+        desktop_dmg_filename(),
+    )
 
 
 def desktop_win_filename() -> str:
@@ -392,7 +414,12 @@ def desktop_win_path() -> Optional[Path]:
 
 def desktop_win_url() -> str:
     """Download URL for the standalone Windows EXE installer."""
-    return _desktop_artifact_url("ECOLENS_WIN_URL", desktop_win_path(), "/api/downloads/desktop-win")
+    return _desktop_artifact_url(
+        "ECOLENS_WIN_URL",
+        desktop_win_path(),
+        "/api/downloads/desktop-win",
+        desktop_win_filename(),
+    )
 
 
 def pack_download_url() -> str:
@@ -404,14 +431,26 @@ def pack_download_url() -> str:
 
 
 def agent_provider() -> str:
-    """Optional LLM provider ('none', 'anthropic', 'openai', or 'gemini')."""
+    """Optional LLM provider: none, ollama (free/local), openrouter, groq, openai, gemini, or anthropic."""
     raw = (_env("ECOLENS_AGENT_PROVIDER") or "none").strip().lower()
-    return raw if raw in {"none", "anthropic", "openai", "gemini"} else "none"
+    allowed = {"none", "ollama", "openrouter", "groq", "anthropic", "openai", "gemini"}
+    return raw if raw in allowed else "none"
 
 
 def agent_model() -> str:
     """Model identifier for optional LLM enhancement when provider != 'none'."""
     return _env("ECOLENS_AGENT_MODEL") or ""
+
+
+def agent_ollama_base_url() -> str:
+    """Local Ollama endpoint used when ECOLENS_AGENT_PROVIDER=ollama (no API key, no cost)."""
+    return (_env("ECOLENS_OLLAMA_BASE_URL") or "http://127.0.0.1:11434").rstrip("/")
+
+
+def allow_online_grounding() -> bool:
+    """Explicit opt-in for optional Wikipedia entity grounding during agent turns."""
+    raw = (_env("ECOLENS_ALLOW_ONLINE_GROUNDING") or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
 
 
 def agent_max_turn_tokens() -> int:

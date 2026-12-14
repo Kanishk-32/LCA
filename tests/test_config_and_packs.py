@@ -152,7 +152,7 @@ def test_desktop_installer_config_and_download_routes(
 
     from api.index import app
 
-    for key in ("ECOLENS_DMG_URL", "ECOLENS_DMG_FILENAME", "ECOLENS_WIN_URL", "ECOLENS_WIN_FILENAME"):
+    for key in ("ECOLENS_DMG_URL", "ECOLENS_DMG_FILENAME", "ECOLENS_WIN_URL", "ECOLENS_WIN_FILENAME", "ECOLENS_RELEASE_BASE_URL"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(config, "_desktop_artifact_path", lambda _filename: None)
 
@@ -163,6 +163,13 @@ def test_desktop_installer_config_and_download_routes(
     cfg = client.get("/api/config").json()
     assert cfg["desktop_dmg_filename"] == "EcoLens-0.1.0-arm64.dmg"
     assert cfg["desktop_win_filename"] == "EcoLens-0.1.0-win-x64.exe"
+    assert cfg["desktop_win_url"].endswith("/EcoLens-0.1.0-win-x64.exe")
+
+    default_redir = client.get("/api/downloads/desktop-win", follow_redirects=False)
+    assert default_redir.status_code == 302
+    assert default_redir.headers["location"].endswith("/EcoLens-0.1.0-win-x64.exe")
+
+    monkeypatch.setenv("ECOLENS_WIN_URL", "none")
     assert client.get("/api/downloads/desktop-win").status_code == 404
 
     monkeypatch.setenv("ECOLENS_WIN_URL", "https://example.com/EcoLens-0.1.0-win-x64.exe")

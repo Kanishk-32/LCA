@@ -5,13 +5,17 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+from ecolens import config
 from ecolens.agent import tools
 from ecolens.agent.builder import assign_layout_coordinates
 from ecolens.agent.calc import convert_agent_unit
 from ecolens.agent.dbmatch import rank_db_candidates
 from ecolens.agent.explain import explain_calculation
+from ecolens.agent.grounding import evaluate_interaction, search_glossary
 from ecolens.agent.intent import parse_intent
+from ecolens.agent.llm import emergency_decompose_prompt
 from ecolens.agent.loader import load_agent_strings, load_archetypes, load_playbooks
+from ecolens.agent.multihop import discover_multihop_plan
 from ecolens.agent.planner import apply_plan_edit, build_pipeline_plan
 from ecolens.agent.qa import run_qa_gates
 from ecolens.agent.questions import check_soft_range, next_pending_question
@@ -79,7 +83,7 @@ def _finish_build_and_solve(
         if session.plan is None:
             intent = parse_intent(session.prompt, explicit_data_mode=session.data_mode)
             session.plan = build_pipeline_plan(intent, arch, pb)
-        raw_diagram = plan_to_diagram(session, session.plan, arch, pb, outcome)
+        raw_diagram = plan_to_diagram(session, session.plan, arch, pb, outcome, store=store)
     else:
         raw_diagram = assign_layout_coordinates(session.diagram)
 
@@ -101,6 +105,13 @@ def _finish_build_and_solve(
                     text=explanation["headline"],
                 )
             )
+            if explanation.get("detailed_points"):
+                messages.append(
+                    AgentMessage(
+                        role="agent",
+                        text="\n".join(f"• {pt}" for pt in explanation["detailed_points"]),
+                    )
+                )
         except Exception as exc:
             qa = run_qa_gates(session, repaired, playbook=pb, validation=val_report, calculation=None, store=store, run_mc=False)
             session.qa = qa
@@ -143,28 +154,26 @@ def process_turn(
     msg_map = strings.get("messages", {})
     messages: list[AgentMessage] = []
 
-    if request.action == "start" or request.session is None:
+    if request.action in {"start", "clarify"} or request.session is None:
         prompt = (request.user_input or (request.session.prompt if request.session else "") or "").strip()
-        if not prompt:
-            prompt = "Generic manufactured product"
-
+        explicit_mode = request.data_mode or (request.session.data_mode if request.session else None)
         t0 = time.perf_counter()
         archetypes = load_archetypes()
         playbooks = load_playbooks()
         intent = parse_intent(
-            prompt,
-            explicit_data_mode=request.data_mode,
+            prompt or "hi",
+            explicit_data_mode=explicit_mode,
             archetypes=archetypes,
             playbooks=playbooks,
         )
         arch = archetypes[intent.archetype_id]
         pb = playbooks.get(intent.playbook_id) if intent.playbook_id else None
-        plan = build_pipeline_plan(intent, arch, pb)
 
         db_cands = []
-        if intent.data_mode == "hybrid":
+        if intent.data_mode == "hybrid" and prompt:
             seeds = pb.db_seeds if (pb and pb.db_seeds) else arch.db_seeds
-            queries = [q for s in seeds for q in s.queries] or [intent.product_name]
+            seed_queries = [q for s in seeds for q in s.queries]
+            queries = [intent.product_name] if (pb is None and intent.product_name) else (seed_queries or [intent.product_name])
             db_cands = rank_db_candidates(
                 queries,
                 data_mode="hybrid",
@@ -172,6 +181,121 @@ def process_turn(
                 store=store,
                 limit=5,
             )
+            if not db_cands and pb is None and seed_queries and (intent.archetype_trigger_score > 0 or intent.bom_id):
+                db_cands = rank_db_candidates(
+                    seed_queries,
+                    data_mode="hybrid",
+                    prefer_unit=intent.functional_unit.unit,
+                    store=store,
+                    limit=5,
+                )
+
+        # Layer 1: Strict Intent & Grounding Gate (greetings, glossary Q&A, clarify, imaginary rejection)
+        gate = evaluate_interaction(
+            prompt,
+            intent,
+            db_hits_count=len(db_cands),
+            allow_online_wiki=config.allow_online_grounding(),
+        )
+        if gate.kind in {"greeting", "glossary_qa", "reject_imaginary"}:
+            session = AgentSession(
+                session_id=request.session.session_id if request.session else str(uuid.uuid4()),
+                phase="chat",
+                data_mode=intent.data_mode,
+                prompt=intent.prompt,
+                archetype_id=arch.id,
+                interaction_kind=gate.kind,
+                clarify_options=["1 m2 solar PV panel", "1 kg CEM I cement", "1 kg gold mining", "1 item cotton shirt"],
+                log=[StepLog(step="intent_gate", summary=f"Handled as {gate.kind} (no LCA fabricated).", ms=int((time.perf_counter() - t0) * 1000))],
+            )
+            messages.append(AgentMessage(role="agent", text=gate.reply))
+            return AgentTurnResponse(session=session, messages=messages, done=False)
+
+        if gate.kind == "clarify":
+            session = AgentSession(
+                session_id=request.session.session_id if request.session else str(uuid.uuid4()),
+                phase="clarify",
+                data_mode=intent.data_mode,
+                prompt=intent.prompt,
+                archetype_id=arch.id,
+                interaction_kind="clarify",
+                clarify_options=gate.clarify_options,
+                log=[StepLog(step="intent_gate", summary=f"Requested clarification ({len(gate.clarify_options)} options).", ms=int((time.perf_counter() - t0) * 1000))],
+            )
+            messages.append(AgentMessage(role="agent", text=gate.reply))
+            return AgentTurnResponse(session=session, messages=messages, done=False)
+
+        # Layer 2: Multi-Hop DB Exchange Planner (when Hybrid and no specialized playbook)
+        dynamic_questions: list[Question] = []
+        multihop_exchanges: list[dict[str, Any]] = []
+        selected_db_ref = None
+        mh_plan = None
+        llm_usage: dict[str, Any] = {}
+        db_variant = any(
+            k in prompt.lower()
+            for k in ("slag", "blast furnace", "fly ash", "cem ii", "cem iii", "portland", "pozzolan")
+        )
+        if pb is None and (intent.bom_id is None or db_variant) and intent.data_mode == "hybrid":
+            mh_plan = discover_multihop_plan(intent, data_mode="hybrid", store=store)
+
+        if mh_plan is not None:
+            from ecolens.agent.schemas import PipelinePlan
+
+            plan = PipelinePlan(
+                title=f"{intent.product_name.title()} ({mh_plan.anchor.db_id})",
+                product_name=intent.product_name,
+                blueprint_id=intent.scope or arch.blueprint_id,
+                stages=mh_plan.stages,
+                approved=False,
+                rationale=mh_plan.rationale,
+            )
+            dynamic_questions = mh_plan.questions
+            multihop_exchanges = [ex.model_dump() for ex in mh_plan.exchanges]
+            selected_db_ref = mh_plan.anchor
+            plan_summary = f"Multi-hop DB exchange plan from '{mh_plan.anchor.name}' ({len(mh_plan.exchanges)} exchanges, {len(dynamic_questions)} dynamic Qs)."
+        else:
+            plan = build_pipeline_plan(intent, arch, pb)
+            plan_summary = f"Matched {pb.id if pb else arch.id} ({intent.data_mode}); drafted {len(plan.stages)} stages."
+            # Emergency Tier-2 LLM escalation ONLY when nothing deterministic had specialized stages,
+            # the prompt is not a greeting/glossary/imaginary question, and a provider is configured.
+            if (
+                pb is None
+                and intent.bom_id is None
+                and not intent.operations
+                and intent.archetype_trigger_score == 0
+                and gate.kind == "lca_build"
+            ):
+                tier2 = emergency_decompose_prompt(prompt, data_mode=intent.data_mode)
+                if tier2 and tier2.get("valid_lca") is False:
+                    reason = tier2.get("rejection_reason") or "does not represent a verifiable physical product."
+                    session = AgentSession(
+                        session_id=str(uuid.uuid4()),
+                        phase="chat",
+                        data_mode=intent.data_mode,
+                        prompt=intent.prompt,
+                        archetype_id=arch.id,
+                        interaction_kind="reject_imaginary",
+                        llm_usage=tier2.get("usage") or {},
+                    )
+                    messages.append(AgentMessage(role="agent", text=f"I cannot model '{intent.product_name}': {reason}"))
+                    return AgentTurnResponse(session=session, messages=messages, done=False)
+                if tier2 and tier2.get("valid_lca") is True and tier2.get("stages"):
+                    from ecolens.agent.schemas import PipelineStage
+
+                    llm_usage = tier2.get("usage") or {}
+                    sinks = [s for s in plan.stages if s.node_type in {"product", "environment"}]
+                    plan = plan.model_copy(
+                        update={
+                            "title": tier2["title"],
+                            "stages": list(tier2["stages"]) + sinks,
+                            "rationale": (
+                                "Decomposed via emergency Tier-2 LCA planner "
+                                f"({llm_usage.get('provider', 'llm')}/{llm_usage.get('model', 'model')}, "
+                                f"{llm_usage.get('total_tokens', 0)} tokens)."
+                            ),
+                        }
+                    )
+                    plan_summary = f"Emergency Tier-2 plan ({len(plan.stages)} stages)."
 
         session = AgentSession(
             session_id=str(uuid.uuid4()),
@@ -191,10 +315,15 @@ def process_turn(
             ),
             plan=plan,
             db_candidates=db_cands,
+            selected_db_ref=selected_db_ref,
+            dynamic_questions=dynamic_questions,
+            multihop_exchanges=multihop_exchanges,
+            interaction_kind="lca_build",
+            llm_usage=llm_usage,
             log=[
                 StepLog(
                     step="intent_and_plan",
-                    summary=f"Matched {pb.id if pb else arch.id} ({intent.data_mode}); drafted {len(plan.stages)} stages.",
+                    summary=plan_summary,
                     ms=int((time.perf_counter() - t0) * 1000),
                 )
             ],
@@ -295,7 +424,7 @@ def process_turn(
         elif request.answer is not None:
             incoming.append(request.answer)
 
-        all_qs = {q.id: q for q in (pb.questions if pb else arch.questions)}
+        all_qs = {q.id: q for q in (pb.questions if pb else (session.dynamic_questions or arch.questions))}
         for ans in incoming:
             q_obj = all_qs.get(ans.qid)
             if ans.value == "__unsure__" and q_obj and q_obj.default is not None:
@@ -362,14 +491,47 @@ def process_turn(
             done=session.qa.valid if session.qa else False,
         )
 
+    if request.action == "chat":
+        txt = (request.user_input or "").strip()
+        gloss = search_glossary(txt, limit=2)
+        if gloss:
+            reply = "\n\n".join(f"**{m['term']}** — {m['meaning']} (EcoLens: {m['mapping']})" for m in gloss)
+        elif session.qa and session.diagram:
+            reply = (
+                f"Active model: '{session.plan.product_name if session.plan else session.prompt}' "
+                f"(Grade {session.qa.grade}, {len(session.diagram.nodes)} nodes). "
+                "Ask to modify a stage (e.g. 'add cold storage', 'add recycling credit') or enter a new product prompt."
+            )
+        else:
+            reply = "Tell me which product, material, or process you'd like to assess, or ask any LCA concept question."
+        messages.append(AgentMessage(role="agent", text=reply))
+        return AgentTurnResponse(session=session, messages=messages, question=session.pending_question, diagram=session.diagram, qa=session.qa, done=False)
+
     if request.action == "modify_structure":
+        txt_low = (request.user_input or "").strip().lower()
+        edit_verbs = ("add ", "include ", "insert ", "remove ", "delete ", "drop ", "rename ", "credit", "avoided", "no database", "no db", "strip db", "cradle to grave", "cradle-to-grave", "gate to gate", "gate-to-gate", "circular")
+        if request.structure_edit is None and txt_low and not any(v in txt_low for v in edit_verbs):
+            # Answer conversational/conceptual follow-up messages cleanly without mutating the diagram
+            gloss = search_glossary(txt_low, limit=2)
+            if gloss:
+                reply = "\n\n".join(f"**{m['term']}** — {m['meaning']}" for m in gloss)
+            elif session.qa:
+                reply = (
+                    f"Current model is verified at Grade {session.qa.grade} ({session.qa.completeness_pct}% completeness). "
+                    "To edit it, try commands like 'add recycling credit', 'add cold storage', 'remove transport', or 'switch to gate-to-gate'."
+                )
+            else:
+                reply = "Please specify a structure edit command (e.g. 'add recycling credit' or 'add painting step') or click New to assess a new product."
+            messages.append(AgentMessage(role="agent", text=reply))
+            return AgentTurnResponse(session=session, messages=messages, question=session.pending_question, diagram=session.diagram, qa=session.qa, done=False)
+
         if session.diagram is None:
             # Build baseline structure first if user modifies structure early
             outcome = resolve_session_parameters(session, arch, pb, store=store)
             if session.plan is None:
                 intent = parse_intent(session.prompt, explicit_data_mode=session.data_mode)
                 session.plan = build_pipeline_plan(intent, arch, pb)
-            session.diagram = plan_to_diagram(session, session.plan, arch, pb, outcome)
+            session.diagram = plan_to_diagram(session, session.plan, arch, pb, outcome, store=store)
 
         from ecolens.agent.schemas import StructureEditRequest
 

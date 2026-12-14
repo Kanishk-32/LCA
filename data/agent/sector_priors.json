@@ -1,0 +1,294 @@
+{
+  "version": 1,
+  "source_method": "EF v3.1",
+  "sectors": {
+    "agriculture_and_food": {
+      "method": "EF v3.1",
+      "sample_count": 8,
+      "p25_kg_co2e": 3.383,
+      "median_kg_co2e": 3.4,
+      "p75_kg_co2e": 3.9158,
+      "exemplars": [
+        {
+          "db_id": "ademe_base_carbone",
+          "name": "Breakfast cereals - chocolate puffed/popped wheat grain (fortified with vitamins and chemical elements)",
+          "unit": "kg",
+          "kg_co2e_per_unit": 3.4
+        },
+        {
+          "db_id": "ademe_base_carbone",
+          "name": "Breakfast cereals - chocolate wheat grain flakes (fortified with vitamins and chemical elements)",
+          "unit": "kg",
+          "kg_co2e_per_unit": 3.4
+        },
+        {
+          "db_id": "ademe_base_carbone",
+          "name": "Breakfast cereals - chocolate wheat grain flakes (not fortified with vitamins and chemical elements)",
+          "unit": "kg",
+          "kg_co2e_per_unit": 3.4
+        },
+        {
+          "db_id": "ademe_base_carbone",
+          "name": "Breakfast cereals - popped or puffed wheat grain (with honey or caramel, fortified with vitamins and chemical elements)",
+          "unit": "kg",
+          "kg_co2e_per_unit": 3.56
+        },
+        {
+          "db_id": "agribalyse_4_food",
+          "name": "Breakfast cereals, chocolate puffed/popped wheat grain, fortified with vitamins and chemical elements",
+          "unit": "kg",
+          "kg_co2e_per_unit": 3.3322
+        }
+      ]
+    },
+    "chemical_and_materials": {
+      "method": "EF v3.1",
+      "sample_count": 8,
+      "p25_kg_co2e": 0.0924,
+      "median_kg_co2e": 1.7799,
+      "p75_kg_co2e": 1.9162,
+      "exemplars": [
+        {
+          "db_id": "bafu_2026",
+          "name": "Ammonia, liquid, at regional storehouse",
+          "unit": "kg",
+          "kg_co2e_per_unit": 1.8026
+        },
+        {
+          "db_id": "bafu_2026",
+          "name": "Ammonia, partial oxidation, liquid, at plant",
+          "unit": "kg",
+          "kg_co2e_per_unit": 3.0749
+        },
+        {
+          "db_id": "bafu_2026",
+          "name": "Ammonia, steam reforming, liquid, at plant",
+          "unit": "kg",
+          "kg_co2e_per_unit": 1.8593
+        },
+        {
+          "db_id": "national_renewable_energy_laboratory-uslci_database_public",
+          "name": "High density polyethylene, HDPE; virgin resin; at plant",
+          "unit": "kg",
+          "kg_co2e_per_unit": 0.0
+        },
+        {
+          "db_id": "national_renewable_energy_laboratory-uslci_database_public",
+          "name": "Recycled postconsumer high-density polyethylene, HDPE, flake; at plant",
+          "unit": "kg",
+          "kg_co2e_per_unit": 0.0
+        }
+      ]
+    },
+    "digital_and_service": {
+      "method": "EF v3.1",
+      "sample_count": 1,
+      "p25_kg_co2e": 0.198,
+      "median_kg_co2e": 0.198,
+      "p75_kg_co2e": 0.198,
+      "exemplars": [
+        {
+          "db_id": "zenodo-alternative_fertilizers_ilcd",
+          "name": "0. market for electricity, medium voltage | electricity, medium voltage | Cutoff, S",
+          "unit": "kWh",
+          "kg_co2e_per_unit": 0.198
+        }
+      ]
+    },
+    "energy_and_electricity": {
+      "method": "EF v3.1",
+      "sample_count": 7,
+      "p25_kg_co2e": 0.0138,
+      "median_kg_co2e": 0.0142,
+      "p75_kg_co2e": 0.1087,
+      "exemplars": [
+        {
+          "db_id": "bafu_2026",
+          "name": "Electricity, high voltage, DB, at grid",
+          "unit": "kWh",
+          "kg_co2e_per_unit": 0.3155
+        },
+        {
+          "db_id": "bafu_2026",
+          "name": "Electricity, high voltage, PV, at 3kWp slanted-roof, CdTe, panel, mounted, at grid",
+          "unit": "kWh",
+          "kg_co2e_per_unit": 0.0124
+        },
+        {
+          "db_id": "bafu_2026",
+          "name": "Electricity, high voltage, PV, at 3kWp slanted-roof, CIS, panel, mounted, at grid",
+          "unit": "kWh",
+          "kg_co2e_per_unit": 0.0142
+        },
+        {
+          "db_id": "bafu_2026",
+          "name": "Electricity, high voltage, PV, at 3kWp slanted-roof, multi-Si, panel, mounted, at grid",
+          "unit": "kWh",
+          "kg_co2e_per_unit": 0.0142
+        },
+        {
+          "db_id": "bafu_2026",
+          "name": "Electricity, high voltage, PV, at 3kWp slanted-roof, single-Si, panel, mounted, at grid",
+          "unit": "kWh",
+          "kg_co2e_per_unit": 0.0133
+        }
+      ]
+    },
+    "manufacturing_product": {
+      "method": "EF v3.1",
+      "sample_count": 8,
+      "p25_kg_co2e": 0.4388,
+      "median_kg_co2e": 0.7958,
+      "p75_kg_co2e": 3.7013,
+      "exemplars": [
+        {
+          "db_id": "bafu_2026",
+          "name": "Steel, converter, low-alloyed, at plant",
+          "unit": "kg",
+          "kg_co2e_per_unit": 2.4733
+        },
+        {
+          "db_id": "bafu_2026",
+          "name": "Steel, electric, low-alloyed, at plant",
+          "unit": "kg",
+          "kg_co2e_per_unit": 0.312
+        },
+        {
+          "db_id": "bafu_2026",
+          "name": "Steel, electric, low-alloyed, at plant, best plants (min. values)",
+          "unit": "kg",
+          "kg_co2e_per_unit": 0.2486
+        },
+        {
+          "db_id": "bafu_2026",
+          "name": "Steel, electric, low-alloyed, at plant, worst plants (max. values)",
+          "unit": "kg",
+          "kg_co2e_per_unit": 0.8265
+        },
+        {
+          "db_id": "bafu_2026",
+          "name": "Steel, electric, un- and low-alloyed, at plant",
+          "unit": "kg",
+          "kg_co2e_per_unit": 0.4811
+        }
+      ]
+    },
+    "mining_and_metals": {
+      "method": "EF v3.1",
+      "sample_count": 8,
+      "p25_kg_co2e": 0.9908,
+      "median_kg_co2e": 4.8533,
+      "p75_kg_co2e": 3028.8091,
+      "exemplars": [
+        {
+          "db_id": "bafu_2026",
+          "name": "Gold, at refinery",
+          "unit": "kg",
+          "kg_co2e_per_unit": 12092.9831
+        },
+        {
+          "db_id": "bafu_2026",
+          "name": "Gold, from combined gold-silver production, at refinery",
+          "unit": "kg",
+          "kg_co2e_per_unit": 35313.1325
+        },
+        {
+          "db_id": "bafu_2026",
+          "name": "Copper, at regional storage",
+          "unit": "kg",
+          "kg_co2e_per_unit": 1.3179
+        },
+        {
+          "db_id": "bafu_2026",
+          "name": "Aluminium, primary, at plant",
+          "unit": "kg",
+          "kg_co2e_per_unit": 7.4178
+        },
+        {
+          "db_id": "bafu_2026",
+          "name": "Aluminium, primary, liquid, at plant",
+          "unit": "kg",
+          "kg_co2e_per_unit": 7.3852
+        }
+      ]
+    },
+    "transport_and_logistics": {
+      "method": "EF v3.1",
+      "sample_count": 8,
+      "p25_kg_co2e": 0.1237,
+      "median_kg_co2e": 0.153,
+      "p75_kg_co2e": 0.153,
+      "exemplars": [
+        {
+          "db_id": "zenodo-alternative_fertilizers_ilcd",
+          "name": "1.a. market for transport, freight, lorry 16-32 metric ton, EURO6 | transport, freight, lorry 16-32 metric ton, EURO6 | Cutoff, S",
+          "unit": "tkm",
+          "kg_co2e_per_unit": 0.1899
+        },
+        {
+          "db_id": "zenodo-alternative_fertilizers_ilcd",
+          "name": "1.a. market for transport, freight, lorry, unspecified | transport, freight, lorry, unspecified | Cutoff, S",
+          "unit": "tkm",
+          "kg_co2e_per_unit": 0.153
+        },
+        {
+          "db_id": "zenodo-alternative_fertilizers_ilcd",
+          "name": "1.b. market for transport, freight, lorry, unspecified | transport, freight, lorry, unspecified | Cutoff, S",
+          "unit": "tkm",
+          "kg_co2e_per_unit": 0.153
+        },
+        {
+          "db_id": "zenodo-alternative_fertilizers_ilcd",
+          "name": "1.c. market for transport, freight, lorry, unspecified | transport, freight, lorry, unspecified | Cutoff, S",
+          "unit": "tkm",
+          "kg_co2e_per_unit": 0.153
+        },
+        {
+          "db_id": "zenodo-alternative_fertilizers_ilcd",
+          "name": "1.d. market for transport, freight, lorry, unspecified | transport, freight, lorry, unspecified | Cutoff, S",
+          "unit": "tkm",
+          "kg_co2e_per_unit": 0.153
+        }
+      ]
+    },
+    "waste_and_combustion": {
+      "method": "EF v3.1",
+      "sample_count": 8,
+      "p25_kg_co2e": 0.022,
+      "median_kg_co2e": 0.0793,
+      "p75_kg_co2e": 0.5647,
+      "exemplars": [
+        {
+          "db_id": "bafu_2026",
+          "name": "Disposal, municipal solid waste, 22.9% water, to municipal incineration",
+          "unit": "kg",
+          "kg_co2e_per_unit": 0.5177
+        },
+        {
+          "db_id": "bafu_2026",
+          "name": "Disposal, wood and wood materials as construction waste, to municipal waste incineration, solid wood",
+          "unit": "kg",
+          "kg_co2e_per_unit": 0.1365
+        },
+        {
+          "db_id": "us_epa_ghg_factors_hub_2025",
+          "name": "Aluminum Cans waste treatment - Landfilled (US EPA WARM / Hub 2025)",
+          "unit": "kg",
+          "kg_co2e_per_unit": 0.022
+        },
+        {
+          "db_id": "us_epa_ghg_factors_hub_2025",
+          "name": "Aluminum Ingot waste treatment - Landfilled (US EPA WARM / Hub 2025)",
+          "unit": "kg",
+          "kg_co2e_per_unit": 0.022
+        },
+        {
+          "db_id": "us_epa_ghg_factors_hub_2025",
+          "name": "Asphalt Concrete waste treatment - Landfilled (US EPA WARM / Hub 2025)",
+          "unit": "kg",
+          "kg_co2e_per_unit": 0.022
+        }
+      ]
+    }
+  }
+}

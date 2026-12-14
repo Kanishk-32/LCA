@@ -6,7 +6,9 @@
   "blueprint_id": "cradle_to_gate",
   "triggers": [
     "food", "crop", "wheat", "bread", "rice", "corn", "soy", "coffee", "tea", "milk", "cheese", "dairy",
-    "beef", "pork", "chicken", "mushroom", "farm", "farming", "agriculture", "fertilizer", "greenhouse", "vertical farm"
+    "beef", "pork", "chicken", "fish", "meat", "olive", "olive oil", "oil", "juice", "wine", "beer",
+    "beverage", "sugar", "fruit", "vegetable", "mushroom", "farm", "farming", "agriculture", "fertilizer",
+    "greenhouse", "vertical farm"
   ],
   "defaults": {
     "functional_unit_amount": 1.0,

@@ -193,9 +193,20 @@ def _repair_once(
             project.scope = "cradle_to_gate"
 
     # 5. Repair connectivity (`unlinked_source`, `missing_inputs`, `missing_outputs`, `unlinked_product`)
+    def _placeholder_mass() -> tuple[float, str]:
+        """Mass placeholder that respects the functional-unit unit instead of copying it blindly."""
+        unit = (project.functional_unit.unit or "").strip()
+        amount = float(project.functional_unit.amount)
+        if unit == "kg":
+            return amount, "kg"
+        if unit in {"t", "tonne", "tonnes"}:
+            return amount * 1000.0, "kg"
+        return 1.0, "kg"
+
     if main_proc is not None:
         if "unlinked_source" in codes:
             linked_sources = {e.source_node for e in edges}
+            mass_amt, mass_unit = _placeholder_mass()
             for n in nodes:
                 if n.type == "source" and n.id not in linked_sources:
                     edges.append(
@@ -204,8 +215,8 @@ def _repair_once(
                             **{"from": n.id, "to": main_proc.id},
                             flow="raw_material",
                             kind="material",
-                            amount=float(project.functional_unit.amount),
-                            unit="kg",
+                            amount=mass_amt,
+                            unit=mass_unit,
                             source="agent auto-repair link",
                             data_type="generic",
                         )
@@ -221,14 +232,15 @@ def _repair_once(
                         src = Node(id="repair_feedstock", type="source", name="Feedstock Supply", stage="cradle", x=80.0, y=100.0)
                         nodes.insert(0, src)
                         node_by_id[src.id] = src
+                    mass_amt, mass_unit = _placeholder_mass()
                     edges.append(
                         Edge(
                             id=f"e_rep_in_{n.id}",
                             **{"from": src.id, "to": n.id},
                             flow="raw_material",
                             kind="material",
-                            amount=float(project.functional_unit.amount),
-                            unit="kg",
+                            amount=mass_amt,
+                            unit=mass_unit,
                             source="agent auto-repair placeholder input",
                             data_type="generic",
                         )

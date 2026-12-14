@@ -5,8 +5,9 @@
   "description": "Incineration, waste-to-energy, open burning, landfilling, pyrolysis, composting, and material recycling.",
   "blueprint_id": "cradle_to_grave",
   "triggers": [
-    "waste", "incineration", "combustion", "burn", "burning", "landfill", "recycling", "recycle",
-    "pyrolysis", "compost", "ash", "flue gas", "disposal", "treatment"
+    "waste", "bio-waste", "biowaste", "medical waste", "incineration", "combustion", "burn", "burning",
+    "landfill", "recycling", "recycle", "pyrolysis", "compost", "ash", "flue gas", "disposal",
+    "treatment", "sterilization", "autoclave"
   ],
   "defaults": {
     "functional_unit_amount": 1000.0,

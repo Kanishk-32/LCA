@@ -1,5 +1,5 @@
 import { createWorkspaceActions } from "./actions.js?v=20261206";
-import { initAgentPanel, toggleAgentPanel } from "./agent/agent-panel.js?v=20261211";
+import { initAgentPanel, toggleAgentPanel } from "./agent/agent-panel.js?v=20261214";
 import { initChecksToggle, renderChecksDock, runChecksNow, scheduleLiveCheck } from "./checks.js?v=20261206";
 import { initCursorFlow } from "./cursor-flow.js?v=20261206";
 import { FlowCanvas } from "./editor/canvas.js?v=20261206";
