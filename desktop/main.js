@@ -107,25 +107,6 @@ async function waitForBackend(port, child, timeoutMs = 20000) {
   );
 }
 
-function copyMissingFiles(source, destination) {
-  if (!fs.existsSync(source)) return;
-
-  fs.mkdirSync(destination, { recursive: true });
-
-  for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
-    const src = path.join(source, entry.name);
-    const dest = path.join(destination, entry.name);
-
-    if (fs.existsSync(dest)) continue;
-
-    if (entry.isDirectory()) {
-      copyMissingFiles(src, dest);
-    } else if (entry.isFile()) {
-      fs.copyFileSync(src, dest);
-    }
-  }
-}
-
 function syncChangedFiles(source, destination) {
   if (!fs.existsSync(source)) return;
   fs.mkdirSync(destination, { recursive: true });
@@ -158,16 +139,14 @@ function prepareWritableDataDir(appRoot) {
 
   fs.mkdirSync(dataDir, { recursive: true });
 
-  for (const folder of ["starter", "templates", "agent"]) {
-    copyMissingFiles(
+  // Always sync shipped starter, template, agent, and pack assets on app updates;
+  // user-added .zip/.zolca archives live in databases/ which is left untouched.
+  for (const folder of ["starter", "templates", "agent", "packs"]) {
+    syncChangedFiles(
       path.join(appRoot, "data", folder),
       path.join(dataDir, folder)
     );
   }
-  syncChangedFiles(
-    path.join(appRoot, "data", "packs"),
-    path.join(dataDir, "packs")
-  );
 
   fs.mkdirSync(path.join(dataDir, "databases"), { recursive: true });
 
@@ -340,7 +319,10 @@ function buildAppMenu(baseUrl) {
 }
 
 function createWindow(baseUrl) {
-  const iconPath = path.join(__dirname, "assets", "icon.png");
+  const preferredIcon = process.platform === "win32" ? "icon.ico" : "icon.png";
+  const preferredPath = path.join(__dirname, "assets", preferredIcon);
+  const fallbackPath = path.join(__dirname, "assets", "icon.png");
+  const iconPath = fs.existsSync(preferredPath) ? preferredPath : fallbackPath;
   const hasIcon = fs.existsSync(iconPath);
   if (process.platform === "darwin" && app.dock && hasIcon && !app.isPackaged) {
     app.dock.setIcon(iconPath);
@@ -431,11 +413,13 @@ if (!gotSingleInstanceLock) {
         }
       });
     } catch (err) {
+      const venvSetupHint =
+        process.platform === "win32"
+          ? "python -m venv .venv && .venv\\Scripts\\pip install -r requirements.txt"
+          : "python3 -m venv .venv && .venv/bin/pip install -r requirements.txt";
       dialog.showErrorBox(
         "EcoLens Desktop Startup Error",
-        `${err.message}\n\nVerify Python dependencies are installed in .venv (` +
-          "`python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`" +
-          `).`
+        `${err.message}\n\nVerify Python dependencies are installed in .venv (\`${venvSetupHint}\`).`
       );
       stopBackend();
       app.quit();

@@ -563,30 +563,58 @@ function renderBlueprintCards(grid, statusEl, blueprints) {
   });
 }
 
+function setDesktopInstallOs(os) {
+  const isWin = os === "win";
+  const macTab = document.getElementById("tab-install-mac");
+  const winTab = document.getElementById("tab-install-win");
+  const macSteps = document.getElementById("install-steps-mac");
+  const winSteps = document.getElementById("install-steps-win");
+
+  macTab?.classList.toggle("is-active", !isWin);
+  winTab?.classList.toggle("is-active", isWin);
+  macTab?.setAttribute("aria-selected", String(!isWin));
+  winTab?.setAttribute("aria-selected", String(isWin));
+  macSteps?.classList.toggle("hidden", isWin);
+  winSteps?.classList.toggle("hidden", !isWin);
+}
+
 function initDesktopDownloadUi() {
   if (window.ecolensDesktop?.isDesktop) {
     document.querySelectorAll("[data-desktop-hide]").forEach((el) => el.classList.add("hidden"));
+    return;
   }
+  const macTab = document.getElementById("tab-install-mac");
+  const winTab = document.getElementById("tab-install-win");
+  macTab?.addEventListener("click", () => setDesktopInstallOs("mac"));
+  winTab?.addEventListener("click", () => setDesktopInstallOs("win"));
+
+  const ua = `${navigator.userAgent || ""} ${navigator.platform || ""}`;
+  setDesktopInstallOs(/Windows|Win32|Win64|WOW64/i.test(ua) ? "win" : "mac");
 }
 
-function applyDesktopDownloadConfig(config) {
-  if (!config || window.ecolensDesktop?.isDesktop) return;
-  const dmgUrl = config.desktop_dmg_url || "";
-  const dmgFile = config.desktop_dmg_filename || "EcoLens-0.1.0-arm64.dmg";
-  const downloadBtn = document.getElementById("btn-download-dmg");
-  const ctaBtn = document.getElementById("btn-cta-dmg");
-  const metaEl = document.getElementById("dmg-meta-label");
-  const inlineEl = document.getElementById("dmg-file-inline");
+function _configureDownloadTarget({
+  url,
+  filename,
+  downloadBtn,
+  ctaBtn,
+  metaEl,
+  inlineEl,
+  readyLabel,
+  readyMeta,
+  pendingLabel,
+  pendingMeta,
+}) {
+  if (inlineEl) inlineEl.textContent = filename;
 
-  if (inlineEl) inlineEl.textContent = dmgFile;
-
-  if (dmgUrl) {
-    const isExternal = /^https?:\/\//i.test(dmgUrl);
+  if (url) {
+    const isExternal = /^https?:\/\//i.test(url);
     [downloadBtn, ctaBtn].forEach((link) => {
       if (!link) return;
-      link.setAttribute("href", dmgUrl);
-      link.setAttribute("download", dmgFile);
+      link.classList.remove("hidden");
+      link.setAttribute("href", url);
+      link.setAttribute("download", filename);
       link.removeAttribute("aria-disabled");
+      link.removeAttribute("title");
       link.style.opacity = "";
       link.style.pointerEvents = "";
       if (isExternal) {
@@ -597,20 +625,57 @@ function applyDesktopDownloadConfig(config) {
         link.removeAttribute("rel");
       }
     });
-    if (metaEl) metaEl.textContent = `macOS Apple Silicon (arm64) · ${dmgFile}`;
+    if (downloadBtn && readyLabel) {
+      const icon = downloadBtn.querySelector("svg");
+      downloadBtn.textContent = ` ${readyLabel}`;
+      if (icon) downloadBtn.prepend(icon);
+    }
+    if (metaEl) metaEl.textContent = readyMeta;
     return;
   }
 
   if (downloadBtn) {
     downloadBtn.setAttribute("href", "#desktop-app");
     downloadBtn.removeAttribute("download");
-    downloadBtn.textContent = "macOS DMG Pending Upload";
+    downloadBtn.textContent = pendingLabel;
     downloadBtn.setAttribute("aria-disabled", "true");
+    downloadBtn.setAttribute("title", pendingMeta);
+    downloadBtn.style.opacity = "0.72";
+    downloadBtn.style.pointerEvents = "none";
   }
   if (ctaBtn) ctaBtn.classList.add("hidden");
-  if (metaEl) {
-    metaEl.textContent = "Host EcoLens-0.1.0-arm64.dmg on GitHub Releases or Vercel Blob and set ECOLENS_DMG_URL";
-  }
+  if (metaEl) metaEl.textContent = pendingMeta;
+}
+
+function applyDesktopDownloadConfig(config) {
+  if (!config || window.ecolensDesktop?.isDesktop) return;
+  const dmgFile = config.desktop_dmg_filename || "EcoLens-0.1.0-arm64.dmg";
+  _configureDownloadTarget({
+    url: config.desktop_dmg_url || "",
+    filename: dmgFile,
+    downloadBtn: document.getElementById("btn-download-dmg"),
+    ctaBtn: document.getElementById("btn-cta-dmg"),
+    metaEl: document.getElementById("dmg-meta-label"),
+    inlineEl: document.getElementById("dmg-file-inline"),
+    readyLabel: "Download for macOS (.dmg)",
+    readyMeta: `macOS Apple Silicon (arm64) · ${dmgFile}`,
+    pendingLabel: "macOS (.dmg) Unavailable",
+    pendingMeta: `macOS Apple Silicon (arm64) · ${dmgFile} (not uploaded on this host)`,
+  });
+
+  const winFile = config.desktop_win_filename || "EcoLens-0.1.0-win-x64.exe";
+  _configureDownloadTarget({
+    url: config.desktop_win_url || "",
+    filename: winFile,
+    downloadBtn: document.getElementById("btn-download-win"),
+    ctaBtn: document.getElementById("btn-cta-win"),
+    metaEl: document.getElementById("win-meta-label"),
+    inlineEl: document.getElementById("win-file-inline"),
+    readyLabel: "Download for Windows (.exe)",
+    readyMeta: `Windows x64 (NSIS) · ${winFile}`,
+    pendingLabel: "Windows (.exe) Unavailable",
+    pendingMeta: `Windows x64 (NSIS) · ${winFile} (not uploaded on this host)`,
+  });
 }
 
 async function initLanding() {
