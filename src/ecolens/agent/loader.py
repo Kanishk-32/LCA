@@ -14,7 +14,14 @@ _T = TypeVar("_T", bound=BaseModel)
 
 
 def _agent_root(data_dir: Optional[Path] = None) -> Path:
-    return get_data_dir(data_dir) / "agent"
+    root = get_data_dir(data_dir) / "agent"
+    if data_dir is None and not root.exists():
+        # Fallback to bundled data/agent when ECOLENS_DATA_DIR points to an external workspace/pack folder.
+        for parent in Path(__file__).resolve().parents:
+            candidate = parent / "data" / "agent"
+            if candidate.exists():
+                return candidate
+    return root
 
 
 def _resolve_playbook_amounts(spec: PlaybookSpec) -> None:
