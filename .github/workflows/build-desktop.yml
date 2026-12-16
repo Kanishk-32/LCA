@@ -149,12 +149,14 @@ jobs:
           npm run build:mac
 
       - name: Generate macOS SHA256 checksums
+        shell: bash
         run: |
           (
             cd desktop/dist
+            shopt -s nullglob
             : > SHA256SUMS-mac.txt
             for f in *.dmg *.zip; do
-              [ -f "$f" ] && shasum -a 256 "$f" >> SHA256SUMS-mac.txt
+              shasum -a 256 "$f" >> SHA256SUMS-mac.txt
             done
           )
 
