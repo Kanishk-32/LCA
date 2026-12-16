@@ -76,17 +76,33 @@ jobs:
           npm run check
           npm run build:win
 
+      - name: Generate Windows SHA256 checksums
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem "desktop/dist" -File |
+            Where-Object { $_.Extension -in ".exe", ".zip" }
+          $output = @()
+          foreach ($file in $files) {
+            $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
+            $output += "$hash  $($file.Name)"
+          }
+          $output | Out-File "desktop/dist/SHA256SUMS-win.txt" -Encoding utf8
+
       - name: Upload Windows installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: ecolens-windows-x64
-          path: desktop/dist/*.exe
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/SHA256SUMS-win.txt
 
       - name: Attach Windows installer to GitHub Release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: desktop/dist/*.exe
+          files: |
+            desktop/dist/*.exe
+            desktop/dist/SHA256SUMS-win.txt
 
   build-macos:
     name: macOS (.dmg)
@@ -132,14 +148,28 @@ jobs:
           npm run check
           npm run build:mac
 
+      - name: Generate macOS SHA256 checksums
+        run: |
+          (
+            cd desktop/dist
+            : > SHA256SUMS-mac.txt
+            for f in *.dmg *.zip; do
+              [ -f "$f" ] && shasum -a 256 "$f" >> SHA256SUMS-mac.txt
+            done
+          )
+
       - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4
         with:
           name: ecolens-macos
-          path: desktop/dist/*.dmg
+          path: |
+            desktop/dist/*.dmg
+            desktop/dist/SHA256SUMS-mac.txt
 
       - name: Attach macOS DMG to GitHub Release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: desktop/dist/*.dmg
+          files: |
+            desktop/dist/*.dmg
+            desktop/dist/SHA256SUMS-mac.txt
