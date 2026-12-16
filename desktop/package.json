@@ -87,6 +87,7 @@
     "win": {
       "icon": "assets/icon.ico",
       "artifactName": "${productName}-${version}-win-${arch}.${ext}",
+      "requestedExecutionLevel": "asInvoker",
       "target": [
         {
           "target": "nsis",
