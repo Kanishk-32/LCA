@@ -1,5 +1,5 @@
 import { store } from "../state.js?v=20261206";
-import { escapeHtml } from "../utils.js?v=20261206";
+import { escapeHtml, showToast } from "../utils.js?v=20261206";
 
 const TYPE_COLORS = {
   source: "var(--material)",
@@ -62,12 +62,19 @@ const collapsedCategories = new Set();
 let lastHandlers = null;
 
 export function getLibraryTab() {
+  if (window.__ECOLENS_SIDEBARS_CTRL__) {
+    return window.__ECOLENS_SIDEBARS_CTRL__.getLibraryTab();
+  }
   return activeTab;
 }
 
 export function setLibraryTab(tab) {
   if (!["steps", "flows", "structures"].includes(tab)) return;
   activeTab = tab;
+  if (window.__ECOLENS_SIDEBARS_CTRL__) {
+    window.__ECOLENS_SIDEBARS_CTRL__.setLibraryTab(tab);
+    return;
+  }
   if (lastHandlers) renderLibraryPanel(lastHandlers);
 }
 
@@ -318,7 +325,33 @@ function renderStructuresView(query) {
 export function renderLibraryPanel(handlers = {}) {
   lastHandlers = handlers || {};
 
+  const prev = window.__ECOLENS_WORKSPACE_BRIDGE__ || {};
+  window.__ECOLENS_WORKSPACE_BRIDGE__ = {
+    mutate: (fn) => store.mutate(fn),
+    select: (type, id) => store.select(type, id),
+    setConnectMode: (enabled, fromId) => store.setConnectMode(enabled, fromId),
+    deleteNode: (id) => store.deleteNode(id),
+    deleteEdge: (idx) => store.deleteEdge(idx),
+    notifyToast: (msg) => showToast(msg),
+    libraryHandlers: lastHandlers,
+    propertiesHandlers: prev.propertiesHandlers || {},
+  };
+  const snap = {
+    diagram: store.diagram,
+    selection: store.selection,
+    library: store.library,
+    apiOnline: store.apiOnline,
+    runtimeDefaults: store.runtimeDefaults,
+  };
+  if (window.__ECOLENS_SIDEBARS_CTRL__) {
+    window.__ECOLENS_SIDEBARS_CTRL__.sync(snap);
+    return;
+  }
   const container = document.getElementById("library-panel");
+  if (container?.dataset.reactMounted === "1") {
+    window.__ECOLENS_PENDING_SIDEBARS__ = snap;
+    return;
+  }
   const searchInput = document.getElementById("library-search");
   if (!container) return;
 

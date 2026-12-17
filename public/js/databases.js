@@ -62,6 +62,18 @@ function renderDbSourcesSummary(databases, methods, activeDbId = "") {
 }
 
 export async function openDatabasesModal({ onImportDiagram }) {
+  window.__ECOLENS_DATABASES_BRIDGE__ = {
+    notifyToast: (message) => showToast(message),
+  };
+  if (window.__ECOLENS_DATABASES_CTRL__) {
+    window.__ECOLENS_DATABASES_CTRL__.open({
+      onImportDiagram,
+      fallbackMethod: store.diagram?.project?.method || store.library?.methods?.[0]?.id || "gwp100_ar6",
+      searchLimit: store.runtimeDefaults?.search_limit,
+      maxUploadMb: store.runtimeDefaults?.max_upload_mb,
+    });
+    return;
+  }
   document.getElementById("databases-modal-backdrop")?.remove();
   const { backdrop, card, close } = createModal({
     id: "databases-modal-backdrop",

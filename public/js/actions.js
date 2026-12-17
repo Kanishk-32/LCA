@@ -32,6 +32,10 @@ export function createWorkspaceActions(canvas) {
 
   async function loadInitialDiagram() {
     const params = new URLSearchParams(window.location.search);
+    if (params.get("blank") === "1") {
+      loadBlankDiagram();
+      return;
+    }
     const blueprintId = params.get("blueprint");
     const templateId = params.get("template");
 
@@ -79,13 +83,23 @@ export function createWorkspaceActions(canvas) {
   function loadBlankDiagram() {
     const defaultMethod = store.runtimeDefaults?.default_method || "gwp100_ar6";
     const defaultUnit = store.runtimeDefaults?.default_unit || "kg";
+    store.subStack = [];
+    store.baseline = null;
+    try {
+      window.localStorage.removeItem("ecolens_baseline_project_v1");
+    } catch {
+      // Ignore storage access restriction.
+    }
+    store.setCalculation(null);
+    store.setValidation(null);
+    store.select(null, null);
     store.setViewMode("editor");
     store.setDiagram(
       store.applyRuntimeDefaultsToBlank(createBlankDiagram(defaultMethod, defaultUnit)),
       { recordHistory: true }
     );
     canvas.fitToDiagram();
-    showToast("Started blank custom project.");
+    showToast("Blank canvas ready.");
   }
 
   async function loadBlueprintById(id) {

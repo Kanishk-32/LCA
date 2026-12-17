@@ -1,42 +1,28 @@
 import { store } from "../state.js?v=20261206";
-import { renderEdgeGroupProperties, renderEdgeProperties } from "./properties-edge.js?v=20261206";
-import { renderNodeProperties } from "./properties-node.js?v=20261209";
-import { renderProjectProperties } from "./properties-project.js?v=20261206";
-
-let lastTargetKey = null;
+import { showToast } from "../utils.js?v=20261206";
 
 export function renderPropertiesPanel(handlers = {}) {
-  const panel = document.getElementById("properties-panel");
-  const titleEl = document.getElementById("properties-title");
-  const clearBtn = document.getElementById("btn-clear-selection");
-  if (!panel || !titleEl || !clearBtn || !store.diagram) return;
-
-  const targetKey = `${store.selection.type || "project"}:${store.selection.id ?? ""}`;
-  const openSections = new Set();
-  if (lastTargetKey === targetKey) {
-    panel.querySelectorAll("details[data-prop-section]").forEach((d) => {
-      if (d.open) openSections.add(d.dataset.propSection);
-    });
+  const prev = window.__ECOLENS_WORKSPACE_BRIDGE__ || {};
+  window.__ECOLENS_WORKSPACE_BRIDGE__ = {
+    mutate: (fn) => store.mutate(fn),
+    select: (type, id) => store.select(type, id),
+    setConnectMode: (enabled, fromId) => store.setConnectMode(enabled, fromId),
+    deleteNode: (id) => store.deleteNode(id),
+    deleteEdge: (idx) => store.deleteEdge(idx),
+    notifyToast: (msg) => showToast(msg),
+    libraryHandlers: prev.libraryHandlers || {},
+    propertiesHandlers: handlers || {},
+  };
+  const snap = {
+    diagram: store.diagram,
+    selection: store.selection,
+    library: store.library,
+    apiOnline: store.apiOnline,
+    runtimeDefaults: store.runtimeDefaults,
+  };
+  if (window.__ECOLENS_SIDEBARS_CTRL__) {
+    window.__ECOLENS_SIDEBARS_CTRL__.sync(snap);
+    return;
   }
-  const prevScroll = lastTargetKey === targetKey ? panel.scrollTop : 0;
-  lastTargetKey = targetKey;
-
-  if (store.selection.type === "node") {
-    renderNodeProperties(panel, titleEl, clearBtn, store.selection.id, handlers, renderProjectProperties);
-  } else if (store.selection.type === "edge") {
-    renderEdgeProperties(panel, titleEl, clearBtn, store.selection.id, renderProjectProperties);
-  } else if (store.selection.type === "edge_group") {
-    renderEdgeGroupProperties(panel, titleEl, clearBtn, store.selection.id, renderProjectProperties);
-  } else {
-    renderProjectProperties(panel, titleEl, clearBtn);
-  }
-
-  if (openSections.size) {
-    panel.querySelectorAll("details[data-prop-section]").forEach((d) => {
-      if (openSections.has(d.dataset.propSection)) {
-        d.open = true;
-      }
-    });
-  }
-  panel.scrollTop = prevScroll;
+  window.__ECOLENS_PENDING_SIDEBARS__ = snap;
 }

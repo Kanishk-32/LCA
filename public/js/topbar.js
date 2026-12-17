@@ -28,7 +28,11 @@ export function syncTopbar() {
   if (fuPill) {
     const fu = store.diagram.project.functional_unit;
     const targetNode = store.diagram.nodes.find((n) => n.id === fu.node);
-    fuPill.textContent = `FU: ${formatNumber(fu.amount)} ${fu.unit} ${targetNode ? targetNode.name : fu.node}`;
+    if (!store.diagram.nodes.length) {
+      fuPill.textContent = `FU: ${formatNumber(fu.amount)} ${fu.unit} (blank canvas)`;
+    } else {
+      fuPill.textContent = `FU: ${formatNumber(fu.amount)} ${fu.unit} ${targetNode ? targetNode.name : fu.node}`;
+    }
   }
   if (scopeSelect) {
     const scopes = store.library.scopes || [];
@@ -153,11 +157,20 @@ export function bindTopbarAndShortcuts(canvas, actions, onLibraryFilter) {
   });
 
   const gridEl = document.getElementById("workspace-grid");
+  if (gridEl && window.innerWidth <= 900) {
+    gridEl.classList.add("hide-left", "hide-right");
+  }
   document.getElementById("btn-toggle-left")?.addEventListener("click", () => {
-    gridEl?.classList.toggle("hide-left");
+    const hiding = gridEl?.classList.toggle("hide-left");
+    if (window.innerWidth <= 900 && hiding === false) {
+      gridEl?.classList.add("hide-right");
+    }
   });
   document.getElementById("btn-toggle-right")?.addEventListener("click", () => {
-    gridEl?.classList.toggle("hide-right");
+    const hiding = gridEl?.classList.toggle("hide-right");
+    if (window.innerWidth <= 900 && hiding === false) {
+      gridEl?.classList.add("hide-left");
+    }
   });
 
   document.getElementById("btn-databases")?.addEventListener("click", actions.openDatabasesDialog);

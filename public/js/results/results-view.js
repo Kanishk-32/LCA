@@ -225,10 +225,71 @@ export function renderResultsView(canvas, onRunCalculate) {
   if (!overlay) return;
   const showResults = store.viewMode === "results";
   overlay.classList.toggle("hidden", !showResults);
-  if (!showResults) return;
 
   const calc = store.calculation;
   const activeDiag = store.getActiveDiagramForApi() || store.diagram;
+
+  window.__ECOLENS_RESULTS_BRIDGE__ = {
+    focusNode(nodeId) {
+      store.setViewMode("editor");
+      canvas.focusNode(nodeId);
+    },
+    backToCanvas() {
+      store.setViewMode("editor");
+    },
+    setResultsTab(tabId) {
+      store.setResultsTab(tabId);
+    },
+    toggleHeatmap() {
+      store.heatmapEnabled = true;
+      store.setViewMode("editor");
+    },
+    runCalculate() {
+      if (onRunCalculate) onRunCalculate();
+    },
+    renderStampHtml(stamp) {
+      return renderProvenanceStampBanner(stamp);
+    },
+    renderLegacySubTab(tabId, bodyEl) {
+      if (!bodyEl) return;
+      const diag = store.getActiveDiagramForApi() || store.diagram;
+      const curCalc = store.calculation;
+      bodyEl.innerHTML = "";
+      if (tabId === "sankey" && curCalc) {
+        const card = document.createElement("div");
+        card.className = "card";
+        bodyEl.appendChild(card);
+        renderSankey(card, diag, curCalc);
+      } else if (tabId === "explain") {
+        renderExplainView(bodyEl, curCalc);
+      } else if (tabId === "level2") {
+        renderLevel2View(bodyEl, onRunCalculate);
+      } else if (tabId === "compare") {
+        renderCompareView(bodyEl);
+      } else if (tabId === "report") {
+        renderReportTab(bodyEl);
+      }
+    },
+  };
+
+  const syncPayload = {
+    viewMode: store.viewMode,
+    resultsTab: store.resultsTab,
+    heatmapEnabled: store.heatmapEnabled,
+    calculation: calc,
+    diagram: activeDiag,
+  };
+
+  if (window.__ECOLENS_RESULTS_CTRL__) {
+    window.__ECOLENS_RESULTS_CTRL__.sync(syncPayload);
+    return;
+  }
+  if (overlay.dataset.reactMounted === "1") {
+    window.__ECOLENS_PENDING_RESULTS__ = syncPayload;
+    return;
+  }
+
+  if (!showResults) return;
   const headerHtml = calc
     ? (() => {
         const res = calc.result;

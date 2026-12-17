@@ -12,27 +12,15 @@ export function createBlankDiagram(defaultMethodId = "gwp100_ar6", defaultUnit =
   const cleanMethod = defaultMethodId || "gwp100_ar6";
   return {
     project: {
-      name: "New Product Footprint",
+      name: "Untitled LCA Project",
       functional_unit: { node: "product_1", amount: 1, unit: defaultUnit },
       method: cleanMethod,
+      scope: "",
       description: "",
     },
-    nodes: [
-      { id: "process_1", type: "process", name: "Main process", x: 300, y: 160, data_quality: "generic" },
-      { id: "product_1", type: "product", name: "Final product", x: 600, y: 160, data_quality: "generic" },
-      { id: "env", type: "environment", name: "Environment", x: 300, y: 360, data_quality: "generic" },
-    ],
-    edges: [
-      {
-        from: "process_1",
-        to: "product_1",
-        flow: "finished_product",
-        kind: "material",
-        amount: 0,
-        unit: defaultUnit,
-        source: "unset — enter a measured amount",
-      },
-    ],
+    nodes: [],
+    edges: [],
+    parameters: [],
   };
 }
 

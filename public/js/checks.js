@@ -8,6 +8,20 @@ let checkSeq = 0;
 export async function runChecksNow() {
   const diag = store.getRootDiagramForSolve?.() || store.diagram;
   if (!diag) return null;
+  if (!diag.nodes || diag.nodes.length === 0) {
+    store.setValidation({
+      valid: false,
+      issues: [
+        {
+          severity: "info",
+          code: "empty_canvas",
+          message: "Blank canvas — add nodes from the left palette or ask the LCA Agent.",
+        },
+      ],
+      balances: [],
+    });
+    return null;
+  }
   const seq = ++checkSeq;
   try {
     const report = await api.checkDiagram(diag);
