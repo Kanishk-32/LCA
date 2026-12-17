@@ -156,28 +156,28 @@ def test_desktop_installer_config_and_download_routes(
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(config, "_desktop_artifact_path", lambda _filename: None)
 
-    assert config.desktop_dmg_filename() == "EcoLens-0.1.0-arm64.dmg"
-    assert config.desktop_win_filename() == "EcoLens-0.1.0-win-x64.exe"
+    assert config.desktop_dmg_filename() == "EcoLens-2.0.0-arm64.dmg"
+    assert config.desktop_win_filename() == "EcoLens-2.0.0-win-x64.exe"
 
     client = TestClient(app)
     cfg = client.get("/api/config").json()
-    assert cfg["desktop_dmg_filename"] == "EcoLens-0.1.0-arm64.dmg"
-    assert cfg["desktop_win_filename"] == "EcoLens-0.1.0-win-x64.exe"
-    assert cfg["desktop_win_url"].endswith("/EcoLens-0.1.0-win-x64.exe")
+    assert cfg["desktop_dmg_filename"] == "EcoLens-2.0.0-arm64.dmg"
+    assert cfg["desktop_win_filename"] == "EcoLens-2.0.0-win-x64.exe"
+    assert cfg["desktop_win_url"].endswith("/EcoLens-2.0.0-win-x64.exe")
 
     default_redir = client.get("/api/downloads/desktop-win", follow_redirects=False)
     assert default_redir.status_code == 302
-    assert default_redir.headers["location"].endswith("/EcoLens-0.1.0-win-x64.exe")
+    assert default_redir.headers["location"].endswith("/EcoLens-2.0.0-win-x64.exe")
 
     monkeypatch.setenv("ECOLENS_WIN_URL", "none")
     assert client.get("/api/downloads/desktop-win").status_code == 404
 
-    monkeypatch.setenv("ECOLENS_WIN_URL", "https://example.com/EcoLens-0.1.0-win-x64.exe")
+    monkeypatch.setenv("ECOLENS_WIN_URL", "https://example.com/EcoLens-2.0.0-win-x64.exe")
     redirect_resp = client.get("/api/downloads/desktop-win", follow_redirects=False)
     assert redirect_resp.status_code == 302
-    assert redirect_resp.headers["location"] == "https://example.com/EcoLens-0.1.0-win-x64.exe"
+    assert redirect_resp.headers["location"] == "https://example.com/EcoLens-2.0.0-win-x64.exe"
 
-    fake_exe = tmp_path / "EcoLens-0.1.0-win-x64.exe"
+    fake_exe = tmp_path / "EcoLens-2.0.0-win-x64.exe"
     fake_exe.write_bytes(b"MZ-test-installer")
     monkeypatch.delenv("ECOLENS_WIN_URL", raising=False)
     monkeypatch.setattr(config, "_desktop_artifact_path", lambda name: fake_exe if name.endswith(".exe") else None)
