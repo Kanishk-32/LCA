@@ -278,8 +278,8 @@ export function LandingPage() {
 
   const dmgUrl = config?.desktop_dmg_url || "";
   const winUrl = config?.desktop_win_url || "";
-  const dmgFile = config?.desktop_dmg_filename || "EcoLens-0.1.0-arm64.dmg";
-  const winFile = config?.desktop_win_filename || "EcoLens-0.1.0-win-x64.exe";
+  const dmgFile = config?.desktop_dmg_filename || "EcoLens-2.0.0-arm64.dmg";
+  const winFile = config?.desktop_win_filename || "EcoLens-2.0.0-win-x64.exe";
 
   return (
     <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)] overflow-x-clip">

@@ -25,7 +25,7 @@ from ecolens.api.routes_library import router as library_router
 
 app = FastAPI(
     title="EcoLens API",
-    version="0.1.0",
+    version="2.0.0",
     description="Stateless visual flow-based LCA calculation, validation, and database API.",
     redirect_slashes=False,
 )

@@ -15,7 +15,11 @@ export function LeafCursor() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (/\/app\.html$/i.test(window.location.pathname)) return;
-    if (!window.matchMedia?.("(pointer: fine)")?.matches) return;
+    // Skip touch-only devices while still activating on desktop & Linux headless CI (where headless reports pointer: none)
+    const isCoarseOnly =
+      Boolean(window.matchMedia?.("(pointer: coarse)")?.matches) &&
+      !window.matchMedia?.("(any-pointer: fine)")?.matches;
+    if (isCoarseOnly) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
 
     const ptr = pointerRef.current;
@@ -66,7 +70,13 @@ export function LeafCursor() {
     };
 
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType && e.pointerType !== "mouse") return;
+      if (e.pointerType && e.pointerType !== "mouse") {
+        root.classList.remove("has-leaf-cursor");
+        visible = false;
+        updateAuraVisual();
+        return;
+      }
+      root.classList.add("has-leaf-cursor");
       targetX = e.clientX;
       targetY = e.clientY;
       if (!visible) {
