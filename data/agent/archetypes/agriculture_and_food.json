@@ -17,7 +17,7 @@
     "scope": "cradle_to_gate",
     "method": "gwp100_ar6",
     "headline_category": "climate_change",
-    "grid_region": "global_fossil"
+    "grid_region": "global_average"
   },
   "default_stages": [
     {

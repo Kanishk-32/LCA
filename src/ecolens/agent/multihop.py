@@ -410,7 +410,7 @@ def discover_multihop_plan(
                 type="choice",
                 default=QuestionDefault(value=intent.grid_region, source="intent default"),
                 choices=[
-                    QuestionChoice(id="global_fossil", label="Global average grid"),
+                    QuestionChoice(id="global_average", label="Global average grid"),
                     QuestionChoice(id="india", label="India grid"),
                     QuestionChoice(id="europe", label="Europe grid"),
                     QuestionChoice(id="nordic", label="Nordic / Hydro-rich grid"),

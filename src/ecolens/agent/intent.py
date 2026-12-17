@@ -88,7 +88,7 @@ class IntentResult(BaseModel):
     product_name: str = "product"
     functional_unit: FunctionalUnitDraft = Field(default_factory=FunctionalUnitDraft)
     scope: str = "cradle_to_gate"
-    grid_region: str = "global_fossil"
+    grid_region: str = "global_average"
     keywords: list[str] = Field(default_factory=list)
     operations: list[str] = Field(default_factory=list)
     archetype_trigger_score: int = 0

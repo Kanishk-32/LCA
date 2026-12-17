@@ -52,17 +52,36 @@ def run_qa_gates(
     if not val_report.valid:
         reasons.append("Critical validation errors block calculation.")
 
-    # 2. G-BALANCE
-    bal_issues = [i for i in val_report.issues if i.code in {"mass_balance_mismatch", "energy_balance_mismatch"}]
+    # 2. G-BALANCE (mass, energy, double-counting, renewable-evidence & duplicate-credit checks)
+    bal_issues = [
+        i
+        for i in val_report.issues
+        if i.code
+        in {
+            "mass_balance_mismatch",
+            "energy_balance_mismatch",
+            "possible_double_counting",
+            "duplicate_avoided_credit",
+            "recycled_content_plus_eol_credit",
+            "unsubstantiated_renewable_claim",
+        }
+    ]
     gates.append(
         QaGateResult(
             id="G-BALANCE",
             status="pass" if not bal_issues else "warn",
-            message="Mass and energy balances within tolerance."
+            message="Mass, energy, renewable accounting, and double-counting checks passed."
             if not bal_issues
             else "; ".join(i.message for i in bal_issues[:2]),
         )
     )
+    if any(
+        i.code in {"possible_double_counting", "duplicate_avoided_credit", "recycled_content_plus_eol_credit"}
+        for i in bal_issues
+    ):
+        reasons.append("Potential double counting or overlapping recycling credit flagged in model checks.")
+    if any(i.code == "unsubstantiated_renewable_claim" for i in bal_issues):
+        reasons.append("Renewable electricity selected without PPA/contractual verification.")
 
     # 3. G-UNITS
     unit_issues = [
@@ -98,18 +117,37 @@ def run_qa_gates(
             solve_err = str(exc)
 
     if calc_res is not None:
+        reconciled = bool(getattr(calc_res.result, "reconciled", True))
+        rec_delta = float(getattr(calc_res.result, "reconciliation_delta", 0.0))
+        zero_scaled = list(getattr(calc_res.result, "zero_scaling_nodes", []) or [])
+        solve_ok = reconciled and not zero_scaled
         gates.append(
             QaGateResult(
                 id="G-SOLVE",
-                status="pass",
-                message=f"Solved cleanly: {calc_res.result.solution.total_impact:.4g} {calc_res.result.solution.impact_unit}.",
+                status="pass" if solve_ok else "warn",
+                message=(
+                    f"Solved & reconciled: {calc_res.result.solution.total_impact:.4g} {calc_res.result.solution.impact_unit}."
+                    if solve_ok
+                    else (
+                        f"Solved with {len(zero_scaled)} zero-scaling node(s) ({', '.join(zero_scaled[:3])})."
+                        if zero_scaled
+                        else f"Solved with reconciliation delta {rec_delta:.4g}: {calc_res.result.solution.total_impact:.4g} {calc_res.result.solution.impact_unit}."
+                    )
+                ),
                 details={
                     "total_impact": calc_res.result.solution.total_impact,
                     "impact_per_unit": calc_res.result.impact_per_unit,
                     "unit": calc_res.result.solution.impact_unit,
+                    "reconciled": reconciled,
+                    "reconciliation_delta": rec_delta,
+                    "zero_scaling_nodes": zero_scaled,
                 },
             )
         )
+        if not reconciled:
+            reasons.append("Box contribution total did not reconcile within numerical tolerance.")
+        if zero_scaled:
+            reasons.append("One or more technosphere process nodes solved with zero scaling factor.")
     else:
         gates.append(
             QaGateResult(
@@ -123,7 +161,7 @@ def run_qa_gates(
     # 6. G-COMPLETE (missing characterization factor check via report_missing_factors)
     completeness_pct = 100.0
     non_climate_criteria = {
-        "nox", "sox", "pm", "hcl_air", "hf_air", "mercury_air", "cyanide_water", "dioxins_air",
+        "nox", "sox", "pm", "voc", "waste_heat", "hcl_air", "hf_air", "mercury_air", "cyanide_water", "dioxins_air",
         "bottom_ash", "solid_waste", "fly_ash_residue", "mining_waste_rock", "tailings", "co2_biogenic",
     }
     if calc_res is not None:
@@ -325,19 +363,41 @@ def run_qa_gates(
     else:
         gates.append(QaGateResult(id="G-UNCERT", status="na", message="Monte Carlo uncertainty not executed."))
 
-    # 11. G-PROV (100% provenance source + data_type)
+    # 11. G-PROV (100% provenance source + data_type, plus synthetic/illustrative disclosure)
     missing_prov = [e.flow for e in diagram.edges if not e.source or not e.data_type]
+    illustrative_flows = [
+        e.flow
+        for e in diagram.edges
+        if any(tok in (e.source or "").lower() for tok in ("illustrative", "placeholder", "hypothetical"))
+    ]
+    zero_amt_flows = [e.flow for e in diagram.edges if abs(float(e.amount)) <= 1e-18 and not e.formula]
+    if missing_prov or zero_amt_flows:
+        prov_msg_parts = []
+        if missing_prov:
+            prov_msg_parts.append(f"{len(missing_prov)} edge(s) missing source/data_type")
+        if zero_amt_flows:
+            prov_msg_parts.append(f"{len(zero_amt_flows)} zero-amount flow(s) require verification")
+        prov_status = "warn"
+        prov_msg = "; ".join(prov_msg_parts) + "."
+    elif illustrative_flows or diagram.project.data_status == "synthetic":
+        prov_status = "warn"
+        prov_msg = f"Includes illustrative/assumed entries ({', '.join(dict.fromkeys(illustrative_flows[:3])) or 'synthetic'}); do not report as measured data."
+    else:
+        prov_status = "pass"
+        prov_msg = "All flows carry provenance source and data_type."
     gates.append(
         QaGateResult(
             id="G-PROV",
-            status="pass" if not missing_prov else "warn",
-            message="All flows carry provenance source and data_type."
-            if not missing_prov
-            else f"{len(missing_prov)} edge(s) missing source/data_type.",
+            status=prov_status,  # type: ignore[arg-type]
+            message=prov_msg,
         )
     )
     if missing_prov:
         reasons.append("Some flows lack explicit provenance metadata.")
+    if zero_amt_flows:
+        reasons.append("Zero-amount inventory flows detected; confirm verified zero vs missing data.")
+    if illustrative_flows or diagram.project.data_status == "synthetic":
+        reasons.append("Model contains illustrative assumptions or synthetic benchmark entries.")
 
     # Assign final confidence grade
     if any(g.status == "fail" for g in gates) or not val_report.valid or calc_res is None:

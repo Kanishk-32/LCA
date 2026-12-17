@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import csv
+import io
+import json
 import logging
+import time
+import urllib.request
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from ecolens.config import default_grid_region
 from ecolens.data_io.paths import get_data_dir
@@ -63,9 +67,9 @@ class GridFactor:
 def _data_default_region(factors: dict[str, "GridFactor"]) -> str:
     """Pick a default region from the loaded data instead of a magic literal."""
     if not factors:
-        return "global_fossil"
-    if "global_fossil" in factors:
-        return "global_fossil"
+        return "global_average"
+    if "global_average" in factors:
+        return "global_average"
     return sorted(factors)[0]
 
 
@@ -190,3 +194,161 @@ def apply_grid_to_electricity(mwh: float, region: str) -> float:
     except UnitError:
         return 0.0
     return mwh_kwh * factor
+
+
+_OWID_LIVE_URL = (
+    "https://ourworldindata.org/grapher/carbon-intensity-electricity.csv"
+    "?v=1&csvType=full&useColumnShortNames=true"
+)
+_UK_NESO_LIVE_URL = "https://api.carbonintensity.org.uk/intensity"
+_LIVE_CACHE: dict[str, tuple[float, dict[str, dict[str, Any]]]] = {}
+_COUNTRY_ALIAS_MAP: dict[str, str] = {
+    "global_average": "OWID_WRL",
+    "world": "OWID_WRL",
+    "owid_wrl": "OWID_WRL",
+    "india": "IND",
+    "in": "IND",
+    "ind": "IND",
+    "china": "CHN",
+    "cn": "CHN",
+    "chn": "CHN",
+    "united_states": "USA",
+    "us": "USA",
+    "usa": "USA",
+    "europe": "OWID_EU27",
+    "eu": "OWID_EU27",
+    "owid_eu27": "OWID_EU27",
+    "united_kingdom": "GBR",
+    "uk": "GBR",
+    "gb": "GBR",
+    "gbr": "GBR",
+    "germany": "DEU",
+    "de": "DEU",
+    "deu": "DEU",
+    "france": "FRA",
+    "fr": "FRA",
+    "fra": "FRA",
+    "japan": "JPN",
+    "jp": "JPN",
+    "jpn": "JPN",
+    "australia": "AUS",
+    "au": "AUS",
+    "aus": "AUS",
+    "canada": "CAN",
+    "ca": "CAN",
+    "can": "CAN",
+    "south_korea": "KOR",
+    "kr": "KOR",
+    "kor": "KOR",
+    "south_africa": "ZAF",
+    "za": "ZAF",
+    "zaf": "ZAF",
+    "norway": "NOR",
+    "no": "NOR",
+    "nor": "NOR",
+    "sweden": "SWE",
+    "se": "SWE",
+    "swe": "SWE",
+    "switzerland": "CHE",
+    "ch": "CHE",
+    "che": "CHE",
+    "brazil": "BRA",
+    "br": "BRA",
+    "bra": "BRA",
+}
+
+
+def _fetch_owid_index() -> dict[str, dict[str, Any]]:
+    now = time.time()
+    cached = _LIVE_CACHE.get("owid")
+    if cached and (now - cached[0]) < 3600.0:
+        return cached[1]
+    req = urllib.request.Request(_OWID_LIVE_URL, headers={"User-Agent": "EcoLens/2.0"})
+    with urllib.request.urlopen(req, timeout=8.0) as resp:
+        text = resp.read().decode("utf-8")
+    index: dict[str, dict[str, Any]] = {}
+    for row in csv.DictReader(io.StringIO(text)):
+        val_raw = (row.get("co2_intensity__gco2_kwh") or "").strip()
+        if not val_raw:
+            continue
+        try:
+            g_kwh = float(val_raw)
+            year = int(row["year"])
+        except (TypeError, ValueError):
+            continue
+        code = (row.get("code") or "").strip().upper()
+        entity = (row.get("entity") or "").strip()
+        orig_year = (row.get("co2_intensity__gco2_kwh__original_year") or str(year)).strip()
+        key = code or entity.upper()
+        prev = index.get(key)
+        if prev is None or year >= int(prev["year"]):
+            index[key] = {
+                "code": key,
+                "entity": entity,
+                "year": year,
+                "original_year": orig_year,
+                "co2_per_mwh": round(g_kwh, 4),
+                "co2_per_kwh": round(g_kwh / 1000.0, 6),
+                "source": f"Our World in Data / Ember live feed ({entity}, {orig_year or year})",
+                "url": _OWID_LIVE_URL,
+                "live": True,
+            }
+        if entity:
+            ekey = entity.upper()
+            prev_e = index.get(ekey)
+            if prev_e is None or year >= int(prev_e["year"]):
+                index[ekey] = index[key]
+    _LIVE_CACHE["owid"] = (now, index)
+    return index
+
+
+def fetch_live_grid_intensity(target: str = "GB_LIVE") -> dict[str, Any]:
+    """Fetch latest live or annual electricity carbon intensity without requiring an API key."""
+    clean = (target or "GB_LIVE").strip()
+    low = clean.lower()
+    if low in {"gb_live", "uk_live", "neso"}:
+        req = urllib.request.Request(_UK_NESO_LIVE_URL, headers={"User-Agent": "EcoLens/2.0"})
+        with urllib.request.urlopen(req, timeout=6.0) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        rows = payload.get("data") or []
+        first = rows[0] if rows else {}
+        inten = first.get("intensity") or {}
+        val = inten.get("actual")
+        kind = "actual"
+        if val is None:
+            val = inten.get("forecast")
+            kind = "forecast"
+        if val is None:
+            raise ValueError("NESO Carbon Intensity API returned no numeric intensity.")
+        g_kwh = float(val)
+        window = f"{first.get('from', '')} to {first.get('to', '')}".strip()
+        return {
+            "target": "GB_LIVE",
+            "entity": "Great Britain (NESO Real-Time)",
+            "period": window or "live",
+            "index": inten.get("index") or "",
+            "co2_per_mwh": round(g_kwh, 4),
+            "co2_per_kwh": round(g_kwh / 1000.0, 6),
+            "source": f"UK NESO Carbon Intensity API live {kind} ({window})",
+            "url": _UK_NESO_LIVE_URL,
+            "live": True,
+        }
+
+    iso_code = _COUNTRY_ALIAS_MAP.get(low, clean.upper())
+    index = _fetch_owid_index()
+    hit = index.get(iso_code) or index.get(clean.upper())
+    if hit is None:
+        raise UnknownRegionError(
+            f"No live electricity carbon intensity entry found for '{target}'. Try an ISO code (IND, USA, CHN, DEU, FRA, GBR, OWID_WRL, OWID_EU27) or GB_LIVE."
+        )
+    return {
+        "target": clean,
+        "entity": hit["entity"],
+        "period": str(hit["original_year"] or hit["year"]),
+        "index": "annual",
+        "co2_per_mwh": hit["co2_per_mwh"],
+        "co2_per_kwh": hit["co2_per_kwh"],
+        "source": hit["source"],
+        "url": hit["url"],
+        "live": True,
+    }

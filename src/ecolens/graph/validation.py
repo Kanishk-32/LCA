@@ -6,6 +6,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 from ecolens.engine.parameters import ParameterFormulaError, resolve_diagram_parameters
+from ecolens.graph.audits import check_data_transparency, check_double_counting
 from ecolens.graph.balance import (
     EnergyBalance,
     ProcessBalance,
@@ -363,6 +364,8 @@ def validate_diagram(
     _check_nodes_and_edges(parsed, issues, method=method)
     _check_connectivity(parsed, issues)
     _check_functional_unit(parsed, issues)
+    check_double_counting(parsed, issues)
+    check_data_transparency(parsed, issues)
 
     for cycle in _find_cycles(parsed):
         path_names = " -> ".join(

@@ -46,6 +46,8 @@ export interface ProjectMetadata {
   scope: string;
   method: string;
   grid_region?: string | null;
+  custom_grid_co2_per_mwh?: number | null;
+  custom_grid_source?: string | null;
   functional_unit: FunctionalUnit;
   data_status?: string;
 }

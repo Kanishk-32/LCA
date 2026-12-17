@@ -26,6 +26,10 @@ class Edge(BaseModel):
     data_type: Optional[DataType] = None
     license: Optional[str] = None
     notes: Optional[str] = None
+    geography: Optional[str] = None
+    technology: Optional[str] = None
+    reference_year: Optional[str] = None
+    basis: Optional[str] = None
     formula: Optional[str] = None
     allocation_factor: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     economic_value: Optional[float] = Field(default=None, ge=0.0)

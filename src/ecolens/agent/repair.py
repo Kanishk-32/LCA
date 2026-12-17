@@ -363,7 +363,7 @@ def repair_diagram(
             current = current.model_copy(
                 update={
                     "project": current.project.model_copy(
-                        update={"method": "gwp100_ar6", "scope": "cradle_to_gate", "grid_region": "global_fossil"}
+                        update={"method": "gwp100_ar6", "scope": "cradle_to_gate", "grid_region": "global_average"}
                     )
                 }
             )

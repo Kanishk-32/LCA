@@ -17,7 +17,7 @@ def _question_already_satisfied_by_prompt(q: Question, session: AgentSession) ->
     low = (session.prompt or "").lower()
     if q.id == "grid_region":
         # Skip grid question if prompt already specified a non-default explicit region
-        if session.boundary.region != "global_fossil" and any(
+        if session.boundary.region != "global_average" and any(
             k in low for k in ("india", "europe", "germany", "france", "uk", "united states", "usa", "china", "nordic", "norway", "sweden", "solar", "renewable")
         ):
             return True

@@ -29,7 +29,7 @@ class ResolutionOutcome(BaseModel):
     param_sources: dict[str, tuple[str, str]] = Field(default_factory=dict)  # name -> (source, data_type)
     assumptions: list[Assumption] = Field(default_factory=list)
     resolved_flows: list[ResolvedFlow] = Field(default_factory=list)
-    boundary_region: str = "global_fossil"
+    boundary_region: str = "global_average"
     boundary_scope: str = "cradle_to_gate"
     selected_db_ref: Optional[DbCandidate] = None
     db_candidates: list[DbCandidate] = Field(default_factory=list)
@@ -61,6 +61,17 @@ def _infer_choice_from_prompt(qid: str, prompt: str) -> Optional[str]:
             return "ocean_freight"
         if any(k in low for k in ("air", "flight", "cargo plane")):
             return "air_freight"
+    elif qid == "pv_technology":
+        if "cdte" in low:
+            return "cdte"
+        if "cigs" in low:
+            return "cigs"
+        if "perc" in low:
+            return "perc"
+        if any(k in low for k in ("poly-si", "polysilicon", "polycrystalline", "multi-crystalline")):
+            return "poly_si"
+        if any(k in low for k in ("mono-si", "mono-silicon", "mono silicon", "monocrystalline")):
+            return "mono_si"
     elif qid == "treatment_method":
         if "landfill" in low:
             return "landfill"
@@ -172,6 +183,23 @@ def _apply_choice_rule(qid: str, choice_val: str, params: dict[str, float], sour
         if choice_val in mode_ef:
             params["FREIGHT_EF_PER_TKM"] = mode_ef[choice_val]
             sources["FREIGHT_EF_PER_TKM"] = src_tag
+    elif qid == "pv_technology":
+        pv_map = {
+            "mono_si": (0.195, 1.0),
+            "poly_si": (0.180, 0.85),
+            "perc": (0.190, 0.95),
+            "cigs": (0.160, 0.51),
+            "cdte": (0.180, 0.16),
+        }
+        if choice_val in pv_map:
+            eff, mult = pv_map[choice_val]
+            params["EFFICIENCY"] = eff
+            params["TECH_CELL_MULT"] = mult
+            sources["EFFICIENCY"] = src_tag
+            sources["TECH_CELL_MULT"] = (
+                f"Singh et al. (2024) Table 3/9 benchmark for {choice_val}",
+                "calculated",
+            )
     elif qid == "treatment_method":
         if choice_val == "wte_incineration":
             params["FOSSIL_CARBON_FRACTION"] = 0.45

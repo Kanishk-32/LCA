@@ -20,7 +20,7 @@
     "scope": "cradle_to_gate",
     "method": "gwp100_ar6",
     "headline_category": "climate_change",
-    "grid_region": "global_fossil"
+    "grid_region": "global_average"
   },
   "default_stages": [
     {
@@ -198,9 +198,9 @@
       "term": "electricity grid region",
       "why": "Comminution and CIL electricity are often #1 or #2 driver alongside haulage fuel.",
       "type": "choice",
-      "default": { "value": "global_fossil", "source": "Global fossil-average grid is the conservative screening default; choose your actual plant grid" },
+      "default": { "value": "global_average", "source": "Global fossil-average grid is the conservative screening default; choose your actual plant grid" },
       "choices": [
-        { "id": "global_fossil", "label": "Global fossil-average grid" },
+        { "id": "global_average", "label": "Global fossil-average grid" },
         { "id": "nordic", "label": "Hydro / low-carbon grid" },
         { "id": "europe", "label": "Europe grid" },
         { "id": "india", "label": "India grid" },

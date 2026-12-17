@@ -1,11 +1,19 @@
 region,co2_per_mwh,ch4_per_mwh,n2o_per_mwh,nox_per_mwh,sox_per_mwh,pm_per_mwh,source,data_type,license
-global_fossil,740.0,0.528,0.0213,2.55,8.80,2.20,Generic fossil-heavy power grid (Masjedi et al. / IEA),generic,Open starter example
-india,716.0,,,,,,"Central Electricity Authority (CEA) India CO2 Baseline Database v19.0 FY 2022-23 weighted avg incl. renewables (0.823 excl. renewables)",estimated,Government open publication
-china,550.0,,,,,,China national grid average (generic starter factor),estimated,Open starter example
-united_states,420.0,,,,,,US EPA eGRID 2022 average (generic starter factor),estimated,Open starter example
-europe,200.0,,,,,,EU Eurostat average (generic starter factor),estimated,Open starter example
-nordic,45.0,,,,,,Nordic low-carbon hydro/nuclear/wind grid (generic starter factor),estimated,Open starter example
-renewable,50.0,,,,,,Contracted solar/wind renewable power (generic starter factor),estimated,Open starter example
+global_average,458.29,0.327,0.0132,1.58,5.45,1.36,Our World in Data / Ember Global Electricity Review (2025 generation carbon intensity; non-CO2 criteria scaled),estimated,CC BY 4.0 (Ember/OWID)
+india,670.13,,,,,,Our World in Data / Ember (2025 India grid generation intensity 670.13 gCO2e/kWh),estimated,CC BY 4.0 (Ember/OWID)
+china,525.34,,,,,,Our World in Data / Ember (2025 China grid generation intensity 525.34 gCO2e/kWh),estimated,CC BY 4.0 (Ember/OWID)
+united_states,384.4,,,,,,Our World in Data / Ember (2025 United States grid generation intensity 384.4 gCO2e/kWh),estimated,CC BY 4.0 (Ember/OWID)
+europe,209.90,,,,,,Our World in Data / Ember (2025 EU-27 grid generation intensity 209.90 gCO2e/kWh),estimated,CC BY 4.0 (Ember/OWID)
+united_kingdom,217.41,,,,,,Our World in Data / Ember (2025 UK grid intensity 217.41 gCO2e/kWh; see live NESO fetch for real-time),estimated,CC BY 4.0 (Ember/OWID)
+germany,329.65,,,,,,Our World in Data / Ember (2025 Germany grid generation intensity 329.65 gCO2e/kWh),estimated,CC BY 4.0 (Ember/OWID)
+france,41.44,,,,,,Our World in Data / Ember (2025 France grid generation intensity 41.44 gCO2e/kWh),estimated,CC BY 4.0 (Ember/OWID)
+japan,477.26,,,,,,Our World in Data / Ember (2025 Japan grid generation intensity 477.26 gCO2e/kWh),estimated,CC BY 4.0 (Ember/OWID)
+australia,525.18,,,,,,Our World in Data / Ember (2025 Australia grid generation intensity 525.18 gCO2e/kWh),estimated,CC BY 4.0 (Ember/OWID)
+canada,190.72,,,,,,Our World in Data / Ember (2025 Canada grid generation intensity 190.72 gCO2e/kWh),estimated,CC BY 4.0 (Ember/OWID)
+south_korea,417.06,,,,,,Our World in Data / Ember (2025 South Korea grid generation intensity 417.06 gCO2e/kWh),estimated,CC BY 4.0 (Ember/OWID)
+south_africa,699.29,,,,,,Our World in Data / Ember (2025 South Africa grid generation intensity 699.29 gCO2e/kWh),estimated,CC BY 4.0 (Ember/OWID)
+nordic,31.69,,,,,,Our World in Data / Ember (2025 Norway 28.11 & Sweden 35.26 avg gCO2e/kWh),estimated,CC BY 4.0 (Ember/OWID)
+renewable,24.0,,,,,,IPCC AR6 WG3 lifecycle median utility solar PV & onshore wind PPA (requires PPA contract evidence),estimated,IPCC AR6 Open Literature
 india_bafu,966.9317,,,,,,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid IN; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
 nigeria_bafu,470.3428,,,,,,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid NG; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)
 indonesia_bafu,858.7116,,,,,,"Life Cycle Inventory database of the Swiss Federal Administration, BAFU:2026 (Electricity, medium voltage, at grid ID; IPCC 2021 GWP100)",generic,BAFU:2026 Terms of Use (Clause 2.1 study use)

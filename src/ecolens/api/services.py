@@ -52,12 +52,15 @@ def resolve_method_and_region(
     method = methods[scoped.project.method]
 
     grid_map = load_grid_factors()
-    region = scoped.project.grid_region or get_grid_region()
-    if scoped.project.grid_region and grid_map and scoped.project.grid_region not in grid_map:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Unknown grid region '{scoped.project.grid_region}'. Choose one of: {', '.join(sorted(grid_map))}.",
-        )
+    if scoped.project.custom_grid_co2_per_mwh is not None:
+        region = scoped.project.grid_region or "custom"
+    else:
+        region = scoped.project.grid_region or get_grid_region()
+        if scoped.project.grid_region and grid_map and scoped.project.grid_region not in grid_map:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Unknown grid region '{scoped.project.grid_region}'. Choose one of: {', '.join(sorted(grid_map))}.",
+            )
     return scoped, method, list(methods.values()), region, grid_map
 
 
@@ -103,7 +106,11 @@ def execute_calculation(diagram: ProjectDiagram) -> CalculateResponse:
             )
         )
 
-    grid_source = grid_map[region].source if region in grid_map else None
+    grid_source = (
+        scoped.project.custom_grid_source
+        or (f"Custom electricity factor ({scoped.project.custom_grid_co2_per_mwh:g} kg CO2/MWh)" if scoped.project.custom_grid_co2_per_mwh is not None else None)
+        or (grid_map[region].source if region in grid_map else None)
+    )
     stamp = stamp_calculation(
         scoped,
         method,
@@ -219,9 +226,42 @@ def build_report_payload(diagram: ProjectDiagram) -> dict[str, Any]:
         },
     ]
 
+    data_quality_counts: dict[str, int] = {"measured": 0, "calculated": 0, "estimated": 0, "generic": 0}
+    illustrative_flows: list[str] = []
+    for edge in scoped.edges:
+        dt = edge.data_type or "estimated"
+        data_quality_counts[dt] = data_quality_counts.get(dt, 0) + 1
+        if any(tok in (edge.source or "").lower() for tok in ("illustrative", "placeholder", "hypothetical")):
+            illustrative_flows.append(edge.flow)
+
+    sol = calc_resp.result.solution
+    fu = scoped.project.functional_unit
+    stamp = calc_resp.stamp
+    warnings_list = [i.message for i in calc_resp.validation.issues if i.severity in {"error", "warning"}]
+    report_sections = [
+        {"number": 1, "title": "Executive Summary", "summary": f"Total impact: {sol.total_impact:.4g} {sol.impact_unit} ({calc_resp.result.impact_per_unit:.4g} {sol.impact_unit}/{fu.unit}) under {sol.method_name}."},
+        {"number": 2, "title": "Goal & Scope", "summary": f"Application: {app_txt or 'Screening LCA'}; Audience: {aud_txt or 'Internal analysts'}; Scope: {proj.scope or 'all active stages'}; Grid: {region}."},
+        {"number": 3, "title": "Functional Unit & Reference Flow", "summary": f"{fu.amount:g} {fu.unit} from node '{fu.node}'."},
+        {"number": 4, "title": "System Boundary & Process Diagram", "summary": f"{len(scoped.nodes)} node(s) and {len(scoped.edges)} flow(s); Cut-off: {cutoff_txt or 'Not specified'}."},
+        {"number": 5, "title": "Data Sources & Quality Assessment", "summary": f"Edge provenance: {data_quality_counts['measured']} measured, {data_quality_counts['calculated']} calculated, {data_quality_counts['estimated']} estimated, {data_quality_counts['generic']} generic; Illustrative: {len(illustrative_flows)}."},
+        {"number": 6, "title": "Life Cycle Inventory Tables", "summary": f"{len(sol.inventory)} tracked biosphere inventory flow(s) and {len(calc_resp.result.contributions.by_flow)} scaled process/biosphere flow(s)."},
+        {"number": 7, "title": "Formulas & Calculation Examples", "summary": f"Matrix solve s = A⁻¹f, g = Bs, h = Cg with {len(diagram.parameters)} declared parameter(s); reconciliation delta = {calc_resp.result.reconciliation_delta:.4g}."},
+        {"number": 8, "title": "Impact Assessment Method & Results", "summary": f"Primary method: {sol.method_name} ({sol.method_id}); {len(calc_resp.result.category_impacts)} total LCIA indicator(s) evaluated."},
+        {"number": 9, "title": "Contribution & Hotspot Analysis", "summary": checklist[0]["detail"]},
+        {"number": 10, "title": "Sensitivity & Uncertainty Analysis", "summary": checklist[3]["detail"]},
+        {"number": 11, "title": "Validation Results & Unresolved Warnings", "summary": f"{len(warnings_list)} warning/error(s); {missing.missing_count} uncharacterized flow(s)."},
+        {"number": 12, "title": "Limitations & Exclusions", "summary": assume_txt or "Document exclusions, proxies, and boundary gaps before external distribution."},
+        {"number": 13, "title": "Conclusions & Improvement Opportunities", "summary": concl_txt or "Focus reductions on top process hotspot and manufacturing electricity mix."},
+        {"number": 14, "title": "References & Dataset Versions", "summary": f"EcoLens v{stamp.engine_version if stamp else '2.0.0'} | Data {stamp.data_version if stamp else 'starter'} | Method source: {stamp.method_source if stamp else sol.method_name}."},
+        {"number": 15, "title": "Traceable Calculation Appendix", "summary": f"Project SHA-256 {(stamp.project_hash[:12] if stamp else 'n/a')}; all inputs, units, sources, and scaled flows recorded."},
+    ]
+
     return {
         "calculation": calc_resp.model_dump(),
         "missing_factors": missing.model_dump(),
         "interpretation_checklist": checklist,
         "iso_compliance": iso_compliance,
+        "data_quality_counts": data_quality_counts,
+        "illustrative_flows": illustrative_flows,
+        "report_sections": report_sections,
     }

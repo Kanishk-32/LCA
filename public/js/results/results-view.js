@@ -50,20 +50,32 @@ function renderReportTab(container) {
       latestReportPayload = rep;
       const list = rep.interpretation_checklist || [];
       const isoList = rep.iso_compliance || [];
+      const sections = rep.report_sections || [];
       const clHost = container.querySelector("#report-checklist-host");
       const previewEl = container.querySelector("#report-md-preview");
-      if (clHost && (list.length || isoList.length)) {
+      if (clHost && (list.length || isoList.length || sections.length)) {
         const renderItem = (item) => `
           <div style="display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-subtle);font-size:0.8rem;">
             <span><strong style="color:${item.status ? "var(--ok)" : "var(--warn)"};">${item.status ? "✔" : "⚠"}</strong> ${escapeHtml(item.title)}</span>
             <span style="color:var(--text-secondary);text-align:right;">${escapeHtml(item.detail)}</span>
           </div>
         `;
+        const sectionsHtml = sections.length
+          ? `
+            <details style="margin-top:4px;">
+              <summary style="cursor:pointer;font-size:0.8rem;font-weight:600;color:var(--text-secondary);">ISO 14040/14044 15-Section Report Structure (${sections.length} sections)</summary>
+              <div style="display:grid;gap:4px;margin-top:6px;">
+                ${sections.map((s) => `<div style="padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-subtle);font-size:0.78rem;"><strong>${s.number}. ${escapeHtml(s.title)}:</strong> <span style="color:var(--text-secondary);">${escapeHtml(s.summary)}</span></div>`).join("")}
+              </div>
+            </details>
+          `
+          : "";
         clHost.innerHTML = `
           <div style="display:grid;gap:6px;margin-bottom:4px;">
             <div class="panel-title">ISO Interpretation &amp; Goal/Scope Compliance</div>
             ${list.map(renderItem).join("")}
             ${isoList.map(renderItem).join("")}
+            ${sectionsHtml}
           </div>
         `;
       }
