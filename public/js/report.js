@@ -32,6 +32,17 @@ export function buildMarkdownReport(diagram, calculation, comparison = null, ext
   if (calculation.result.site_specific_share_pct !== undefined) {
     lines.push(`- **Site-Specific Impact Share:** ${calculation.result.site_specific_share_pct.toFixed(1)}%`);
   }
+  if (calculation.result.reconciled !== undefined) {
+    lines.push(
+      `- **Reconciliation Check:** ${calculation.result.reconciled ? "PASS" : "MISMATCH"} (box-sum delta = ${formatNumber(calculation.result.reconciliation_delta || 0)})`
+    );
+  }
+  if (extra?.data_quality_counts) {
+    const dq = extra.data_quality_counts;
+    lines.push(
+      `- **Data Quality Classification:** ${dq.measured || 0} measured, ${dq.calculated || 0} calculated/literature, ${dq.estimated || 0} estimated, ${dq.generic || 0} generic`
+    );
+  }
   lines.push(`- **Data Notice:** ${calculation.data_notice}`);
   if (stamp) {
     lines.push(`- **Version Stamp:** EcoLens v${stamp.engine_version} | Data \`${stamp.data_version}\` | Project SHA-256 \`${(stamp.project_hash || "").slice(0, 12)}\` | ${stamp.calculated_at_utc}`);
@@ -117,6 +128,22 @@ export function buildMarkdownReport(diagram, calculation, comparison = null, ext
     lines.push(`- **Baseline (${comparison.baseline_name}):** ${formatNumber(comparison.baseline_impact)} ${comparison.impact_unit}`);
     lines.push(`- **Current (${comparison.alternative_name}):** ${formatNumber(comparison.alternative_impact)} ${comparison.impact_unit}`);
     lines.push(`- **Difference:** ${formatNumber(comparison.delta_impact)} ${comparison.impact_unit}`);
+    lines.push(`- **Compatibility Check:** ${comparison.comparable === false ? "INDICATIVE ONLY — boundaries/units differ" : "Compatible"}`);
+    for (const cw of comparison.compatibility_warnings || []) {
+      lines.push(`  - ⚠ ${cw}`);
+    }
+    for (const ch of comparison.change_summary || []) {
+      lines.push(`  - Δ ${ch}`);
+    }
+    lines.push("");
+  }
+
+  if (extra?.report_sections?.length) {
+    lines.push("## ISO 14040/14044 15-Section Structured Audit Summary");
+    lines.push("");
+    for (const sec of extra.report_sections) {
+      lines.push(`${sec.number}. **${sec.title}:** ${sec.summary}`);
+    }
     lines.push("");
   }
 

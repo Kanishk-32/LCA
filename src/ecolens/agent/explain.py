@@ -6,7 +6,8 @@ from ecolens.agent.bom import load_sector_priors
 from ecolens.agent.loader import load_agent_strings
 from ecolens.agent.schemas import AgentSession, ArchetypeSpec, PlaybookSpec, QaSummary
 from ecolens.api.schemas import CalculateResponse
-from ecolens.data_io.library import load_background_lci
+from ecolens.data_io import load_background_lci, load_grid_factors
+from ecolens.engine.pv_yield import compute_pv_lifetime_generation
 from ecolens.models import ProjectDiagram
 
 
@@ -258,10 +259,140 @@ def explain_calculation(
         )
 
     dtype_counts = {"measured": 0, "calculated": 0, "estimated": 0, "generic": 0}
+    illustrative_count = 0
+    zero_count = 0
+    missing_prov_count = 0
     for e in diagram.edges:
         dt = e.data_type or "estimated"
         dtype_counts[dt] = dtype_counts.get(dt, 0) + 1
+        if any(tok in (e.source or "").lower() for tok in ("illustrative", "placeholder", "hypothetical")):
+            illustrative_count += 1
+        if abs(float(e.amount)) <= 1e-18 and not e.formula:
+            zero_count += 1
+        if not e.source or not e.data_type:
+            missing_prov_count += 1
     provenance_summary = {"edge_count": len(diagram.edges), "counts": dtype_counts}
+
+    data_quality_register = {
+        "measured": dtype_counts.get("measured", 0),
+        "database_or_calculated": dtype_counts.get("calculated", 0),
+        "estimated": dtype_counts.get("estimated", 0),
+        "generic": dtype_counts.get("generic", 0),
+        "illustrative_assumptions": illustrative_count + (len(high_assumptions) if diagram.project.data_status == "synthetic" else 0),
+        "zero_or_missing_flows": zero_count + len(res.solution.uncharacterized_flows),
+        "missing_provenance_edges": missing_prov_count,
+    }
+
+    box_sum = sum(float(b.impact) for b in res.contributions.by_box)
+    reconciliation = {
+        "box_sum": round(box_sum, 6),
+        "total_impact": round(total, 6),
+        "delta": round(float(getattr(res, "reconciliation_delta", abs(box_sum - total))), 8),
+        "reconciled": bool(getattr(res, "reconciled", True)),
+    }
+
+    goal_scope_summary = {
+        "intended_application": diagram.project.intended_application or "Internal screening & process LCA",
+        "audience": diagram.project.intended_audience or "Engineering & sustainability analysts",
+        "functional_unit": f"{fu.amount:g} {fu.unit}",
+        "boundary_scope": scope_label,
+        "grid_region": grid_label,
+        "electricity_accounting": diagram.project.electricity_accounting or ("market_based" if grid_label == "renewable" else "location_based"),
+        "method": method_label,
+        "comparative_assertion": bool(diagram.project.comparative_assertion),
+    }
+
+    # Audit formulas: Grid electricity, Freight tkm, and Solar PV lifetime intensity (when PV parameters exist)
+    formula_audit: list[dict[str, Any]] = []
+    bg_lci = load_background_lci()
+    grid_map = load_grid_factors()
+    grid_info = grid_map.get(diagram.project.grid_region or "")
+    elec_flows = [f for f in res.contributions.by_flow if f.flow == "electricity_grid" and f.scaled_amount > 0]
+    if elec_flows:
+        ef = elec_flows[0]
+        bg_elec = next((r for r in bg_lci.get("electricity_grid", []) if r.emission_flow == "co2_fossil"), None)
+        if diagram.project.custom_grid_co2_per_mwh is not None:
+            g_factor_kg_per_mwh: Optional[float] = float(diagram.project.custom_grid_co2_per_mwh)
+            g_src = diagram.project.custom_grid_source or "Custom electricity emission factor"
+            g_label = f"{grid_label} (custom)"
+        else:
+            g_factor_kg_per_mwh = float(grid_info.co2_per_mwh) if grid_info else (float(bg_elec.factor) if bg_elec else None)
+            g_src = (
+                grid_info.source
+                if (grid_info and grid_info.source)
+                else (bg_elec.source if bg_elec and bg_elec.source else "data/starter/background_lci.csv")
+            )
+            g_label = grid_label
+        kwh_equiv = ef.scaled_amount * 1000.0 if ef.unit.lower() == "mwh" else ef.scaled_amount
+        if g_factor_kg_per_mwh is not None:
+            formula_audit.append(
+                {
+                    "label": "Grid Electricity CO2e",
+                    "formula": f"{kwh_equiv:g} kWh × {(g_factor_kg_per_mwh / 1000.0):.4f} kg CO2/kWh = {(kwh_equiv * g_factor_kg_per_mwh / 1000.0):.4g} kg CO2 (direct; {ef.impact:.4g} {unit} total grid LCI)",
+                    "source": f"{g_label} ({g_src})",
+                }
+            )
+
+    freight_flows = [f for f in res.contributions.by_flow if f.flow == "freight_transport" and f.scaled_amount > 0]
+    if freight_flows:
+        ff = freight_flows[0]
+        bg_freight = next((r for r in bg_lci.get("freight_transport", []) if r.emission_flow == "co2_fossil"), None)
+        if bg_freight is not None:
+            formula_audit.append(
+                {
+                    "label": "Freight Transport Emissions",
+                    "formula": f"{ff.scaled_amount:g} {ff.unit} × {float(bg_freight.factor):g} kg CO2/{bg_freight.flow_unit} = {(ff.scaled_amount * float(bg_freight.factor)):.4g} kg CO2 ({ff.impact:.4g} {unit} solved)",
+                    "source": bg_freight.source or "data/starter/background_lci.csv",
+                }
+            )
+
+    param_map = {p.name: float(p.value) for p in diagram.parameters}
+    if {"EFFICIENCY", "ACTIVE_AREA_FACTOR", "PERFORMANCE_RATIO", "IRRADIATION_KWH_M2_YR", "LIFETIME_YEARS"} <= set(param_map):
+        try:
+            pv_res = compute_pv_lifetime_generation(
+                irradiation_kwh_m2_yr=param_map["IRRADIATION_KWH_M2_YR"],
+                module_area_m2=float(fu.amount) if fu.unit.lower() == "m2" else 1.0,
+                module_efficiency=param_map["EFFICIENCY"],
+                active_area_factor=param_map["ACTIVE_AREA_FACTOR"],
+                performance_ratio=param_map["PERFORMANCE_RATIO"],
+                lifetime_years=param_map["LIFETIME_YEARS"],
+                cradle_to_gate_gwp_kg_co2e=total if "co2" in unit.lower() else None,
+            )
+            formula_audit.append(
+                {
+                    "label": "PV Lifetime Generation & Manufacturing Intensity",
+                    "formula": pv_res.formula_str,
+                    "source": pv_res.boundary_note,
+                }
+            )
+            detailed_points.append(
+                f"PV Yield & Intensity: {pv_res.lifetime_kwh:,.1f} kWh/{fu.unit} over {pv_res.lifetime_years:g} yr"
+                + (
+                    f" → {pv_res.manufacturing_intensity_kg_co2e_per_kwh:.4e} kg CO2e/kWh ({pv_res.manufacturing_intensity_g_co2e_per_kwh:.2f} g CO2e/kWh, cradle-to-gate intensity)"
+                    if pv_res.manufacturing_intensity_kg_co2e_per_kwh is not None
+                    else ""
+                )
+            )
+        except ValueError:
+            pass
+
+    limitations_register: list[str] = []
+    if scope_label == "cradle-to-gate":
+        limitations_register.append(
+            "Cradle-to-gate boundary excludes downstream distribution, installation, use-phase maintenance, and end-of-life recycling unless switched to cradle-to-grave."
+        )
+    if data_quality_register["illustrative_assumptions"] > 0:
+        limitations_register.append(
+            "Contains illustrative/assumed parameter values; replace with site-specific measurements or supplier EPDs before external publication."
+        )
+    if res.solution.uncharacterized_flows:
+        limitations_register.append(
+            f"Uncharacterized flows in {method_label} score 0 ({', '.join(res.solution.uncharacterized_flows[:4])}); do not interpret 0 score as zero toxicity/impact."
+        )
+    if not diagram.project.comparative_assertion:
+        limitations_register.append(
+            "Not third-party critically reviewed under ISO 14040/14044; verify functional unit, boundary, allocation, and LCIA method before comparing against other studies."
+        )
 
     return {
         "headline": headline,
@@ -273,6 +404,11 @@ def explain_calculation(
         "completeness_pct": qa.completeness_pct,
         "site_specific_share_pct": round(float(res.site_specific_share_pct), 1),
         "generic_share_pct": round(float(res.generic_share_pct), 1),
+        "goal_scope_summary": goal_scope_summary,
+        "reconciliation": reconciliation,
+        "data_quality_register": data_quality_register,
+        "formula_audit": formula_audit,
+        "limitations_register": limitations_register,
         "hotspots": hotspots,
         "stage_breakdown": stage_breakdown,
         "scopes": scopes,

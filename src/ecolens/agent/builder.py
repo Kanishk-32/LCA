@@ -110,7 +110,7 @@ def build_project_metadata(
         method=session.boundary.method or "gwp100_ar6",
         scope=outcome.boundary_scope or session.boundary.scope or "cradle_to_gate",
         description=f"{mode_label} for {session.functional_unit.product}.",
-        grid_region=outcome.boundary_region or session.boundary.region or "global_fossil",
+        grid_region=outcome.boundary_region or session.boundary.region or "global_average",
         data_status="structural" if session.data_mode == "no_database" else "unknown",
         intended_application=session.goal.intended_application,
         reasons_for_study=session.goal.reasons_for_study or f"Model LCA of {session.functional_unit.product}",

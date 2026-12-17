@@ -93,6 +93,9 @@ class CalculationResult(BaseModel):
     site_specific_share_pct: float = 0.0
     generic_share_pct: float = 0.0
     normalization_weighting: Optional[NormalizationWeightingSummary] = None
+    reconciled: bool = True
+    reconciliation_delta: float = 0.0
+    zero_scaling_nodes: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
 
@@ -446,6 +449,26 @@ def run_lca(
             f"{len(missing_cf)} non-zero emission flow(s) have no characterization factor in '{method.name}' and scored 0: {', '.join(missing_cf[:6])}."
         )
 
+    box_sum = sum(float(box.impact) for box in contributions.by_box)
+    reconciliation_delta = round(abs(box_sum - float(solution.total_impact)), 12)
+    tol = max(1e-5, abs(float(solution.total_impact)) * 1e-5)
+    reconciled = reconciliation_delta <= tol
+    if not reconciled:
+        calc_warnings.append(
+            f"Contribution reconciliation mismatch: sum(by_box)={box_sum:.6g} vs total={solution.total_impact:.6g} "
+            f"(delta={reconciliation_delta:.4g})."
+        )
+
+    zero_scaling_nodes = [
+        box.node_name for box in contributions.by_box if abs(float(box.scaling_factor)) <= 1e-12
+    ]
+    if zero_scaling_nodes:
+        calc_warnings.append(
+            f"{len(zero_scaling_nodes)} step(s) solved with 0 scaling factor (inactive or disconnected from functional unit): "
+            + ", ".join(zero_scaling_nodes[:5])
+            + "."
+        )
+
     return CalculationResult(
         solution=solution,
         contributions=contributions,
@@ -458,5 +481,8 @@ def run_lca(
         site_specific_share_pct=_share_pct(site_specific_impact, solution.total_impact),
         generic_share_pct=_share_pct(generic_impact, solution.total_impact),
         normalization_weighting=nw_summary,
+        reconciled=reconciled,
+        reconciliation_delta=reconciliation_delta,
+        zero_scaling_nodes=zero_scaling_nodes,
         warnings=calc_warnings,
     )

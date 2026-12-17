@@ -21,7 +21,7 @@
     "scope": "cradle_to_grave",
     "method": "gwp100_ar6",
     "headline_category": "climate_change",
-    "grid_region": "global_fossil"
+    "grid_region": "global_average"
   },
   "default_stages": [
     {
@@ -201,9 +201,9 @@
       "term": "displaced electricity grid",
       "why": "Replacing coal-heavy power produces a larger avoided-burden credit than hydro/nuclear grids.",
       "type": "choice",
-      "default": { "value": "global_fossil", "source": "Global fossil-average grid is the conservative screening default; choose your actual displaced grid" },
+      "default": { "value": "global_average", "source": "Global fossil-average grid is the conservative screening default; choose your actual displaced grid" },
       "choices": [
-        { "id": "global_fossil", "label": "Global average grid" },
+        { "id": "global_average", "label": "Global average grid" },
         { "id": "europe", "label": "Europe grid" },
         { "id": "india", "label": "India grid" },
         { "id": "china", "label": "China grid" },

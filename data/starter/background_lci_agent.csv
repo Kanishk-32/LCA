@@ -14,3 +14,10 @@ glass_cullet,kg,co2_fossil,kg,0.35,Generic sorted recycled glass cullet proxy
 bioplastic_resin,kg,co2_fossil,kg,2.20,Generic bio-polymer cradle-to-gate conversion proxy
 organic_feedstock,kg,co2_fossil,kg,0.45,Generic agricultural organic feedstock cultivation proxy
 process_water,m3,co2_fossil,kg,0.34,Generic municipal/industrial water supply proxy
+solar_glass,kg,co2_fossil,kg,1.45,Generic tempered low-iron flat solar glass proxy (IEA PVPS Task 12 / Singh et al. 2024)
+copper_wire,kg,co2_fossil,kg,4.20,Generic copper wire drawing cradle-to-gate proxy
+eva_encapsulant,kg,co2_fossil,kg,2.60,Generic EVA copolymer foil cradle-to-gate proxy
+backsheet_polymer,kg,co2_fossil,kg,3.80,Generic PET/PVF polymer backsheet proxy
+silicon_pv_cell,m2,co2_fossil,kg,196.0,Literature-calibrated mono-Si wafer & solar cell upstream LCI proxy (IEA PVPS Task 12 / Singh et al. 2024 Table 9/13; replace with supplier EPD)
+silver_paste,kg,co2_fossil,kg,190.0,Generic primary refined silver metallisation paste proxy (ecoinvent/IEA PVPS range)
+junction_box_cables,kg,co2_fossil,kg,5.20,Generic PV junction box (PPO/HDPE + bypass diodes + tinned copper cables) proxy

@@ -28,3 +28,11 @@ dioxins_air,Dioxins and furans (to air),emission,ug,,,,Trace PCDD/F stack emissi
 mercury_air,Mercury (to air),emission,kg,,,,Trace gaseous mercury emission to air,agent_supplement_v1
 cyanide_water,Cyanide (to water),emission,kg,,,,Free/WAD cyanide release to surface or groundwater,agent_supplement_v1
 heavy_metals_water,Heavy metals unspecified (to water),emission,kg,,,,Trace metal leachate emission to water,agent_supplement_v1
+hf_air,Hydrogen fluoride (to air),emission,kg,,,,HF etching acid emission to air from silicon wafer/cell processing,agent_supplement_v1
+solar_glass,Low-iron solar glass (tempered),material,kg,,scope_3_cat1,,Tempered low-iron front cover glass for PV modules (Singh et al. 2024),agent_supplement_v2
+copper_wire,Copper conductor & ribbon wire,material,kg,,scope_3_cat1,,Electrolytic copper wire/interconnect ribbon for PV & electronics,agent_supplement_v2
+eva_encapsulant,EVA encapsulant foil,material,kg,,scope_3_cat1,,Ethylene vinyl acetate encapsulation sheet for PV module lamination,agent_supplement_v2
+backsheet_polymer,Polymer backsheet (PET/PVF),material,kg,,scope_3_cat1,,Multilayer PET/PVF insulating backsheet film for PV modules,agent_supplement_v2
+silicon_pv_cell,Crystalline silicon solar cell (processed),material,m2,,scope_3_cat1,,Processed mono/multi-crystalline silicon PV cell area incl. wafer & metallization,agent_supplement_v2
+silver_paste,Silver cell metallisation paste,material,kg,,scope_3_cat1,,Front/rear silver metallisation grid paste for crystalline silicon PV cells,agent_supplement_v2
+junction_box_cables,PV junction box & DC cables,material,kg,,scope_3_cat1,,PPO/HDPE junction box with bypass diodes copper conductors & solar connectors,agent_supplement_v2

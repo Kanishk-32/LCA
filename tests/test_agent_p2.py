@@ -123,7 +123,7 @@ def test_no_database_strictly_blocks_dbmatch_tools_and_resolver(monkeypatch) -> 
         prompt="Combustion of polyethylene no database",
         archetype_id=arch.id,
         playbook_id=pb.id,
-        boundary=BoundaryDraft(scope="cradle_to_grave", region="global_fossil"),
+        boundary=BoundaryDraft(scope="cradle_to_grave", region="global_average"),
         answers=[
             Answer(qid="burning_route", value="open_burning", origin="user"),
             Answer(qid="moisture_pct", value=5.0, unit="%", origin="user"),

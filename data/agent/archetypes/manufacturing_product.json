@@ -16,7 +16,7 @@
     "scope": "cradle_to_gate",
     "method": "gwp100_ar6",
     "headline_category": "climate_change",
-    "grid_region": "global_fossil"
+    "grid_region": "global_average"
   },
   "default_stages": [
     {
@@ -185,14 +185,14 @@
       "term": "regional electricity grid",
       "why": "Selects the matching Scope 2 grid emission factor (kg CO2e/MWh).",
       "type": "choice",
-      "default": { "value": "global_fossil", "source": "archetype:manufacturing_product@1" },
+      "default": { "value": "global_average", "source": "archetype:manufacturing_product@1" },
       "choices": [
         { "id": "india", "label": "India grid", "hint": "Coal-heavy grid baseline" },
         { "id": "europe", "label": "Europe (EU mix)", "hint": "Mixed nuclear/renewable/gas grid" },
         { "id": "china", "label": "China grid", "hint": "Coal/hydro industrial mix" },
         { "id": "nordic", "label": "Nordic / Hydro-rich grid", "hint": "Very low grid carbon factor" },
         { "id": "renewable", "label": "100% Renewable / PPA", "hint": "Low-carbon solar/wind electricity" },
-        { "id": "global_fossil", "label": "Global average grid", "hint": "Default global mix" }
+        { "id": "global_average", "label": "Global average grid", "hint": "Default global mix" }
       ],
       "required": true,
       "impact_rank": 5,

@@ -195,7 +195,7 @@ class ArchetypeDefaults(BaseModel):
     scope: str = "cradle_to_gate"
     method: str = "gwp100_ar6"
     headline_category: str = "climate_change"
-    grid_region: str = "global_fossil"
+    grid_region: str = "global_average"
 
 
 class ArchetypeSpec(BaseModel):
@@ -255,7 +255,7 @@ class BoundaryDraft(BaseModel):
     """System boundary and calculation configuration."""
 
     scope: str = "cradle_to_gate"
-    region: str = "global_fossil"
+    region: str = "global_average"
     method: str = "gwp100_ar6"
     headline_category: str = "climate_change"
 

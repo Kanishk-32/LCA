@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { requestJson } from "../../api/client";
 import { SyncCheckbox, SyncInput, SyncSelect, SyncTextarea } from "./SyncControls";
 import { type WorkspaceLibraryData, useWorkspaceStore } from "./workspaceStore";
 import type { ProjectDiagram } from "../../api/types";
@@ -53,6 +55,35 @@ export function ProjectInspector({
   const params = (diagram.parameters || []) as unknown as ParamDef[];
   const runtimeDefaults = useWorkspaceStore((s) => s.runtimeDefaults);
   const defaultTol = Number(runtimeDefaults?.energy_balance_tolerance_pct ?? 10);
+  const [liveTarget, setLiveTarget] = useState("GB_LIVE");
+  const [fetchingGrid, setFetchingGrid] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<string>("");
+
+  const handleFetchLiveGrid = async () => {
+    setFetchingGrid(true);
+    setLiveStatus("");
+    try {
+      const data = await requestJson<{
+        entity?: string;
+        period?: string;
+        co2_per_mwh: number;
+        source: string;
+      }>(`/api/library/grid-live?target=${encodeURIComponent(liveTarget)}`);
+      bridge?.mutate((d) => {
+        d.project.custom_grid_co2_per_mwh = Number(data.co2_per_mwh);
+        d.project.custom_grid_source = data.source;
+        d.project.grid_region = liveTarget.toLowerCase() === "gb_live" ? "united_kingdom" : (d.project.grid_region || null);
+      });
+      setLiveStatus(`${data.entity || liveTarget}: ${fmtNum(data.co2_per_mwh)} kg/MWh (${data.period || "live"})`);
+      bridge?.notifyToast(`Fetched live grid factor: ${fmtNum(data.co2_per_mwh)} kg CO2e/MWh`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Live grid fetch failed";
+      setLiveStatus(msg);
+      bridge?.notifyToast(msg);
+    } finally {
+      setFetchingGrid(false);
+    }
+  };
 
   return (
     <>
@@ -190,7 +221,7 @@ export function ProjectInspector({
             })
           }
         >
-          <option value="">Default (server / global)</option>
+          <option value="">Default (server / global average)</option>
           {library.gridRegions.map((g) => (
             <option key={g.region} value={g.region}>
               {g.region.replace(/_/g, " ")} ({fmtNum(g.co2_per_mwh)} kg/MWh)
@@ -198,6 +229,118 @@ export function ProjectInspector({
           ))}
         </SyncSelect>
       </div>
+
+      <details
+        data-prop-section="custom-grid"
+        open={project.custom_grid_co2_per_mwh != null}
+        className="my-2 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2"
+      >
+        <summary className="cursor-pointer text-[0.8rem] font-semibold">
+          Custom / Live Electricity Factor
+        </summary>
+        <div className="mt-2 grid gap-2">
+          <div className="field mb-0">
+            <label htmlFor="live-grid-target">Fetch latest live data</label>
+            <div className="flex gap-1.5">
+              <select
+                id="live-grid-target"
+                className="select flex-1 min-w-0 text-xs"
+                value={liveTarget}
+                onChange={(e) => setLiveTarget(e.target.value)}
+              >
+                <option value="GB_LIVE">UK National Grid (Live 30-min NESO)</option>
+                <option value="IND">India (OWID/Ember Latest)</option>
+                <option value="USA">United States (OWID/Ember Latest)</option>
+                <option value="CHN">China (OWID/Ember Latest)</option>
+                <option value="OWID_EU27">European Union 27 (OWID/Ember Latest)</option>
+                <option value="DEU">Germany (OWID/Ember Latest)</option>
+                <option value="FRA">France (OWID/Ember Latest)</option>
+                <option value="JPN">Japan (OWID/Ember Latest)</option>
+                <option value="AUS">Australia (OWID/Ember Latest)</option>
+                <option value="CAN">Canada (OWID/Ember Latest)</option>
+                <option value="NOR">Norway (OWID/Ember Latest)</option>
+                <option value="SWE">Sweden (OWID/Ember Latest)</option>
+                <option value="CHE">Switzerland (OWID/Ember Latest)</option>
+                <option value="OWID_WRL">World Average (OWID/Ember Latest)</option>
+              </select>
+              <button
+                id="btn-fetch-live-grid"
+                className="btn btn-sm"
+                type="button"
+                disabled={fetchingGrid}
+                onClick={() => void handleFetchLiveGrid()}
+              >
+                {fetchingGrid ? "Fetching…" : "Fetch"}
+              </button>
+            </div>
+            {liveStatus && (
+              <div className="mt-1 text-[11px] text-[var(--text-secondary)]">{liveStatus}</div>
+            )}
+          </div>
+
+          <div className="field mb-0">
+            <label htmlFor="prop-custom-grid-co2">Custom override (kg CO2e/MWh)</label>
+            <div className="flex gap-1.5">
+              <SyncInput
+                id="prop-custom-grid-co2"
+                className="input mono flex-1 min-w-0"
+                type="number"
+                min="0"
+                step="any"
+                placeholder="e.g. 670.1 or 0 for zero"
+                value={project.custom_grid_co2_per_mwh ?? ""}
+                onValueChange={(raw) => {
+                  const trimmed = raw.trim();
+                  if (!trimmed) {
+                    bridge?.mutate((d) => {
+                      d.project.custom_grid_co2_per_mwh = null;
+                    });
+                    return;
+                  }
+                  const val = Number(trimmed);
+                  if (Number.isFinite(val) && val >= 0) {
+                    bridge?.mutate((d) => {
+                      d.project.custom_grid_co2_per_mwh = val;
+                    });
+                  }
+                }}
+              />
+              {project.custom_grid_co2_per_mwh != null && (
+                <button
+                  id="btn-clear-custom-grid"
+                  className="btn btn-sm"
+                  type="button"
+                  onClick={() => {
+                    bridge?.mutate((d) => {
+                      d.project.custom_grid_co2_per_mwh = null;
+                      d.project.custom_grid_source = null;
+                    });
+                    setLiveStatus("");
+                  }}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="field mb-0">
+            <label htmlFor="prop-custom-grid-source">Custom factor source / year</label>
+            <SyncInput
+              id="prop-custom-grid-source"
+              className="input text-xs"
+              type="text"
+              placeholder="e.g. Utility PPA / CEA v20 / eGRID SRMW"
+              value={project.custom_grid_source || ""}
+              onValueChange={(val) =>
+                bridge?.mutate((d) => {
+                  d.project.custom_grid_source = val.trim() || null;
+                })
+              }
+            />
+          </div>
+        </div>
+      </details>
 
       <details
         data-prop-section="notes"

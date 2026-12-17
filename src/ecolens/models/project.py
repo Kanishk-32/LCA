@@ -30,6 +30,8 @@ class ProjectMetadata(BaseModel):
     scope: Optional[str] = None
     description: Optional[str] = None
     grid_region: Optional[str] = None
+    custom_grid_co2_per_mwh: Optional[float] = Field(default=None, ge=0.0)
+    custom_grid_source: Optional[str] = None
     data_status: Optional[Literal["published", "synthetic", "structural", "unknown"]] = None
     mass_balance_tolerance_pct: float = Field(
         default_factory=default_mass_balance_tolerance_pct, ge=0.0, le=100.0
@@ -47,6 +49,8 @@ class ProjectMetadata(BaseModel):
     cut_off_criteria: Optional[str] = None
     assumptions_limitations: Optional[str] = None
     conclusions_recommendations: Optional[str] = None
+    electricity_accounting: Optional[Literal["location_based", "market_based"]] = None
+    renewable_contract_evidence: Optional[str] = None
 
     # Optional LCIA Normalization (N_j), Weighting (W_j), and Grouping vectors by method_id
     normalization_factors: dict[str, float] = Field(default_factory=dict)

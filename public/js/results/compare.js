@@ -81,7 +81,33 @@ async function runAndPaintComparison(container) {
       ? ` (${sign}${pctNum.toFixed(1)}%)`
       : "";
 
+    const compatBanner = cmp.compatibility_warnings?.length
+      ? `
+        <div class="card" style="margin-bottom: 12px; border-color: ${cmp.comparable === false ? "var(--err)" : "var(--warn)"}; background: rgba(217, 119, 6, 0.08);">
+          <div class="panel-title" style="margin-bottom: 6px; color: ${cmp.comparable === false ? "var(--err)" : "var(--warn)"};">
+            ${cmp.comparable === false ? "⚠ Indicative Comparison Only — Compatibility Warning" : "⚠ Comparison Compatibility Notes"}
+          </div>
+          <ul style="margin: 0; padding-left: 18px; font-size: 0.82rem; color: var(--text-primary); display: grid; gap: 4px;">
+            ${cmp.compatibility_warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join("")}
+          </ul>
+        </div>
+      `
+      : "";
+
+    const changesCard = cmp.change_summary?.length
+      ? `
+        <div class="card" style="margin-bottom: 12px;">
+          <div class="panel-title" style="margin-bottom: 6px;">Model Changes Between Versions (${cmp.change_summary.length})</div>
+          <ul style="margin: 0; padding-left: 18px; font-size: 0.8rem; color: var(--text-secondary); display: grid; gap: 3px;">
+            ${cmp.change_summary.map((ch) => `<li>${escapeHtml(ch)}</li>`).join("")}
+          </ul>
+        </div>
+      `
+      : "";
+
     body.innerHTML = `
+      ${compatBanner}
+      ${changesCard}
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px;">
         <div class="card">
           <div class="panel-title">Baseline</div>

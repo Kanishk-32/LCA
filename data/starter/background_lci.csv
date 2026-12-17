@@ -5,12 +5,12 @@ packaging_input,kg,co2_fossil,kg,1.1,Generic starter packaging proxy (replace wi
 recycled_material,kg,co2_fossil,kg,0.45,Generic starter recycled feedstock proxy (replace with supplier LCI)
 thermal_energy,MJ,co2_fossil,kg,0.072,Generic starter thermal heat/steam proxy (replace with boiler LCI)
 renewable_electricity,kWh,co2_fossil,kg,0.032,Generic starter renewable lifecycle proxy (replace with PPA LCI)
-electricity_grid,MWh,co2_fossil,kg,740.0,Generic fossil-heavy power grid (Masjedi et al. / IEA)
-electricity_grid,MWh,ch4_fossil,kg,0.528,Global fossil grid baseline CH4 (scaled by regional CO2 intensity when no regional factor is published)
-electricity_grid,MWh,n2o,kg,0.0213,Global fossil grid baseline N2O (scaled by regional CO2 intensity when no regional factor is published)
-electricity_grid,MWh,nox,kg,2.55,Global fossil grid baseline NOx (scaled by regional CO2 intensity when no regional factor is published)
-electricity_grid,MWh,sox,kg,8.80,Global fossil grid baseline SOx (scaled by regional CO2 intensity when no regional factor is published)
-electricity_grid,MWh,pm,kg,2.20,Global fossil grid baseline PM (scaled by regional CO2 intensity when no regional factor is published)
+electricity_grid,MWh,co2_fossil,kg,458.29,Our World in Data / Ember Global Electricity Review (2025 global average)
+electricity_grid,MWh,ch4_fossil,kg,0.327,Global grid baseline CH4 (scaled consistently with 2025 global CO2 intensity)
+electricity_grid,MWh,n2o,kg,0.0132,Global grid baseline N2O (scaled consistently with 2025 global CO2 intensity)
+electricity_grid,MWh,nox,kg,1.58,Global grid baseline NOx (scaled consistently with 2025 global CO2 intensity)
+electricity_grid,MWh,sox,kg,5.45,Global grid baseline SOx (scaled consistently with 2025 global CO2 intensity)
+electricity_grid,MWh,pm,kg,1.36,Global grid baseline PM (scaled consistently with 2025 global CO2 intensity)
 steam_hp,ton,co2_fossil,kg,117.7,Generic industrial boiler HP steam (Masjedi et al. / Ecoinvent)
 steam_hp,ton,ch4_fossil,kg,0.0751,Generic industrial boiler HP steam
 steam_hp,ton,nox,kg,0.365,Generic industrial boiler HP steam

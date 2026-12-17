@@ -1,0 +1,601 @@
+{
+  "id": "crystalline_silicon_pv",
+  "version": 1,
+  "title": "Crystalline Silicon Solar PV Module (ISO 14040 / Singh et al. 2024)",
+  "archetype_id": "manufacturing_product",
+  "triggers": [
+    "crystalline silicon",
+    "mono-silicon",
+    "mono silicon",
+    "monocrystalline",
+    "polysilicon module",
+    "polycrystalline silicon module",
+    "perc solar",
+    "perc module",
+    "cdte module",
+    "cigs module",
+    "singh et al"
+  ],
+  "defaults": {
+    "functional_unit_amount": 1.0,
+    "functional_unit_unit": "m2",
+    "functional_unit_product": "crystalline silicon PV module",
+    "scope": "cradle_to_gate",
+    "method": "gwp100_ar6",
+    "headline_category": "climate_change",
+    "grid_region": "india"
+  },
+  "default_stages": [
+    {
+      "id": "pv_silicon_cells",
+      "name": "Silicon Feedstock, Wafer & Cell Production",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["silicon_pv_cell"],
+      "notes": "MG-Si purification, Czochralski ingot/wafering, and cell processing (0.935 m2 cell per m2 module)"
+    },
+    {
+      "id": "pv_tempered_glass",
+      "name": "Low-Iron Tempered Solar Glass",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["solar_glass"],
+      "notes": "8.81 kg/m2 low-iron tempered solar glass (Singh et al. 2024 Table 4)"
+    },
+    {
+      "id": "pv_aluminum_frame",
+      "name": "Aluminium Alloy Frame (AlMg3)",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["aluminum_ingot"],
+      "notes": "2.13 kg/m2 extruded aluminium alloy perimeter frame"
+    },
+    {
+      "id": "pv_eva_backsheet",
+      "name": "EVA Encapsulant, PET/PVF Backsheet & Copper Interconnects",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["eva_encapsulant", "backsheet_polymer", "copper_wire"],
+      "notes": "0.875 kg EVA foil, 0.346 kg PET + 0.112 kg PVF backsheet, 0.103 kg copper wire"
+    },
+    {
+      "id": "pv_utilities",
+      "name": "Module Assembly Electricity & Process Water",
+      "node_type": "source",
+      "stage": "gate",
+      "ghg_scope": "scope_2",
+      "default_flows": ["electricity_grid", "process_water"],
+      "notes": "14.0 kWh medium-voltage grid electricity and 5.03 kg (0.00503 m3) tap water per m2"
+    },
+    {
+      "id": "pv_module_lamination",
+      "name": "Stringing, Lamination, Framing & Flash Testing",
+      "node_type": "process",
+      "stage": "gate",
+      "ghg_scope": "scope_1",
+      "default_flows": ["finished_product"],
+      "notes": "Cell tabbing/stringing, vacuum EVA lamination, framing, junction box & flash QC"
+    },
+    {
+      "id": "pv_freight",
+      "name": "Outbound Module Transport (Illustrative if Cradle-to-Grave)",
+      "node_type": "transport",
+      "stage": "use",
+      "ghg_scope": "scope_3",
+      "default_flows": ["freight_transport"],
+      "notes": "Excluded in cradle-to-gate; illustrative road freight when cradle-to-grave scope selected"
+    },
+    {
+      "id": "pv_eol",
+      "name": "End-of-Life Glass & Aluminium Recovery",
+      "node_type": "waste",
+      "stage": "grave",
+      "ghg_scope": "scope_3",
+      "default_flows": ["solid_waste"],
+      "notes": "Decommissioning and glass/metal separation (excluded in cradle-to-gate)"
+    },
+    {
+      "id": "pv_output",
+      "name": "Finished PV Module (1 m2)",
+      "node_type": "product",
+      "stage": "gate",
+      "default_flows": ["finished_product"],
+      "notes": "Functional unit: 1 m2 finished PV module (~12.48 kg/m2 net module materials)"
+    },
+    {
+      "id": "env_sink",
+      "name": "Environment",
+      "node_type": "environment",
+      "stage": "gate",
+      "default_flows": ["co2_fossil", "voc", "hf_air", "waste_heat"],
+      "notes": "Direct module-plant air emissions & waste heat"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "CELL_AREA_M2",
+      "value": 0.935,
+      "min": 0.5,
+      "max": 1.0,
+      "unit": "m2",
+      "source": "Singh, Dhal & Powar (2024), J. Environ. Manage. 366:121755, Table 4 (9.35E-01 m2 single-Si cell per m2 module) [Published literature]",
+      "description": "Processed PV cell area per 1 m2 finished module"
+    },
+    {
+      "name": "TECH_CELL_MULT",
+      "value": 1.0,
+      "min": 0.05,
+      "max": 1.5,
+      "unit": "item",
+      "source": "Technology cell upstream intensity multiplier (1.0=Mono-Si, 0.85=Poly-Si, 0.95=PERC, 0.51=CIGS, 0.16=CdTe) [Published literature]",
+      "description": "Relative upstream cell burden multiplier across PV cell technologies"
+    },
+    {
+      "name": "GLASS_KG_M2",
+      "value": 8.81,
+      "min": 0.0,
+      "max": 25.0,
+      "unit": "kg",
+      "source": "Singh et al. (2024) Table 4: Low-iron solar glass 8.81 kg/m2 [Published literature]",
+      "description": "Low-iron tempered solar glass mass per m2 module"
+    },
+    {
+      "name": "ALU_FRAME_KG_M2",
+      "value": 2.13,
+      "min": 0.0,
+      "max": 6.0,
+      "unit": "kg",
+      "source": "Singh et al. (2024) Table 4: Aluminium alloy AlMg3 2.13 kg/m2 [Published literature]",
+      "description": "Aluminium perimeter frame mass per m2 (0 for frameless glass-glass)"
+    },
+    {
+      "name": "EVA_KG_M2",
+      "value": 0.875,
+      "min": 0.0,
+      "max": 3.0,
+      "unit": "kg",
+      "source": "Singh et al. (2024) Table 4: EVA foil 8.75E-01 kg/m2 [Published literature]",
+      "description": "EVA encapsulant foil mass per m2 module"
+    },
+    {
+      "name": "BACKSHEET_KG_M2",
+      "value": 0.458,
+      "min": 0.0,
+      "max": 2.0,
+      "unit": "kg",
+      "source": "Singh et al. (2024) Table 4: 0.346 kg PET + 0.112 kg PVF per m2 [Published literature]",
+      "description": "Polymer backsheet (PET + PVF) mass per m2 module"
+    },
+    {
+      "name": "COPPER_KG_M2",
+      "value": 0.103,
+      "min": 0.01,
+      "max": 1.0,
+      "unit": "kg",
+      "source": "Singh et al. (2024) Table 4: Copper 1.03E-01 kg/m2 [Published literature]",
+      "description": "Copper ribbon & cable mass per m2 module"
+    },
+    {
+      "name": "ELEC_KWH_PER_M2",
+      "value": 14.0,
+      "min": 1.0,
+      "max": 80.0,
+      "unit": "kWh",
+      "source": "Singh et al. (2024) Table 4: Electricity medium voltage 14.0 kWh/m2 module assembly [Published literature]",
+      "description": "Module assembly electricity demand per m2"
+    },
+    {
+      "name": "TAP_WATER_KG_M2",
+      "value": 5.03,
+      "min": 0.1,
+      "max": 50.0,
+      "unit": "kg",
+      "source": "Singh et al. (2024) Table 4: Tap water 5.03 kg/m2 (note: 5.03 kg, not 503 kg) [Published literature]",
+      "description": "Process tap water consumed per m2 module"
+    },
+    {
+      "name": "EFFICIENCY",
+      "value": 0.195,
+      "min": 0.10,
+      "max": 0.28,
+      "unit": "item",
+      "source": "Singh et al. (2024) Table 3: Mono-Si 19.5%, Poly-Si 18%, PERC 19%, CIGS 16%, CdTe 18% [Published literature]",
+      "description": "Module solar-to-electric conversion efficiency (fraction)"
+    },
+    {
+      "name": "ACTIVE_AREA_FACTOR",
+      "value": 0.75,
+      "min": 0.50,
+      "max": 1.0,
+      "unit": "item",
+      "source": "Singh et al. (2024) Table 3: Active cell area packing factor A = 0.75 (distinct from 1 m2 module area) [Published literature]",
+      "description": "Ratio of active cell area to total module area"
+    },
+    {
+      "name": "PERFORMANCE_RATIO",
+      "value": 0.80,
+      "min": 0.50,
+      "max": 0.95,
+      "unit": "item",
+      "source": "Singh et al. (2024) Table 3: Performance ratio PR = 0.80 [Published literature]",
+      "description": "System performance ratio accounting for thermal, wiring & inverter losses"
+    },
+    {
+      "name": "IRRADIATION_KWH_M2_YR",
+      "value": 1700.0,
+      "min": 800.0,
+      "max": 2400.0,
+      "unit": "kWh",
+      "source": "Singh et al. (2024) Table 3: Reference solar irradiation 1,700 kWh/m2/yr [Published literature]",
+      "description": "Annual horizontal/POA solar irradiation (kWh/m2/yr)"
+    },
+    {
+      "name": "LIFETIME_YEARS",
+      "value": 25.0,
+      "min": 10.0,
+      "max": 40.0,
+      "unit": "item",
+      "source": "Singh et al. (2024) Table 3: 25-year service life assumption [Published literature]",
+      "description": "Expected operational service lifetime in years"
+    },
+    {
+      "name": "TRANSPORT_DIST_KM",
+      "value": 500.0,
+      "min": 0.0,
+      "max": 15000.0,
+      "unit": "km",
+      "source": "Illustrative assumption (500 km one-way road transport); replace with measured route before external reporting",
+      "description": "Illustrative module transport distance (used only when cradle-to-grave scope active)"
+    },
+    {
+      "name": "MODULE_MASS_KG",
+      "value": 12.5,
+      "min": 5.0,
+      "max": 35.0,
+      "unit": "kg",
+      "source": "Sum of net module components (~12.5 kg/m2) [Calculated]; do not confuse with process water",
+      "description": "Net finished module mass per m2 for freight calculation"
+    },
+    {
+      "name": "FREIGHT_EF_TKM",
+      "value": 0.095,
+      "min": 0.005,
+      "max": 1.0,
+      "unit": "kg",
+      "source": "data/starter/background_lci.csv freight_transport (DEFRA heavy-duty road freight generic factor; replace with route factor)",
+      "description": "Freight emission factor (kg CO2e per tonne-km)"
+    }
+  ],
+  "questions": [
+    {
+      "id": "pv_technology",
+      "text": "Which photovoltaic module technology are you assessing?",
+      "term": "PV cell technology",
+      "why": "Silicon purification, wafering, and cell efficiency differ substantially across Mono-Si (19.5%), Poly-Si (18%), PERC (19%), CIGS (16%), and CdTe (18%).",
+      "type": "choice",
+      "default": {
+        "value": "mono_si",
+        "source": "Singh et al. (2024) primary crystalline silicon reference case (19.5% efficiency)"
+      },
+      "choices": [
+        { "id": "mono_si", "label": "Mono-crystalline Silicon (Mono-Si, 19.5%)", "hint": "Czochralski single-crystal cells" },
+        { "id": "poly_si", "label": "Poly-crystalline Silicon (Poly-Si, 18.0%)", "hint": "Cast multi-crystalline wafer cells" },
+        { "id": "perc", "label": "PERC Silicon (19.0%)", "hint": "Passivated emitter and rear cell architecture" },
+        { "id": "cigs", "label": "Thin-Film CIGS (16.0%)", "hint": "Copper indium gallium selenide" },
+        { "id": "cdte", "label": "Thin-Film CdTe (18.0%)", "hint": "Cadmium telluride thin film" }
+      ],
+      "required": true,
+      "impact_rank": 1,
+      "affects": ["EFFICIENCY", "TECH_CELL_MULT"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "grid_region",
+      "text": "Where is module manufacturing & cell supply located (electricity grid)?",
+      "term": "grid geography",
+      "why": "Electricity dominates silicon module manufacturing impacts; India CEA (~716 kg CO2e/MWh) differs markedly from EU or renewable PPA grids.",
+      "type": "choice",
+      "default": {
+        "value": "india",
+        "source": "Singh et al. (2024) Indian production context (CEA/IN grid baseline)"
+      },
+      "choices": [
+        { "id": "india", "label": "India grid (CEA baseline)" },
+        { "id": "china", "label": "China grid" },
+        { "id": "europe", "label": "Europe (EU-27) grid" },
+        { "id": "global_average", "label": "Global fossil-average grid" },
+        { "id": "renewable", "label": "On-site Solar / 100% Renewable PPA" }
+      ],
+      "required": true,
+      "impact_rank": 2,
+      "affects": ["grid_region", "pv_utilities"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "glass_kg_m2",
+      "text": "How much low-iron solar glass is used per m2 of module?",
+      "term": "solar glass mass",
+      "why": "Low-iron tempered solar glass (~8.81 kg/m2) is the single largest mass component in the module.",
+      "type": "number",
+      "unit_options": ["kg"],
+      "default": {
+        "value": 8.81,
+        "unit": "kg",
+        "source": "Singh et al. (2024) Table 4 [Published literature]"
+      },
+      "valid_range": { "min": 2.0, "max": 25.0, "soft": true },
+      "required": true,
+      "impact_rank": 3,
+      "affects": ["GLASS_KG_M2"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "frame_alu_kg",
+      "text": "How much aluminium frame is used per m2 (enter 0 for frameless glass-glass)?",
+      "term": "aluminium alloy frame",
+      "why": "Primary aluminium frame (2.13 kg/m2) is a major hotspot for GWP and human toxicity.",
+      "type": "number",
+      "unit_options": ["kg"],
+      "default": {
+        "value": 2.13,
+        "unit": "kg",
+        "source": "Singh et al. (2024) Table 4 AlMg3 frame [Published literature]"
+      },
+      "valid_range": { "min": 0.0, "max": 6.0, "soft": true },
+      "required": true,
+      "impact_rank": 4,
+      "affects": ["ALU_FRAME_KG_M2"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "active_area_factor",
+      "text": "What active cell area factor applies for lifetime kWh conversion (A in I × η × A × PR × LT)?",
+      "term": "active area vs module area",
+      "why": "Do not confuse gross module area (1 m2) with active cell area packing factor (0.75 in Singh et al. Table 3); setting 1.0 overstates lifetime output by 33%.",
+      "type": "number",
+      "unit_options": ["item"],
+      "default": {
+        "value": 0.75,
+        "unit": "item",
+        "source": "Singh et al. (2024) Table 3 active-area factor [Published literature]"
+      },
+      "valid_range": { "min": 0.5, "max": 1.0, "soft": true },
+      "required": false,
+      "impact_rank": 5,
+      "affects": ["ACTIVE_AREA_FACTOR"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "performance_ratio",
+      "text": "What system Performance Ratio (PR) should be used for lifetime generation?",
+      "term": "performance ratio",
+      "why": "Captures temperature, wiring, and inverter derating (0.80 in Singh et al. 2024 Table 3, giving 4,972.5 kWh/m2 over 25 years).",
+      "type": "number",
+      "unit_options": ["item"],
+      "default": {
+        "value": 0.80,
+        "unit": "item",
+        "source": "Singh et al. (2024) Table 3 PR = 0.80 [Published literature]"
+      },
+      "valid_range": { "min": 0.5, "max": 0.95, "soft": true },
+      "required": false,
+      "impact_rank": 6,
+      "affects": ["PERFORMANCE_RATIO"],
+      "unsure_policy": "use_default"
+    }
+  ],
+  "structure": {
+    "nodes": [
+      { "id": "pv_silicon_cells", "type": "source", "name": "Silicon wafer & solar cell supply", "stage": "cradle", "ghg_scope": "scope_3" },
+      { "id": "pv_tempered_glass", "type": "source", "name": "Low-iron tempered solar glass", "stage": "cradle", "ghg_scope": "scope_3" },
+      { "id": "pv_aluminum_frame", "type": "source", "name": "Aluminium alloy frame (AlMg3)", "stage": "cradle", "ghg_scope": "scope_3" },
+      { "id": "pv_eva_backsheet", "type": "source", "name": "EVA, PET/PVF backsheet & copper", "stage": "cradle", "ghg_scope": "scope_3" },
+      { "id": "pv_utilities", "type": "source", "name": "Module assembly power & tap water", "stage": "gate", "ghg_scope": "scope_2" },
+      { "id": "pv_module_lamination", "type": "process", "name": "PV module stringing, lamination & test", "stage": "gate", "ghg_scope": "scope_1" },
+      { "id": "pv_freight", "type": "transport", "name": "Outbound module transport (illustrative)", "stage": "use", "ghg_scope": "scope_3" },
+      { "id": "pv_output", "type": "product", "name": "Finished PV module (1 m2)", "stage": "gate" },
+      { "id": "env_sink", "type": "environment", "name": "Environment", "stage": "gate" }
+    ],
+    "edges": [
+      {
+        "from": "pv_silicon_cells",
+        "to": "pv_module_lamination",
+        "flow": "silicon_pv_cell",
+        "kind": "material",
+        "unit": "m2",
+        "formula": "CELL_AREA_M2 * TECH_CELL_MULT",
+        "source": "Singh et al. (2024) Table 4 [Published literature, cradle-to-gate] + IEA PVPS upstream cell factor",
+        "data_type": "calculated"
+      },
+      {
+        "from": "pv_tempered_glass",
+        "to": "pv_module_lamination",
+        "flow": "solar_glass",
+        "kind": "material",
+        "unit": "kg",
+        "formula": "GLASS_KG_M2",
+        "source": "Singh et al. (2024) Table 4: Low-iron solar glass [Published literature]",
+        "data_type": "calculated"
+      },
+      {
+        "from": "pv_aluminum_frame",
+        "to": "pv_module_lamination",
+        "flow": "aluminum_ingot",
+        "kind": "material",
+        "unit": "kg",
+        "formula": "ALU_FRAME_KG_M2",
+        "source": "Singh et al. (2024) Table 4: Aluminium alloy AlMg3 [Published literature]",
+        "data_type": "calculated"
+      },
+      {
+        "from": "pv_eva_backsheet",
+        "to": "pv_module_lamination",
+        "flow": "eva_encapsulant",
+        "kind": "material",
+        "unit": "kg",
+        "formula": "EVA_KG_M2",
+        "source": "Singh et al. (2024) Table 4: EVA foil [Published literature]",
+        "data_type": "calculated"
+      },
+      {
+        "from": "pv_eva_backsheet",
+        "to": "pv_module_lamination",
+        "flow": "backsheet_polymer",
+        "kind": "material",
+        "unit": "kg",
+        "formula": "BACKSHEET_KG_M2",
+        "source": "Singh et al. (2024) Table 4: PET (0.346 kg) + PVF (0.112 kg) [Published literature]",
+        "data_type": "calculated"
+      },
+      {
+        "from": "pv_eva_backsheet",
+        "to": "pv_module_lamination",
+        "flow": "copper_wire",
+        "kind": "material",
+        "unit": "kg",
+        "formula": "COPPER_KG_M2",
+        "source": "Singh et al. (2024) Table 4: Copper [Published literature]",
+        "data_type": "calculated"
+      },
+      {
+        "from": "pv_silicon_cells",
+        "to": "pv_module_lamination",
+        "flow": "silver_paste",
+        "kind": "material",
+        "unit": "kg",
+        "amount": 0.015,
+        "source": "IEA PVPS Task 12 screen: cell metallisation silver paste (~15 g/m2)",
+        "data_type": "estimated"
+      },
+      {
+        "from": "pv_eva_backsheet",
+        "to": "pv_module_lamination",
+        "flow": "junction_box_cables",
+        "kind": "material",
+        "unit": "kg",
+        "amount": 0.25,
+        "source": "Junction box, bypass diodes & DC solar cables (~0.25 kg/m2, glass-fibre/HDPE + copper)",
+        "data_type": "estimated"
+      },
+      {
+        "from": "pv_eva_backsheet",
+        "to": "pv_module_lamination",
+        "flow": "packaging_input",
+        "kind": "material",
+        "unit": "kg",
+        "amount": 0.763,
+        "source": "Singh et al. (2024) Table 4: Corrugated cardboard box 0.763 kg/m2 [Published literature]",
+        "data_type": "calculated"
+      },
+      {
+        "from": "pv_utilities",
+        "to": "pv_module_lamination",
+        "flow": "electricity_grid",
+        "kind": "energy",
+        "unit": "MWh",
+        "formula": "ELEC_KWH_PER_M2 / 1000.0",
+        "source": "Singh et al. (2024) Table 4: Medium-voltage assembly electricity (14.0 kWh/m2 = 0.014 MWh)",
+        "data_type": "calculated"
+      },
+      {
+        "from": "pv_utilities",
+        "to": "pv_module_lamination",
+        "flow": "process_water",
+        "kind": "material",
+        "unit": "m3",
+        "formula": "TAP_WATER_KG_M2 / 1000.0",
+        "source": "Singh et al. (2024) Table 4: Tap water 5.03 kg/m2 (0.00503 m3)",
+        "data_type": "calculated"
+      },
+      {
+        "from": "pv_module_lamination",
+        "to": "env_sink",
+        "flow": "co2_fossil",
+        "kind": "emission",
+        "unit": "kg",
+        "amount": 0.0218,
+        "source": "Singh et al. (2024) Table 4: Direct fossil CO2 inventory output (2.18E-02 kg/m2)",
+        "data_type": "calculated"
+      },
+      {
+        "from": "pv_module_lamination",
+        "to": "env_sink",
+        "flow": "voc",
+        "kind": "emission",
+        "unit": "kg",
+        "amount": 0.00806,
+        "source": "Singh et al. (2024) Table 4: NMVOC direct plant emission (8.06E-03 kg/m2)",
+        "data_type": "calculated"
+      },
+      {
+        "from": "pv_module_lamination",
+        "to": "pv_freight",
+        "flow": "intermediate_material",
+        "kind": "material",
+        "unit": "kg",
+        "formula": "MODULE_MASS_KG",
+        "source": "Net module materials mass for optional downstream transport stage",
+        "data_type": "calculated"
+      },
+      {
+        "from": "pv_freight",
+        "to": "pv_output",
+        "flow": "finished_product",
+        "kind": "material",
+        "unit": "m2",
+        "amount": 1.0,
+        "source": "Cradle-to-grave downstream transport pass-through",
+        "data_type": "calculated"
+      },
+      {
+        "from": "pv_freight",
+        "to": "env_sink",
+        "flow": "co2_fossil",
+        "kind": "emission",
+        "unit": "kg",
+        "formula": "(MODULE_MASS_KG / 1000.0) * TRANSPORT_DIST_KM * FREIGHT_EF_TKM",
+        "source": "Illustrative assumption: road freight FREIGHT_EF_TKM over TRANSPORT_DIST_KM",
+        "data_type": "estimated"
+      },
+      {
+        "from": "pv_module_lamination",
+        "to": "pv_output",
+        "flow": "finished_product",
+        "kind": "material",
+        "unit": "m2",
+        "amount": 1.0,
+        "source": "Singh et al. (2024) Functional unit: 1 m2 finished PV module",
+        "data_type": "calculated"
+      }
+    ]
+  },
+  "db_seeds": [
+    {
+      "role": "pv_module_reference",
+      "queries": ["photovoltaic panel", "photovoltaic module", "solar cell"],
+      "prefer": { "geography": ["IN", "CN", "RER", "GLO"], "unit": "m2" }
+    }
+  ],
+  "sanity_bands": [
+    {
+      "category": "climate_change",
+      "unit": "kg CO2e per m2",
+      "min": 65.0,
+      "max": 280.0,
+      "basis": "Singh, Dhal & Powar (2024) Table 9 cradle-to-gate benchmarks: Mono-Si 219, PERC 210, Poly-Si 191, CIGS 130, CdTe 69.3 kg CO2e/m2"
+    }
+  ],
+  "crosscheck": {
+    "db_role": "pv_module_reference",
+    "tolerance_pct": 45.0
+  },
+  "advice": [
+    "Silicon wafer & cell production drives >50% of cradle-to-gate impacts; shifting wafer/cell electricity to renewables cuts module GWP sharply.",
+    "Primary aluminium frame (AlMg3) is a top hotspot for climate and human toxicity — compare recycled secondary aluminium or frameless glass-glass via /api/compare.",
+    "When expressing manufacturing impact per lifetime kWh, verify active-area factor (A=0.75 vs 1.0) and Performance Ratio (PR=0.80) using /api/helpers/pv-generation."
+  ]
+}

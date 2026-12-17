@@ -81,6 +81,36 @@ export interface AgentExplanation {
     source?: string;
   }>;
   provenance_summary?: { counts?: Record<string, number> };
+  goal_scope_summary?: {
+    intended_application?: string;
+    audience?: string;
+    functional_unit?: string;
+    boundary_scope?: string;
+    grid_region?: string;
+    method?: string;
+    comparative_assertion?: boolean;
+  };
+  reconciliation?: {
+    box_sum: number;
+    total_impact: number;
+    delta: number;
+    reconciled: boolean;
+  };
+  data_quality_register?: {
+    measured?: number;
+    database_or_calculated?: number;
+    estimated?: number;
+    generic?: number;
+    illustrative_assumptions?: number;
+    zero_or_missing_flows?: number;
+    missing_provenance_edges?: number;
+  };
+  formula_audit?: Array<{
+    label: string;
+    formula: string;
+    source?: string;
+  }>;
+  limitations_register?: string[];
   what_ifs?: string[];
 }
 

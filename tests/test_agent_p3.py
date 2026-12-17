@@ -148,7 +148,7 @@ def test_repair_diagram_fixes_corrupted_graph_across_issue_codes() -> None:
             functional_unit=FunctionalUnit(node="missing_product", amount=1.0, unit="badunit"),
             method="gwp100_ar6",
             scope="gate_to_gate",
-            grid_region="global_fossil",
+            grid_region="global_average",
             comparative_assertion=True,
         ),
         nodes=[

@@ -8,10 +8,12 @@ from fastapi import APIRouter, HTTPException
 
 from ecolens.api.schemas import (
     CsvExportRequest,
+    FreightCalculationRequest,
     InfrastructureAmortizationRequest,
     MonteCarloRequest,
     ParameterImportRequest,
     ParameterImportResponse,
+    PvGenerationRequest,
     SensitivityRequest,
     TabularImportRequest,
 )
@@ -25,11 +27,15 @@ from ecolens.data_io import (
     read_parameter_rows_bytes,
 )
 from ecolens.engine import (
+    FreightCalculationResult,
     MatrixBuildError,
     MonteCarloResult,
     ParameterFormulaError,
+    PvGenerationResult,
     SensitivityResult,
     SolverError,
+    compute_freight_emissions,
+    compute_pv_lifetime_generation,
     run_montecarlo,
     run_sensitivity,
 )
@@ -141,6 +147,48 @@ def api_infrastructure_amortization(request: InfrastructureAmortizationRequest) 
             f"{request.lifetime_years:g} yr) = {amortized:.4e} facility/{request.production_unit}"
         ),
     }
+
+
+@router.post("/api/helpers/pv-generation", response_model=PvGenerationResult)
+def api_pv_generation(request: PvGenerationRequest) -> PvGenerationResult:
+    """Compute PV annual and lifetime electricity output and manufacturing carbon intensity."""
+    try:
+        return compute_pv_lifetime_generation(
+            irradiation_kwh_m2_yr=request.irradiation_kwh_m2_yr,
+            module_area_m2=request.module_area_m2,
+            module_efficiency=request.module_efficiency,
+            active_area_factor=request.active_area_factor,
+            performance_ratio=request.performance_ratio,
+            lifetime_years=request.lifetime_years,
+            degradation_pct_per_yr=request.degradation_pct_per_yr,
+            cradle_to_gate_gwp_kg_co2e=request.cradle_to_gate_gwp_kg_co2e,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/api/helpers/freight", response_model=FreightCalculationResult)
+def api_freight_emissions(request: FreightCalculationRequest) -> FreightCalculationResult:
+    """Compute freight emissions using tonne-km or vehicle-km basis with explicit route metadata."""
+    basis = "vehicle_km" if request.basis == "vehicle_km" else "tonne_km"
+    direction = request.direction if request.direction in {"inbound", "internal", "outbound"} else "outbound"
+    try:
+        return compute_freight_emissions(
+            distance_km=request.distance_km,
+            emission_factor=request.emission_factor,
+            basis=basis,  # type: ignore[arg-type]
+            mass_tonnes=request.mass_tonnes,
+            mode=request.mode,
+            direction=direction,  # type: ignore[arg-type]
+            origin=request.origin,
+            destination=request.destination,
+            includes_packaging=request.includes_packaging,
+            load_factor=request.load_factor,
+            empty_return_factor=request.empty_return_factor,
+            is_estimate=request.is_estimate,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.post("/api/report")

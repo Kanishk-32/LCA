@@ -82,3 +82,29 @@ class InfrastructureAmortizationRequest(BaseModel):
     annual_production: float = Field(..., gt=0.0)
     lifetime_years: float = Field(..., gt=0.0)
     production_unit: str = Field(default_factory=default_unit, min_length=1)
+
+
+class PvGenerationRequest(BaseModel):
+    irradiation_kwh_m2_yr: float = Field(..., gt=0.0)
+    module_area_m2: float = Field(..., gt=0.0)
+    module_efficiency: float = Field(..., gt=0.0, le=1.0)
+    active_area_factor: float = Field(..., gt=0.0, le=1.0)
+    performance_ratio: float = Field(..., gt=0.0, le=1.0)
+    lifetime_years: float = Field(..., gt=0.0)
+    degradation_pct_per_yr: float = Field(default=0.0, ge=0.0, lt=10.0)
+    cradle_to_gate_gwp_kg_co2e: Optional[float] = None
+
+
+class FreightCalculationRequest(BaseModel):
+    distance_km: float = Field(..., ge=0.0)
+    emission_factor: float = Field(..., ge=0.0)
+    basis: str = "tonne_km"
+    mass_tonnes: Optional[float] = Field(default=None, gt=0.0)
+    mode: str = "road_truck"
+    direction: str = "outbound"
+    origin: str = ""
+    destination: str = ""
+    includes_packaging: bool = True
+    load_factor: float = Field(default=1.0, gt=0.0, le=1.0)
+    empty_return_factor: float = Field(default=1.0, ge=1.0, le=2.0)
+    is_estimate: bool = False

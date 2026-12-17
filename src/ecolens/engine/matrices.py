@@ -370,6 +370,8 @@ def _generate_background_emissions(
     background_lci: dict[str, list[BackgroundLciFactor]],
     region: Optional[str] = None,
     node_ref_scale_by_id: Optional[dict[str, float]] = None,
+    custom_co2_per_mwh: Optional[float] = None,
+    custom_grid_source: Optional[str] = None,
 ) -> list[Edge]:
     """Calculate cradle biosphere exchanges for source nodes without explicit emission edges.
 
@@ -381,6 +383,7 @@ def _generate_background_emissions(
 
     from ecolens.config import natural_gas_lhv_mj_per_m3
     from ecolens.data_io.grid import (
+        GridFactor,
         UnknownRegionError,
         default_grid_factor,
         grid_factor_for_region,
@@ -388,11 +391,20 @@ def _generate_background_emissions(
     )
     from ecolens.data_io.library import load_flow_densities
 
-    grid_region = region or get_grid_region()
-    try:
-        grid_factor = grid_factor_for_region(grid_region)
-    except UnknownRegionError as exc:
-        raise MatrixBuildError(str(exc)) from exc
+    if custom_co2_per_mwh is not None:
+        grid_region = region or "custom"
+        grid_factor = GridFactor(
+            region=grid_region,
+            co2_per_mwh=float(custom_co2_per_mwh),
+            source=custom_grid_source or "Custom electricity emission factor",
+            data_type="measured",
+        )
+    else:
+        grid_region = region or get_grid_region()
+        try:
+            grid_factor = grid_factor_for_region(grid_region)
+        except UnknownRegionError as exc:
+            raise MatrixBuildError(str(exc)) from exc
 
     # Baseline used to scale pollutants that have no published regional factor.
     try:
@@ -444,14 +456,23 @@ def _generate_background_emissions(
                         ) from exc
 
                 if edge.flow == "electricity_grid":
+                    grid_label = (
+                        f"custom ({grid_factor.source})"
+                        if custom_co2_per_mwh is not None
+                        else f"grid region: {grid_region}"
+                    )
                     if bf.emission_flow == "co2_fossil":
                         emission_amt = qty * grid_factor.co2_per_mwh * scale_adj
-                        source = f"{bf.source or 'grid LCI'} (grid region: {grid_region})"
+                        source = (
+                            f"{grid_factor.source} ({grid_factor.co2_per_mwh:g} kg CO2/MWh)"
+                            if custom_co2_per_mwh is not None
+                            else f"{bf.source or 'grid LCI'} ({grid_label})"
+                        )
                     else:
                         regional_factor = grid_factor.emission_factor_per_mwh(bf.emission_flow)
                         if regional_factor is not None:
                             emission_amt = qty * regional_factor * scale_adj
-                            source = f"{bf.source or 'grid LCI'} (grid region: {grid_region})"
+                            source = f"{bf.source or 'grid LCI'} ({grid_label})"
                         else:
                             # No published regional pollutant factor: scale the generic
                             # starter intensity by the region's CO2 intensity ratio so a
@@ -462,7 +483,7 @@ def _generate_background_emissions(
                             source = (
                                 f"{bf.source or 'grid LCI'} "
                                 f"(scaled from {baseline_grid.region} by CO2 intensity ratio "
-                                f"{ratio:.3f}; grid region: {grid_region})"
+                                f"{ratio:.3f}; {grid_label})"
                             )
                 else:
                     emission_amt = qty * bf.factor * scale_adj
@@ -640,6 +661,8 @@ def build_matrices(
         bg_lci,
         region=active_region,
         node_ref_scale_by_id=node_ref_scale_by_id,
+        custom_co2_per_mwh=diagram.project.custom_grid_co2_per_mwh,
+        custom_grid_source=diagram.project.custom_grid_source,
     )
     all_biosphere_edges = list(parsed.biosphere_edges) + auto_bg_edges
 

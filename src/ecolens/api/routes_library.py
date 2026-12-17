@@ -21,6 +21,7 @@ from ecolens.data_io import (
     load_templates,
     load_units,
 )
+from ecolens.data_io.grid import UnknownRegionError, fetch_live_grid_intensity
 
 router = APIRouter()
 
@@ -66,6 +67,17 @@ def read_runtime_config() -> dict[str, Any]:
     }
 
 
+@router.get("/api/library/grid-live")
+def read_live_grid_factor(target: str = "GB_LIVE") -> dict[str, Any]:
+    """Fetch live or latest published electricity carbon intensity for a country or GB_LIVE."""
+    try:
+        return fetch_live_grid_intensity(target)
+    except UnknownRegionError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Live grid fetch failed: {exc}") from exc
+
+
 @router.get("/api/library/{kind}")
 def read_library(kind: str) -> Any:
     """Return starter processes, flows, units, impact methods, scopes, blueprints, or grid regions."""
@@ -81,6 +93,8 @@ def read_library(kind: str) -> Any:
                 "region": g.region,
                 "co2_per_mwh": g.co2_per_mwh,
                 "source": g.source,
+                "data_type": g.data_type,
+                "license": g.license,
                 "emission_factors": g.emission_factors,
             }
             for g in load_grid_factors().values()

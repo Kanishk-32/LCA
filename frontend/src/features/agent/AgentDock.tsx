@@ -22,12 +22,15 @@ const STEPS = [
 ] as const;
 
 const GRID_LABELS: Record<string, string> = {
-  global_fossil: "Global average",
-  india: "India CEA",
-  europe: "Europe (EU-27)",
-  nordic: "Nordic hydro",
-  united_states: "US eGRID",
-  china: "China grid",
+  global_average: "Global average (2025)",
+  india: "India (2025)",
+  europe: "Europe EU-27 (2025)",
+  united_kingdom: "United Kingdom (2025)",
+  germany: "Germany (2025)",
+  france: "France (2025)",
+  nordic: "Nordic hydro (2025)",
+  united_states: "United States (2025)",
+  china: "China grid (2025)",
   renewable: "100% Renewable PPA",
 };
 
@@ -527,8 +530,8 @@ export function AgentDock() {
               <div className="agent-kpi-box">
                 <div className="agent-kpi-label">Grid Mix</div>
                 <div className="agent-plan-meta-val">
-                  {GRID_LABELS[session.boundary.region || "global_fossil"] ||
-                    (session.boundary.region || "global_fossil").replace(/_/g, " ")}
+                  {GRID_LABELS[session.boundary.region || "global_average"] ||
+                    (session.boundary.region || "global_average").replace(/_/g, " ")}
                 </div>
               </div>
               <div className="agent-kpi-box">
@@ -778,6 +781,22 @@ export function AgentDock() {
                   </div>
                 </div>
 
+                {explanation.goal_scope_summary && (
+                  <div className="agent-kpi-box text-[10.5px] text-[var(--text-secondary)]">
+                    <div className="agent-kpi-label">Goal, Scope &amp; Reconciliation</div>
+                    <div>
+                      FU: <strong>{explanation.goal_scope_summary.functional_unit}</strong> · Boundary:{" "}
+                      <strong>{explanation.goal_scope_summary.boundary_scope}</strong> · Grid:{" "}
+                      <strong>{explanation.goal_scope_summary.grid_region}</strong>
+                      {explanation.reconciliation
+                        ? ` · Reconciled: ${explanation.reconciliation.reconciled ? "PASS" : "CHECK"} (Δ=${fmtNum(
+                            explanation.reconciliation.delta
+                          )})`
+                        : ""}
+                    </div>
+                  </div>
+                )}
+
                 {explanation.uncertainty && (
                   <div className="agent-kpi-box">
                     <div className="agent-kpi-label">Monte Carlo 90% Interval (CV {explanation.uncertainty.cv_pct}%)</div>
@@ -905,6 +924,51 @@ export function AgentDock() {
                         </div>
                       ))}
                     </div>
+                  </details>
+                )}
+
+                {(explanation.formula_audit?.length || 0) > 0 && (
+                  <details open>
+                    <summary className="cursor-pointer text-[11px] text-[var(--text-secondary)]">
+                      Formulas &amp; Unit Audit ({explanation.formula_audit!.length})
+                    </summary>
+                    <div className="mt-1.5 flex flex-col gap-1">
+                      {explanation.formula_audit!.map((fa) => (
+                        <div key={fa.label} className="rounded-md bg-[var(--bg-subtle)] p-1.5 text-[10.5px]">
+                          <div className="font-semibold text-[var(--text-primary)]">{fa.label}</div>
+                          <div className="mono mt-0.5 text-[var(--accent)]">{fa.formula}</div>
+                          {fa.source && <div className="mt-0.5 text-[var(--text-muted)]">{fa.source}</div>}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+
+                {explanation.data_quality_register && (
+                  <div className="agent-kpi-box text-[10.5px] text-[var(--text-secondary)]">
+                    <div className="agent-kpi-label">Data Quality Register</div>
+                    <div>
+                      Measured: <strong>{explanation.data_quality_register.measured || 0}</strong> · DB/Calc:{" "}
+                      <strong>{explanation.data_quality_register.database_or_calculated || 0}</strong> · Est:{" "}
+                      <strong>{explanation.data_quality_register.estimated || 0}</strong> · Generic:{" "}
+                      <strong>{explanation.data_quality_register.generic || 0}</strong>
+                      {(explanation.data_quality_register.illustrative_assumptions || 0) > 0
+                        ? ` · Assumed: ${explanation.data_quality_register.illustrative_assumptions}`
+                        : ""}
+                    </div>
+                  </div>
+                )}
+
+                {(explanation.limitations_register?.length || 0) > 0 && (
+                  <details>
+                    <summary className="cursor-pointer text-[11px] text-[var(--text-secondary)]">
+                      Limitations &amp; Boundary Exclusions ({explanation.limitations_register!.length})
+                    </summary>
+                    <ul className="m-0 mt-1 flex flex-col gap-1 pl-4 text-[10.5px] text-[var(--text-muted)] list-disc">
+                      {explanation.limitations_register!.map((lim) => (
+                        <li key={lim}>{lim}</li>
+                      ))}
+                    </ul>
                   </details>
                 )}
 
