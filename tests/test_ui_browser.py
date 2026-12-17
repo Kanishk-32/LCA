@@ -333,6 +333,41 @@ def test_landing_page_loads_structures_and_templates_in_browser(
     browser.click("#tab-install-win")
     assert browser.eval_js("!document.querySelector('#install-steps-win').classList.contains('hidden')") is True
     assert browser.eval_js("document.querySelector('#install-steps-mac').classList.contains('hidden')") is True
+
+    # Verify Revolving Earth canvas, Industry Showcase chapter + image switching (no Pause button), Use Cases CTA, and Light Mode
+    assert browser.eval_js("Boolean(document.querySelector('#hero canvas'))") is True
+    assert browser.eval_js("document.querySelector('#hero').textContent.includes('Use Cases')") is True
+    assert browser.eval_js("document.querySelector('#hero').textContent.includes('Watch Reel')") is False
+    assert browser.eval_js("document.querySelector('#use-case-reel button[aria-label*=\"Pause\"]') === null") is True
+    browser.eval_js("Array.from(document.querySelectorAll('#use-case-reel button')).find(b => b.textContent.includes('Renewables')).click()")
+    browser.wait_for("document.querySelector('#use-case-reel h3').textContent.includes('Solar, Wind')")
+    browser.wait_for("(document.querySelectorAll('#use-case-reel img')[document.querySelectorAll('#use-case-reel img').length - 1]?.getAttribute('src') || '').includes('hero-renewable.jpg')")
+    browser.eval_js("Array.from(document.querySelectorAll('#use-case-reel button')).find(b => b.textContent.includes('Mass Timber')).click()")
+    browser.wait_for("document.querySelector('#use-case-reel h3').textContent.includes('Cross-Laminated Timber')")
+    browser.wait_for("(document.querySelectorAll('#use-case-reel img')[document.querySelectorAll('#use-case-reel img').length - 1]?.getAttribute('src') || '').includes('reel-construction.jpg')")
+    browser.eval_js("document.querySelector('#product-anatomy button[aria-label*=\"Front Permanent-Magnet\"]').click()")
+    browser.wait_for("document.querySelector('#product-anatomy h3').textContent.includes('Front Permanent-Magnet')")
+    browser.eval_js("Array.from(document.querySelectorAll('#product-anatomy [role=\"tab\"]')).find(b => b.textContent.includes('Renewables & Grid')).click()")
+    browser.wait_for("document.querySelector('#product-anatomy h3').textContent.includes('Solar PV')")
+
+    # Verify Light Mode changes content surface (#workspace-dock) to Botanical Stone (#f4f3eb -> rgb(244, 243, 235))
+    # while keeping the AAA dark cinema Hero unchanged
+    browser.eval_js("Array.from(document.querySelectorAll('header button')).find(b => b.textContent.trim() === 'Light').click()")
+    assert browser.eval_js("document.documentElement.getAttribute('data-theme')") == "light"
+    assert browser.eval_js("getComputedStyle(document.querySelector('#workspace-dock')).backgroundColor") == "rgb(244, 243, 235)"
+
+    # Verify custom Minimal Leaf Pointer cursor mounts on front page and stays off workspace canvas (/app.html)
+    assert browser.eval_js("Boolean(document.querySelector('.leaf-cursor-ptr'))") is True
+    assert browser.eval_js("document.documentElement.classList.contains('has-leaf-cursor')") is True
+
+    # Verify clicking Blank Canvas clears all nodes & resets to default
+    browser.click("#btn-new-blank")
+    browser.wait_for("window.location.pathname.endsWith('/app.html') && window.__ECOLENS_READY__ === true")
+    assert browser.eval_js("document.querySelectorAll('#canvas-nodes-layer .flow-node').length") == 0
+    assert browser.eval_js("document.querySelector('#project-name-input')?.value") == "Untitled LCA Project"
+    assert browser.eval_js("document.querySelector('.leaf-cursor-ptr') === null") is True
+    assert browser.eval_js("document.documentElement.classList.contains('has-leaf-cursor')") is False
+
     assert not browser.exceptions
 
 
@@ -683,4 +718,59 @@ def test_lca_agent_docked_workflow_and_no_db_mode_in_browser(
     browser.wait_for("document.body.innerText.includes('unicorn') && document.querySelector('#agent-plan-card') === null")
 
     assert not browser.exceptions
+
+
+def test_why_ecolens_comparison_page_in_browser(
+    live_server_url: str,
+    browser: _BrowserSession,
+) -> None:
+    """React comparison page renders styled matrix, imagery, filtering, and theme toggle without errors."""
+    browser.goto(f"{live_server_url}/why-ecolens.html")
+    browser.wait_for("document.querySelectorAll('#comparison-matrix tbody tr').length === 7")
+
+    # Verify Tailwind/Canopy CSS actually loaded (Canopy Night #080b09 -> rgb(8, 11, 9))
+    assert browser.eval_js("getComputedStyle(document.body).backgroundColor") == "rgb(8, 11, 9)"
+
+    # Verify both Canopy imagery assets load with non-zero dimensions
+    browser.wait_for("Array.from(document.querySelectorAll('main img')).every(i => i.complete && i.naturalWidth > 0)")
+
+    # Filter matrix to Transparency & QA rows
+    browser.eval_js(
+        "Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Transparency & QA')).click()"
+    )
+    browser.wait_for("document.querySelectorAll('#comparison-matrix tbody tr').length === 3")
+
+    # Toggle Botanical Stone light theme and back
+    browser.eval_js(
+        "Array.from(document.querySelectorAll('header button')).find(b => b.textContent.trim() === 'Light').click()"
+    )
+    assert browser.eval_js("document.documentElement.getAttribute('data-theme')") == "light"
+
+    assert not browser.exceptions
+
+
+def test_public_supporting_pages_in_browser(
+    live_server_url: str,
+    browser: _BrowserSession,
+) -> None:
+    """All Phase 3 public routes mount React bundles, hydrate live endpoints, and preserve zero horizontal overflow."""
+    routes_checks = [
+        ("/product/", "document.querySelector('#canvas') !== null"),
+        ("/how-it-works/", "document.body.textContent.includes('Step 01')"),
+        ("/use-cases/", "document.body.textContent.includes('Illustrative Scenario')"),
+        ("/structures/", "document.body.textContent.includes('Cradle-to-Gate')"),
+        ("/examples/", "document.body.textContent.includes('Urea')"),
+        ("/methodology/", "document.body.textContent.includes('Leontief')"),
+        ("/learn/", "document.body.textContent.includes('Functional Unit')"),
+        ("/desktop/", "document.querySelector('#btn-download-dmg') !== null"),
+    ]
+    for path, ready_js in routes_checks:
+        browser.goto(f"{live_server_url}{path}")
+        browser.wait_for(ready_js)
+        overflow = browser.eval_js("document.documentElement.scrollWidth - window.innerWidth")
+        assert overflow <= 0, f"Horizontal overflow on {path}: {overflow}"
+
+    assert not browser.exceptions
+
+
 

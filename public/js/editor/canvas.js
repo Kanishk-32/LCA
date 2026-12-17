@@ -28,6 +28,44 @@ export class FlowCanvas {
     if (this.zoomLabel) {
       this.zoomLabel.textContent = `${Math.round(this.scale * 100)}%`;
     }
+    this.syncHud();
+  }
+
+  panToWorld(wx, wy) {
+    if (!this.viewport) return;
+    const rect = this.viewport.getBoundingClientRect();
+    this.panX = rect.width / 2 - wx * this.scale;
+    this.panY = rect.height / 2 - wy * this.scale;
+    this.applyTransform();
+  }
+
+  syncHud() {
+    if (!this.viewport) return;
+    const rect = this.viewport.getBoundingClientRect();
+    window.__ECOLENS_CANVAS_BRIDGE__ = {
+      panToWorld: (wx, wy) => this.panToWorld(wx, wy),
+      fit: () => this.fitToDiagram(),
+      zoomIn: () => this.setZoom(this.scale * 1.15),
+      zoomOut: () => this.setZoom(this.scale * 0.85),
+    };
+    const payload = {
+      nodes: store.diagram?.nodes || [],
+      edges: store.diagram?.edges || [],
+      selection: store.selection,
+      viewMode: store.viewMode,
+      scale: this.scale,
+      panX: this.panX,
+      panY: this.panY,
+      viewportWidth: rect.width || 900,
+      viewportHeight: rect.height || 600,
+      nodeWidth: NODE_WIDTH,
+      nodeHeight: NODE_HEIGHT,
+    };
+    if (window.__ECOLENS_CANVAS_HUD_CTRL__) {
+      window.__ECOLENS_CANVAS_HUD_CTRL__.sync(payload);
+    } else {
+      window.__ECOLENS_PENDING_CANVAS_HUD__ = payload;
+    }
   }
 
   screenToWorld(clientX, clientY) {
@@ -52,7 +90,14 @@ export class FlowCanvas {
   }
 
   fitToDiagram() {
-    if (!store.diagram?.nodes?.length || !this.viewport) return;
+    if (!this.viewport) return;
+    if (!store.diagram?.nodes?.length) {
+      this.scale = 1;
+      this.panX = 0;
+      this.panY = 0;
+      this.applyTransform();
+      return;
+    }
     const minX = Math.min(...store.diagram.nodes.map((n) => n.x));
     const minY = Math.min(...store.diagram.nodes.map((n) => n.y));
     const maxX = Math.max(
@@ -281,6 +326,7 @@ export class FlowCanvas {
       const matchGroup = sel.type === "edge_group" && el.dataset.edgeGroup === sel.id;
       el.classList.toggle("is-selected", Boolean(matchSingle || matchGroup));
     });
+    this.syncHud();
   }
 
   syncValidation() {
@@ -315,6 +361,7 @@ export class FlowCanvas {
       onEnterSubDiagram: this._onEnterSubDiagram,
     });
     renderEdges();
+    this.syncHud();
   }
 
   bindViewportEvents() {

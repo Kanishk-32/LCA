@@ -1,18 +1,18 @@
 import { escapeHtml, formatNumber } from "../utils.js?v=20261206";
 
 const KIND_FILL = {
-  material: "#2dd4bf",
+  material: "#34d399",
   energy: "#fbbf24",
   emission: "#fb7185",
 };
 
 const NODE_FILL = {
-  source: "#14b8a6",
-  process: "#8b5cf6",
+  source: "#34d399",
+  process: "#1e7550",
   transport: "#f59e0b",
   product: "#3b82f6",
   environment: "#f43f5e",
-  waste: "#c084fc",
+  waste: "#b7e47b",
 };
 
 function computeNodeLayers(nodes, links) {
@@ -204,7 +204,7 @@ export function renderSankey(container, diagram, calculation) {
       return `
         <g class="sankey-node" data-sankey-node="${escapeHtml(node.id)}">
           <rect x="${x}" y="${y}" width="${nw}" height="${nh}" rx="4" fill="${fill}"></rect>
-          <text x="${textX}" y="${y + nh / 2 + 4}" text-anchor="${anchor}" font-size="12" font-weight="600" fill="currentColor">
+          <text x="${textX}" y="${y + nh / 2 + 4}" text-anchor="${anchor}" font-size="11.5" font-weight="600" fill="currentColor" style="paint-order: stroke; stroke: var(--bg-surface); stroke-width: 3.5px; stroke-linejoin: round;">
             ${escapeHtml(node.name)}
           </text>
         </g>

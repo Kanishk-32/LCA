@@ -1,0 +1,213 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, :root:not([data-theme="light"]), :root:not([data-theme="light"]) *));
+
+@theme {
+  --font-display: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-canopy-canvas: var(--bg-app);
+  --color-canopy-surface: var(--bg-surface);
+  --color-canopy-elevated: var(--bg-elevated);
+  --color-canopy-emerald: var(--brand);
+  --color-canopy-lime: var(--accent);
+}
+
+:root {
+  color-scheme: dark;
+  --bg-app: #080b09;
+  --bg-surface: #101a14;
+  --bg-elevated: #17271d;
+  --bg-active: #20372a;
+  --bg-subtle: #0c140f;
+  --bg-muted: #16261d;
+  --border: rgba(190, 215, 190, 0.14);
+  --border-strong: rgba(190, 215, 190, 0.28);
+
+  --text-primary: #f3f5ef;
+  --text-secondary: #a7b2a6;
+  --text-muted: #7c8b7d;
+
+  --accent: #b7e47b;
+  --brand: #1e7550;
+  --brand-hover: #248a5f;
+  --brand-soft: rgba(30, 117, 80, 0.24);
+
+  --material: #34d399;
+  --energy: #fbbf24;
+  --product: #60a5fa;
+  --emission: #fb7185;
+  --credit: #b7e47b;
+
+  --motion-instant: 120ms;
+  --motion-fast: 180ms;
+  --motion-standard: 260ms;
+  --motion-expressive: 480ms;
+  --motion-story: 760ms;
+  --ease-canopy: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-app: #f4f3eb;
+  --bg-surface: #fcfbf7;
+  --bg-elevated: #e9ede5;
+  --bg-active: #dce5d9;
+  --bg-subtle: #eff2ea;
+  --bg-muted: #dce5d9;
+  --border: rgba(35, 65, 43, 0.14);
+  --border-strong: rgba(35, 65, 43, 0.26);
+
+  --text-primary: #17251b;
+  --text-secondary: #59685b;
+  --text-muted: #738275;
+
+  --accent: #89ae5d;
+  --brand: #1e7550;
+  --brand-hover: #175c3f;
+  --brand-soft: rgba(30, 117, 80, 0.12);
+
+  --material: #059669;
+  --energy: #d97706;
+  --product: #2563eb;
+  --emission: #e11d48;
+  --credit: #4d7c0f;
+}
+
+body {
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes canopy-sway-a {
+  0%, 100% { transform: rotate(-1.6deg) translate3d(0, 0, 0); }
+  50% { transform: rotate(2.1deg) translate3d(6px, -4px, 0); }
+}
+
+@keyframes canopy-sway-b {
+  0%, 100% { transform: rotate(1.8deg) translate3d(0, 0, 0); }
+  50% { transform: rotate(-2.2deg) translate3d(-6px, 4px, 0); }
+}
+
+@keyframes sunray-breathe {
+  0%, 100% { opacity: 0.72; transform: scale(1) translate3d(0, 0, 0); }
+  50% { opacity: 0.96; transform: scale(1.04) translate3d(0, -3px, 0); }
+}
+
+@keyframes aaa-scene-breathe {
+  0% { transform: scale(1.002) translate3d(0, 0, 0); }
+  100% { transform: scale(1.022) translate3d(0, -4px, 0); }
+}
+
+.animate-aaa-breathe {
+  animation: aaa-scene-breathe 22s ease-in-out infinite alternate;
+  transform-origin: center bottom;
+  will-change: transform;
+}
+
+/* Minimal Leaf Pointer Custom Cursor (Front Marketing Pages Only) */
+.has-leaf-cursor,
+.has-leaf-cursor a,
+.has-leaf-cursor button,
+.has-leaf-cursor [role="button"],
+.has-leaf-cursor [role="tab"] {
+  cursor: none !important;
+}
+
+.has-leaf-cursor input,
+.has-leaf-cursor textarea,
+.has-leaf-cursor select,
+.has-leaf-cursor [contenteditable="true"],
+.has-leaf-cursor .no-leaf-cursor {
+  cursor: auto !important;
+}
+
+.leaf-cursor-svg {
+  filter: drop-shadow(0 1px 2px rgba(4, 12, 8, 0.72)) drop-shadow(0 0 6px rgba(183, 228, 123, 0.72));
+  transition: transform 140ms var(--ease-canopy), filter 140ms var(--ease-canopy);
+  transform-origin: 2px 2px;
+}
+
+:root[data-theme="light"] .leaf-cursor-svg {
+  filter: drop-shadow(0 1px 4px rgba(15, 45, 28, 0.45)) drop-shadow(0 0 6px rgba(30, 117, 80, 0.45));
+}
+
+.leaf-cursor-ptr[data-hover="1"] .leaf-cursor-svg {
+  transform: scale(1.13) rotate(-6deg);
+  filter: drop-shadow(0 2px 4px rgba(4, 12, 8, 0.78)) drop-shadow(0 0 11px rgba(204, 246, 107, 0.92));
+}
+
+.leaf-cursor-aura {
+  border: 1px solid rgba(183, 228, 123, 0.36);
+  background: radial-gradient(circle, rgba(183, 228, 123, 0.16) 0%, transparent 72%);
+  transition: transform 0ms, width 160ms ease, height 160ms ease, margin 160ms ease, border-color 160ms ease, opacity 150ms ease;
+}
+
+.leaf-cursor-aura[data-hover="1"] {
+  width: 42px;
+  height: 42px;
+  margin-left: -21px;
+  margin-top: -21px;
+  border-color: rgba(204, 246, 107, 0.78);
+  background: radial-gradient(circle, rgba(204, 246, 107, 0.22) 0%, transparent 72%);
+}
+
+:root[data-theme="light"] .leaf-cursor-aura {
+  border-color: rgba(30, 117, 80, 0.42);
+  background: radial-gradient(circle, rgba(30, 117, 80, 0.14) 0%, transparent 72%);
+}
+
+@keyframes leaf-click-ripple {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.32);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+
+.leaf-cursor-ripple {
+  border: 1.5px solid #CCF66B;
+  box-shadow: 0 0 10px rgba(183, 228, 123, 0.55);
+}
+
+:root[data-theme="light"] .leaf-cursor-ripple {
+  border-color: #1E7550;
+}
+
+.leaf-cursor-ripple.is-rippling {
+  animation: leaf-click-ripple 340ms var(--ease-canopy) forwards;
+}
+
+.animate-canopy-a {
+  animation: canopy-sway-a 9.5s ease-in-out infinite;
+  transform-origin: bottom left;
+  will-change: transform;
+}
+
+.animate-canopy-b {
+  animation: canopy-sway-b 11s ease-in-out infinite;
+  transform-origin: bottom right;
+  will-change: transform;
+}
+
+.animate-sunray {
+  animation: sunray-breathe 8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

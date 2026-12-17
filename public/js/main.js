@@ -130,8 +130,10 @@ async function initApp() {
 
   // Render synchronously from offline scaffold so panels are never blank.
   store.setLibrary(buildOfflineLibrary());
-  const saved = store.loadSavedDiagram();
-  store.setDiagram(saved || createInitialDiagram(), { persist: Boolean(saved) });
+  const bootParams = new URLSearchParams(window.location.search);
+  const startBlank = bootParams.get("blank") === "1";
+  const saved = startBlank ? null : store.loadSavedDiagram();
+  store.setDiagram(saved || createInitialDiagram(), { persist: Boolean(saved) || startBlank });
   userEditedSinceBoot = false;
   isBooting = false;
   renderLibraryPanel(libraryHandlers);
@@ -140,7 +142,7 @@ async function initApp() {
   const ok = await actions.loadLibraryFromApi();
   if (ok) {
     const params = new URLSearchParams(window.location.search);
-    if (!userEditedSinceBoot && (params.get("blueprint") || params.get("template") || !saved)) {
+    if (!userEditedSinceBoot && (startBlank || params.get("blueprint") || params.get("template") || !saved)) {
       await actions.loadInitialDiagram();
       canvas.fitToDiagram();
     }

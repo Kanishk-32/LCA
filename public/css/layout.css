@@ -185,18 +185,18 @@
   padding: 0 28px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(20, 18, 34, 0.72);
+  background: rgba(17, 32, 25, 0.8);
   backdrop-filter: blur(12px);
-  color: #ffffff;
+  color: #f6f5ef;
   font-weight: 600;
   font-size: 0.94rem;
-  box-shadow: 0 0 24px rgba(139, 92, 246, 0.18);
+  box-shadow: 0 0 24px rgba(30, 117, 80, 0.22);
 }
 
 .btn-pill-cta:hover:not(:disabled) {
-  border-color: rgba(246, 178, 107, 0.6);
-  background: rgba(34, 28, 60, 0.85);
-  box-shadow: 0 0 28px rgba(246, 178, 107, 0.24), 0 0 36px rgba(139, 92, 246, 0.28);
+  border-color: rgba(183, 228, 123, 0.55);
+  background: rgba(29, 50, 38, 0.92);
+  box-shadow: 0 0 28px rgba(30, 117, 80, 0.28);
 }
 
 .hero-steps-grid {
@@ -206,7 +206,7 @@
 }
 
 .hero-preview {
-  background: rgba(14, 13, 24, 0.78);
+  background: rgba(17, 32, 25, 0.85);
   backdrop-filter: blur(14px);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -227,7 +227,7 @@
   grid-template-rows: auto 1fr auto;
   overflow: hidden;
   background:
-    radial-gradient(circle at 50% 0%, rgba(139, 92, 246, 0.12), transparent 55%),
+    radial-gradient(circle at 50% 0%, rgba(30, 117, 80, 0.16), transparent 55%),
     var(--bg-app);
 }
 
@@ -238,7 +238,7 @@
   gap: 10px;
   min-height: 54px;
   padding: 6px 12px;
-  background: rgba(14, 13, 24, 0.9);
+  background: rgba(11, 22, 16, 0.92);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
   z-index: 20;
@@ -269,6 +269,7 @@
 }
 
 .workspace {
+  position: relative;
   display: grid;
   grid-template-columns: 268px minmax(0, 1fr) 296px;
   min-height: 0;
@@ -295,7 +296,7 @@
 
 .sidebar-left,
 .sidebar-right {
-  background: rgba(14, 13, 24, 0.92);
+  background: rgba(13, 25, 19, 0.94);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -343,7 +344,7 @@
 }
 
 .checks-dock {
-  background: rgba(14, 13, 24, 0.95);
+  background: rgba(10, 20, 15, 0.96);
   border-top: 1px solid var(--border);
   z-index: 15;
 }
@@ -365,28 +366,66 @@
   }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 900px) {
   .workspace,
   .workspace.hide-left,
   .workspace.hide-right,
   .workspace.hide-left.hide-right {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
   }
 
   .sidebar-left,
   .sidebar-right {
-    max-height: 200px;
-    border: none;
-    border-bottom: 1px solid var(--border);
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: min(320px, 86vw);
+    max-height: none;
+    z-index: 25;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+
+  .sidebar-left {
+    left: 0;
+    border-right: 1px solid var(--border-strong);
+  }
+
+  .sidebar-right {
+    right: 0;
+    border-left: 1px solid var(--border-strong);
+  }
+
+  .workspace.hide-left .sidebar-left {
+    transform: translateX(-104%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .workspace.hide-right .sidebar-right {
+    transform: translateX(104%);
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .topbar-right {
+    gap: 4px;
   }
 }
 
 /* Light Mode Layout Overrides */
 :root[data-theme="light"] .landing-shell {
   background:
-    radial-gradient(ellipse 80% 55% at 50% 20%, rgba(109, 40, 217, 0.1), transparent 68%),
-    radial-gradient(circle at 18% 72%, rgba(246, 178, 107, 0.12), transparent 55%),
+    radial-gradient(ellipse 80% 55% at 50% 20%, rgba(30, 117, 80, 0.1), transparent 68%),
+    radial-gradient(circle at 18% 72%, rgba(154, 191, 99, 0.14), transparent 55%),
     var(--bg-app);
 }
 
@@ -399,18 +438,18 @@
 :root[data-theme="light"] .sidebar-left,
 :root[data-theme="light"] .sidebar-right,
 :root[data-theme="light"] .checks-dock {
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(252, 251, 247, 0.94);
 }
 
 :root[data-theme="light"] .hero-wordmark-light {
-  color: #0f172a;
+  color: #10231d;
 }
 
 :root[data-theme="light"] .btn-pill-cta {
-  background: linear-gradient(135deg, #6d28d9, #4f46e5);
-  border-color: rgba(109, 40, 217, 0.45);
-  color: #ffffff;
-  box-shadow: 0 10px 26px rgba(109, 40, 217, 0.22);
+  background: linear-gradient(135deg, #1e7550, #165b3d);
+  border-color: rgba(30, 117, 80, 0.45);
+  color: #f6f5ef;
+  box-shadow: 0 10px 26px rgba(30, 117, 80, 0.22);
 }
 
 :root[data-theme="light"] .app-shell {
@@ -490,7 +529,7 @@
   background: var(--brand-soft);
   border-color: var(--brand);
   color: var(--text-primary);
-  box-shadow: 0 0 16px rgba(139, 92, 246, 0.22);
+  box-shadow: 0 0 16px rgba(30, 117, 80, 0.26);
 }
 
 .hero-flow-node {

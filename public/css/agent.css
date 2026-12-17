@@ -259,8 +259,8 @@
 .agent-msg.is-user {
   align-self: flex-end;
   max-width: 90%;
-  background: rgba(139, 92, 246, 0.16);
-  border-color: rgba(139, 92, 246, 0.35);
+  background: rgba(30, 117, 80, 0.2);
+  border-color: rgba(183, 228, 123, 0.34);
 }
 
 .agent-msg.is-system {
@@ -388,8 +388,8 @@
 }
 
 .agent-type-pill.is-process {
-  background: rgba(139, 92, 246, 0.16);
-  color: #a78bfa;
+  background: rgba(30, 117, 80, 0.2);
+  color: #b7e47b;
 }
 
 .agent-type-pill.is-transport {

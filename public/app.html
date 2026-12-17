@@ -7,11 +7,15 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/logo-192.png" />
   <link rel="icon" type="image/png" sizes="64x64" href="/assets/logo-64.png" />
   <link rel="apple-touch-icon" href="/assets/logo-192.png" />
-  <link rel="stylesheet" href="/css/base.css?v=20261208" />
-  <link rel="stylesheet" href="/css/layout.css?v=20261206" />
-  <link rel="stylesheet" href="/css/components.css?v=20261209b" />
-  <link rel="stylesheet" href="/css/editor.css?v=20261208" />
-  <link rel="stylesheet" href="/css/agent.css?v=20261214" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/app-dist/assets/style.css" />
+  <link rel="stylesheet" href="/css/base.css?v=20261216" />
+  <link rel="stylesheet" href="/css/layout.css?v=20261216" />
+  <link rel="stylesheet" href="/css/components.css?v=20261216" />
+  <link rel="stylesheet" href="/css/editor.css?v=20261216" />
+  <link rel="stylesheet" href="/css/agent.css?v=20261216" />
   <link rel="stylesheet" href="/css/print.css?v=20261206" />
 </head>
 <body class="app-shell">
@@ -59,6 +63,7 @@
       <div class="dropdown">
         <button id="btn-more-menu" class="btn btn-sm" type="button" aria-expanded="false">⋮</button>
         <div id="more-menu" class="dropdown-menu hidden">
+          <a class="dropdown-item" href="/why-ecolens.html">Why ECO Lens</a>
           <button class="dropdown-item" id="menu-blueprints" type="button">Starting Structures</button>
           <button class="dropdown-item" id="btn-wizard" type="button">Guided Checklist</button>
           <button class="dropdown-item" id="menu-glossary" type="button">LCA Glossary</button>
@@ -102,7 +107,7 @@
           <svg id="canvas-edges-svg" class="canvas-edges-svg">
             <defs>
               <marker id="arrow-material" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#2dd4bf"></path>
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"></path>
               </marker>
               <marker id="arrow-energy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"></path>
@@ -111,7 +116,7 @@
                 <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185"></path>
               </marker>
               <marker id="arrow-preview" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"></path>
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#b7e47b"></path>
               </marker>
             </defs>
           </svg>
@@ -136,6 +141,7 @@
         <button id="btn-zoom-fit" class="btn btn-sm btn-ghost" type="button" title="Fit diagram">Fit</button>
       </div>
 
+      <div id="canvas-hud-root" class="no-print"></div>
       <section id="results-overlay" class="results-overlay hidden"></section>
     </main>
 
@@ -160,7 +166,13 @@
     <div id="checks-drawer" class="checks-drawer hidden"></div>
   </footer>
 
+  <div id="databases-modal-root" class="no-print"></div>
   <div id="toast-container"></div>
+  <script type="module" src="/app-dist/assets/workspaceAgent.js"></script>
+  <script type="module" src="/app-dist/assets/workspaceResults.js"></script>
+  <script type="module" src="/app-dist/assets/workspaceCanvasHud.js"></script>
+  <script type="module" src="/app-dist/assets/workspaceDatabases.js"></script>
+  <script type="module" src="/app-dist/assets/workspaceSidebars.js"></script>
   <script type="module" src="/js/main.js?v=20261209b"></script>
   <script>
     window.setTimeout(function () {

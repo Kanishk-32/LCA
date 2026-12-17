@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How It Works — ECO Lens</title>
+  <meta name="description" content="Step through ECO Lens's 5-stage Flow-to-Matrix LCA pipeline from functional unit definition to Leontief matrix proof." />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/logo-192.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/logo-64.png" />
+  <link rel="apple-touch-icon" href="/assets/logo-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/app-dist/assets/style.css" />
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem("ecolens_theme") === "light") {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/app-dist/assets/howItWorksPage.js"></script>
+</body>
+</html>

@@ -74,16 +74,16 @@
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #8b5cf6, #6366f1);
-  border-color: rgba(167, 139, 250, 0.5);
-  color: #ffffff;
-  box-shadow: 0 0 16px rgba(139, 92, 246, 0.26);
+  background: linear-gradient(135deg, #1e7550, #165b3d);
+  border-color: rgba(183, 228, 123, 0.35);
+  color: #f6f5ef;
+  box-shadow: 0 0 14px rgba(30, 117, 80, 0.28);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #9333ea, #6366f1);
-  border-color: rgba(246, 178, 107, 0.45);
-  box-shadow: 0 0 22px rgba(139, 92, 246, 0.42);
+  background: linear-gradient(135deg, #248a5f, #1e7550);
+  border-color: rgba(183, 228, 123, 0.65);
+  box-shadow: 0 0 18px rgba(183, 228, 123, 0.24);
 }
 
 .btn-danger {
@@ -150,7 +150,7 @@
 
 :root[data-theme="dark"] .modal-card,
 :root:not([data-theme="light"]) .modal-card {
-  background: rgba(14, 13, 24, 0.96);
+  background: rgba(13, 25, 19, 0.97);
 }
 
 .card {
@@ -166,8 +166,8 @@
 
 .card-interactive:hover {
   transform: translateY(-2px);
-  border-color: rgba(167, 139, 250, 0.45);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 20px rgba(139, 92, 246, 0.14);
+  border-color: rgba(183, 228, 123, 0.42);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 18px rgba(30, 117, 80, 0.16);
 }
 
 .template-card {
@@ -233,7 +233,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 7px 9px;
-  background: rgba(10, 9, 18, 0.85);
+  background: rgba(8, 11, 9, 0.85);
   color: var(--text-primary);
   font-size: 0.86rem;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -244,7 +244,7 @@
 .textarea:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22);
+  box-shadow: 0 0 0 3px rgba(183, 228, 123, 0.18);
 }
 
 .field-row {
@@ -443,9 +443,9 @@
   right: 18px;
   bottom: 58px;
   z-index: 120;
-  background: rgba(22, 20, 38, 0.96);
-  border: 1px solid rgba(167, 139, 250, 0.4);
-  color: #ffffff;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
   padding: 10px 14px;
   border-radius: var(--radius-md);
   font-size: 0.84rem;
@@ -488,7 +488,7 @@
 }
 
 .dropdown-item:hover {
-  background: rgba(139, 92, 246, 0.18);
+  background: var(--brand-soft);
 }
 
 @keyframes fadeUp {
@@ -587,7 +587,7 @@ button.db-source-pill:hover {
 
 button.db-source-pill.is-active {
   border-color: var(--accent);
-  background: rgba(139, 92, 246, 0.18);
+  background: var(--brand-soft);
 }
 
 .db-source-pill.is-pending {
@@ -626,7 +626,7 @@ button.db-source-pill.is-active {
 .db-detail-pane {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: rgba(12, 11, 22, 0.92);
+  background: rgba(11, 21, 16, 0.94);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -638,7 +638,7 @@ button.db-source-pill.is-active {
   flex-shrink: 0;
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
-  background: rgba(20, 18, 36, 0.75);
+  background: rgba(17, 32, 25, 0.88);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -696,7 +696,7 @@ button.db-source-pill.is-active {
 
 .db-proc-row.is-selected {
   border-color: var(--accent);
-  background: rgba(139, 92, 246, 0.16);
+  background: var(--brand-soft);
 }
 
 .db-table-wrap {
@@ -731,7 +731,7 @@ button.db-source-pill.is-active {
   color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  background: rgba(22, 20, 38, 0.98);
+  background: var(--bg-elevated);
   position: sticky;
   top: 0;
   z-index: 1;
@@ -765,6 +765,15 @@ button.db-source-pill.is-active {
     grid-template-columns: 1fr;
     grid-template-rows: 220px minmax(260px, 1fr);
   }
+}
+
+:root[data-theme="light"] .db-source-pill,
+:root[data-theme="light"] .db-stat-card {
+  background: rgba(16, 35, 29, 0.03);
+}
+
+:root[data-theme="light"] button.db-source-pill:hover {
+  background: rgba(30, 117, 80, 0.08);
 }
 
 

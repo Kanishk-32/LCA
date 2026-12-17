@@ -2,7 +2,7 @@
 
 **Transparent, Visual Flow-Based Life Cycle Assessment (LCA)**
 
-ECO Lens is a web-based Life Cycle Assessment platform where your process flow diagram *is* the mathematical model. Draw production steps, connect material, energy, and emission flows, validate mass and energy balances, and solve standards-aligned matrix LCA (`s = A⁻¹f`, `g = Bs`, `h = Cg`) with full transparency from every number back to its source.
+ECO Lens is a Life Cycle Assessment platform where your process flow diagram *is* the mathematical model. Draw production steps, connect material, energy, and emission flows, validate mass and energy balances, and solve standards-aligned matrix LCA (`s = A⁻¹f`, `g = Bs`, `h = Cg`) with full transparency from every number back to its source.
 
 - **Live Deployment:** <https://lca-gilt.vercel.app/>
 - **License:** [PolyForm Noncommercial License 1.0.0](LICENSE) *(Required Notice: Copyright (c) 2026 Kanishk-32)*
@@ -11,7 +11,9 @@ ECO Lens is a web-based Life Cycle Assessment platform where your process flow d
 
 ## Key Capabilities
 
-- **Visual Flow Canvas & Lifecycle Blueprints:** Start from `Cradle-to-Gate`, `Cradle-to-Grave`, `Gate-to-Gate`, `Circular Recycling`, `Service Operations`, or a blank canvas. Nest detailed sub-processes (`sub_diagram`), edit flow amounts inline, and auto-arrange nodes.
+- **Modern Botanical UI & Interactive Front Site:** Built with React 19, TypeScript, Tailwind CSS v4, Motion, Zustand, and Recharts (`frontend/` -> `public/app-dist/`). Features a dual-theme (**Canopy Night** dark & daylight) WebGL Earth horizon hero, interactive **Product Anatomy Explorer**, **Industry Use Cases** switcher, **Minimal Leaf Pointer** custom cursor with hover/click effects on front pages (automatically reverting to default tool cursors on the `/app.html` workspace canvas), and dedicated product/comparison pages (`/why-ecolens.html`, `/product/`, `/how-it-works/`, `/use-cases/`, `/structures/`, `/examples/`, `/methodology/`, `/learn/`, `/desktop/`).
+- **Visual Flow Canvas & Lifecycle Blueprints:** Start from `Cradle-to-Gate`, `Cradle-to-Grave`, `Gate-to-Gate`, `Circular Recycling`, `Service Operations`, or a blank canvas. Nest detailed sub-processes (`sub_diagram`), adjust movable/resizable system boundaries, navigate via the Canvas HUD minimap, edit flow amounts inline, and auto-arrange nodes.
+- **Docked LCA Planning Agent (`src/ecolens/agent`):** Plan, clarify, and assemble product LCA pipelines directly inside the workspace with optional **No-Database Mode**, process grounding checks, clarifying questions, and canvas diagram synthesis/editing.
 - **Transparent Matrix Solver (`A · B · C · f`):** Computes process scaling vectors (`s = A⁻¹f`), life cycle inventory (`g = Bs`), characterized impacts (`h = Cg`), process hotspot contributions (`C B diag(s)`), and avoided/substitution credits via negative scaling.
 - **24 Built-In Impact Methods:** Covers IPCC AR6 (`gwp100_ar6`), Environmental Footprint v3.1 (`ef_3_1.csv`), ReCiPe 2016 (`recipe_2016.csv`, `odp_recipe.csv`, `pm_formation_recipe.csv`), and CML categories (`acidification_cml.csv`, `eutrophication_cml.csv`, `pocp_cml.csv`), with optional normalization and weighting sets.
 - **Validation Without Silent Errors:** Automatic Pint physical unit conversion, explicit dimension mismatch errors (never raw-amount fallbacks), mass and energy balance checks, and missing-characterization-factor warnings so zero-scored emissions are never hidden.
@@ -25,6 +27,7 @@ ECO Lens is a web-based Life Cycle Assessment platform where your process flow d
 ### 1. Prerequisites
 - Python **3.9+** (`python3`)
 - Git
+- Node.js **18+** *(only required when modifying files inside `frontend/` and rebuilding `public/app-dist/`)*
 
 ### 2. Install & Start
 ```bash
@@ -46,14 +49,21 @@ Launch the app locally using either helper:
 
 Open **<http://127.0.0.1:8000/>** in your browser.
 
+### 3. Rebuilding the React Frontend *(after editing `frontend/`)*
+```bash
+npm --prefix frontend install
+npm --prefix frontend run typecheck
+npm --prefix frontend run build
+```
+
 ---
 
 ## How to Use ECO Lens
 
 1. **Pick a Starting Point**
-   - From the landing page (`/`), click **Start Your LCA** or **Start Cradle-to-Gate**, choose any blueprint under **Choose a Starting Structure**, open a model from **Worked Example Studies**, click **Blank Canvas**, **Resume Saved Work**, or **Import JSON**.
+   - From the landing page (`/`), click **Start Exploring**, choose any blueprint under **Choose a Starting Structure**, open a model from **Worked Example Studies**, launch the **LCA Agent**, click **Blank Canvas**, **Resume Saved Work**, or **Import JSON**.
 2. **Build & Edit Your Process Diagram (`/app.html`)**
-   - Drag or click blocks and flows from the left **Library** panel onto the canvas.
+   - Drag or click blocks and flows from the left **Library** panel onto the canvas, or ask the docked **Agent** to synthesize and refine a multi-stage pipeline.
    - Connect processes (`⇄ Connect`) to add material, energy, transport, or emission flows.
    - Click any process node or flow pill to edit amounts, units, allocation rules (`none`, `mass`, `energy`, `economic`), avoided substitution credits, formulas/parameters, data quality indicators (DQI), and citations in the right **Properties** panel.
    - Double-click a process node to model a nested internal **Sub-Process** diagram, or open **Databases** in the top bar to search background unit processes and import/solve upstream product systems.
@@ -65,11 +75,12 @@ Open **<http://127.0.0.1:8000/>** in your browser.
 
 ---
 
-## Data, Databases & Vercel Deployment Notes
+## Data, Databases, Desktop & Vercel Deployment Notes
 
-- **Starter Data Included:** `data/starter/` (units, elementary flows, 24 impact methods, grid factors, pedigree matrix, blueprints) and `data/templates/` (5 worked examples) are tracked in the repository and work immediately everywhere.
+- **Starter Data Included:** `data/starter/` (units, elementary flows, 24 impact methods, grid factors, pedigree matrix, blueprints) and `data/templates/` (worked examples) are tracked in the repository and work immediately everywhere.
 - **Local Background Archives (`data/databases/` & `data/packs/`):** Raw `.zip` and `.zolca` database archives placed in `data/databases/` are lazily indexed locally into SQLite (`data/databases/ecolens_index.sqlite`). Both `data/databases/` and `data/packs/` are excluded in [`.gitignore`](.gitignore) due to size and third-party dataset licensing.
-- **Vercel Serverless Deployment:** GitHub-triggered Vercel deployments ship with the starter library and templates out of the box (without `data/databases/` or `data/packs/`). If you have a compact SQLite pack at `data/packs/ecolens_pack.sqlite.gz` and permission to deploy it privately/directly, build it with `make pack` (or `python -m ecolens.databases.pack_builder`), then deploy it with the Vercel CLI — [`vercel.json`](vercel.json) and [`.vercelignore`](.vercelignore) include local `data/packs/` without committing it:
+- **Desktop Packaging (`desktop/`):** Cross-platform desktop packaging workflows and build configuration live under `desktop/` and `.github/workflows/`.
+- **Vercel Serverless Deployment:** GitHub-triggered Vercel deployments ship with the starter library, pre-built `public/app-dist/`, and templates out of the box (without `data/databases/` or `data/packs/`). If you have a compact SQLite pack at `data/packs/ecolens_pack.sqlite.gz` and permission to deploy it privately/directly, build it with `make pack` (or `python -m ecolens.databases.pack_builder`), then deploy it with the Vercel CLI — [`vercel.json`](vercel.json) includes local `data/packs/` without committing it:
   ```bash
   npx vercel login
   npx vercel link
@@ -86,14 +97,24 @@ Open **<http://127.0.0.1:8000/>** in your browser.
 LCA/
 ├── api/
 │   └── index.py              # FastAPI ASGI entrypoint for local server & Vercel
-├── public/                   # Frontend UI (static CDN assets + interactive workspace)
-│   ├── index.html            # Editorial landing page & interactive pipeline preview
-│   ├── app.html              # Flow-canvas editor, Database Explorer & Results workspace
-│   ├── css/                  # Design tokens, layout, components, landing & print styles
-│   ├── js/                   # Modular ES6 canvas, results, Sankey, comparison & API client
-│   └── assets/               # Landing photography assets
+├── frontend/                 # React 19 + TypeScript + Vite + Tailwind CSS v4 source
+│   └── src/
+│       ├── app/              # Workspace Zustand store & state synchronization
+│       ├── components/       # Shared UI & marketing site chrome (SiteNav, LeafCursor, Footer)
+│       ├── entries/          # Multi-page Vite entrypoints (landing, supporting pages, workspace islands)
+│       └── features/         # Hero, Product Anatomy Explorer, Agent Dock, Results Overlay, Canvas HUD
+├── public/                   # Static frontend output & workspace shell
+│   ├── index.html            # Landing page shell
+│   ├── why-ecolens.html      # Software comparison & methodology page
+│   ├── product/, how-it-works/, use-cases/, structures/, examples/, methodology/, learn/, desktop/
+│   ├── app.html              # Flow-canvas workspace shell
+│   ├── app-dist/             # Built Vite React bundles & stylesheet
+│   ├── css/                  # Workspace styles & base layout tokens
+│   ├── js/                   # Modular workspace canvas, Sankey, comparison & API integration
+│   └── assets/               # Optimized photography, Earth maps & brand icons (~3.9 MB total)
 ├── src/ecolens/              # Python LCA backend package
-│   ├── api/                  # FastAPI routers (library, calculation, analysis, databases)
+│   ├── agent/                # LCA planning agent, grounding & synthesis pipeline
+│   ├── api/                  # FastAPI routers (library, calculation, analysis, databases, agent)
 │   ├── models/               # Pydantic schemas (nodes, edges, diagrams, methods, scopes)
 │   ├── graph/                # Sub-diagram flattening, unit checks, mass/energy balances
 │   ├── engine/               # Matrix builder/solver, hotspots, scopes, Monte Carlo, sensitivity
@@ -102,10 +123,11 @@ LCA/
 ├── data/
 │   ├── starter/              # Built-in flows, units, impact methods, scopes, blueprints
 │   └── templates/            # Worked LCA example diagrams
+├── desktop/                  # Desktop app wrapper & packaging assets
 ├── docs/
 │   └── glossary.md           # In-app LCA terminology & matrix mappings
-├── scripts/                  # CLI import & openLCA benchmark utilities
-└── tests/                    # Backend, engine, API & headless browser UI test suites
+├── scripts/                  # CLI import, database pack & openLCA benchmark utilities
+└── tests/                    # Backend, engine, API & headless Chromium UI test suites
 ```
 
 ---
@@ -120,6 +142,8 @@ LCA/
 | `GET` | `/api/blueprints` | Generic starting lifecycle skeletons |
 | `GET` | `/api/templates` | Worked example LCA projects |
 | `GET` | `/api/docs/glossary` | Parsed glossary terms from `docs/glossary.md` |
+| `GET` | `/api/agent/status` | LCA planning agent readiness and active database availability |
+| `POST` | `/api/agent/suggest`, `/api/agent/turn`, `/api/agent/explain` | Multi-turn LCA pipeline planning, clarifying questions & synthesis |
 | `POST` | `/api/check` | Structure, unit conversion & mass/energy balance validation |
 | `POST` | `/api/calculate` | Full matrix solve (`A`, `B`, `C`, `f`, `s`), Scope 1/2/3 & hotspots |
 | `POST` | `/api/compare` | Side-by-side baseline vs. alternative comparison |
@@ -134,7 +158,7 @@ LCA/
 
 ---
 
-## Running Tests
+## Running Tests & Verification
 
 Install dev dependencies (`pytest`, `httpx`, `uvicorn`, `websockets`):
 
@@ -154,9 +178,10 @@ Run the end-to-end headless Chrome UI suite (requires local Google Chrome / Chro
 .venv/bin/python -m pytest tests/test_ui_browser.py -v
 ```
 
-Syntax-check all JavaScript modules:
+Verify React frontend types, production bundle, and legacy JS syntax:
 
 ```bash
+npm --prefix frontend run typecheck && npm --prefix frontend run build
 find public/js -name '*.js' -print0 | xargs -0 -n1 node --check
 ```
 

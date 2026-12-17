@@ -1,0 +1,1 @@
+const r=[.22,1,.36,1],n={expressive:.48};function o(e,i=0,t=14){return e?{}:{initial:{opacity:0,y:t},whileInView:{opacity:1,y:0},viewport:{once:!0,amount:.16},transition:{duration:n.expressive,delay:i,ease:r}}}export{r as C,o as r};
