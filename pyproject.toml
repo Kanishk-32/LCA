@@ -23,9 +23,15 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest",
+    "pytest-cov",
     "httpx",
     "uvicorn",
     "websockets",
+]
+verify = [
+    "bw2calc",
+    "bw_processing",
+    "pytest-cov",
 ]
 
 [tool.setuptools.packages.find]

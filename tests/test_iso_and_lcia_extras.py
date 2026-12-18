@@ -12,6 +12,12 @@ from ecolens.models import ProjectDiagram
 def test_iso_goal_scope_validation_and_report_compliance() -> None:
     client = TestClient(app)
     diagram = get_template("bakery").diagram.model_copy(deep=True)
+    diagram.project.intended_application = None
+    diagram.project.reasons_for_study = None
+    diagram.project.intended_audience = None
+    diagram.project.cut_off_criteria = None
+    diagram.project.assumptions_limitations = None
+    diagram.project.conclusions_recommendations = None
     diagram.project.comparative_assertion = True
     diagram.project.critical_review_type = None
 

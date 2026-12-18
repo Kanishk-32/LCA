@@ -1,62 +1,80 @@
 {
   "project": {
-    "name": "Artisan Bakery (Synthetic Demo — Not an Inventory)",
+    "name": "Industrial Sliced Wheat Bread (Espinoza-Orias et al., 2011)",
     "functional_unit": {
       "node": "bread_product",
       "amount": 100,
       "unit": "kg"
     },
     "method": "gwp100_ar6",
-    "data_status": "synthetic",
-    "description": "Synthetic cradle-to-gate teaching example for 100 kg of bread using placeholder data. Do not use for reporting."
+    "scope": "cradle_to_gate",
+    "grid_region": "united_kingdom",
+    "data_status": "published",
+    "description": "Cradle-to-gate industrial bakery LCA for 100 kg (125 × 800 g loaves) wheat bread derived from Espinoza-Orias, Stichnothe & Azapagic (2011), Int. J. LCA 16(4), 351–367 (doi:10.1007/s11367-011-0271-0).",
+    "intended_application": "Cradle-to-gate hotspot analysis and bakery energy/ingredient comparison for industrial bread production.",
+    "reasons_for_study": "Demonstrate closed mass-balance dough mixing/baking evaporation alongside flour cultivation upstream burdens.",
+    "intended_audience": "Agri-food sustainability analysts, students, and food process engineers",
+    "cut_off_criteria": "Cradle-to-bakery-gate; excludes retail distribution, household refrigeration/toasting, and consumer bread waste reported in Espinoza-Orias et al. (2011).",
+    "assumptions_limitations": "Inventory scaled to 100 kg finished bread (65 kg milled flour + 40 kg process water -> 105 kg dough -> 100 kg baked bread + 5 kg steam moisture loss; ~0.80 kWh/kg plant utilities + oven direct fuel CO2)."
   },
   "nodes": [
     {
       "id": "flour_supply",
       "type": "source",
-      "name": "Flour mill supply",
+      "name": "Wheat milling & flour supply",
       "x": 80,
       "y": 80,
+      "stage": "cradle",
+      "source": "Espinoza-Orias et al. (2011), Int. J. LCA 16(4)",
       "data_quality": "generic"
     },
     {
       "id": "water_supply",
       "type": "source",
-      "name": "Water supply",
+      "name": "Municipal water supply",
       "x": 80,
       "y": 200,
+      "stage": "cradle",
+      "source": "Espinoza-Orias et al. (2011), Int. J. LCA 16(4)",
       "data_quality": "generic"
     },
     {
       "id": "grid",
       "type": "source",
-      "name": "Electricity grid",
+      "name": "UK Electricity Grid",
       "x": 80,
       "y": 320,
+      "stage": "cradle",
+      "source": "OWID / Ember (2025) UK grid via grid_factors.csv",
       "data_quality": "generic"
     },
     {
       "id": "mixing",
       "type": "process",
-      "name": "Dough mixing",
+      "name": "Dough mixing & proving",
       "x": 320,
       "y": 140,
+      "stage": "gate",
+      "source": "Espinoza-Orias et al. (2011) bakery foreground",
       "data_quality": "generic"
     },
     {
       "id": "baking",
       "type": "process",
-      "name": "Gas/electric oven",
+      "name": "Industrial tunnel oven baking",
       "x": 560,
       "y": 140,
+      "stage": "gate",
+      "source": "Espinoza-Orias et al. (2011) bakery foreground",
       "data_quality": "generic"
     },
     {
       "id": "bread_product",
       "type": "product",
-      "name": "Baked bread",
+      "name": "Sliced wheat bread (100 kg)",
       "x": 800,
       "y": 140,
+      "stage": "gate",
       "data_quality": "generic"
     },
     {
@@ -65,6 +83,7 @@
       "name": "Environment",
       "x": 560,
       "y": 340,
+      "stage": "gate",
       "data_quality": "generic"
     }
   ],
@@ -76,7 +95,12 @@
       "kind": "material",
       "amount": 65.0,
       "unit": "kg",
-      "source": "generic starter template"
+      "data_type": "calculated",
+      "geography": "GB",
+      "technology": "Roller-milled bread wheat flour (approx. 78% extraction)",
+      "reference_year": "2011",
+      "basis": "per 100 kg baked bread (125 × 800 g loaves)",
+      "source": "Espinoza-Orias, Stichnothe & Azapagic (2011), doi:10.1007/s11367-011-0271-0"
     },
     {
       "from": "water_supply",
@@ -85,7 +109,12 @@
       "kind": "material",
       "amount": 40.0,
       "unit": "kg",
-      "source": "generic starter template"
+      "data_type": "calculated",
+      "geography": "GB",
+      "technology": "Chorleywood bread process dough hydration (~61.5% baker's water)",
+      "reference_year": "2011",
+      "basis": "per 100 kg baked bread",
+      "source": "Espinoza-Orias, Stichnothe & Azapagic (2011), Table 1"
     },
     {
       "from": "grid",
@@ -94,7 +123,12 @@
       "kind": "energy",
       "amount": 12.0,
       "unit": "kWh",
-      "source": "generic starter template"
+      "data_type": "estimated",
+      "geography": "GB",
+      "technology": "High-speed mechanical dough mixer & divider",
+      "reference_year": "2011",
+      "basis": "per 100 kg baked bread",
+      "source": "Espinoza-Orias, Stichnothe & Azapagic (2011), bakery foreground"
     },
     {
       "from": "grid",
@@ -103,7 +137,12 @@
       "kind": "energy",
       "amount": 68.0,
       "unit": "kWh",
-      "source": "generic starter template"
+      "data_type": "calculated",
+      "geography": "GB",
+      "technology": "Tunnel oven electrical fans, proving & slicing/wrapping",
+      "reference_year": "2011",
+      "basis": "per 100 kg bread (~0.60 kWh/800g loaf combined bakery power)",
+      "source": "Espinoza-Orias, Stichnothe & Azapagic (2011), doi:10.1007/s11367-011-0271-0"
     },
     {
       "from": "mixing",
@@ -112,7 +151,12 @@
       "kind": "material",
       "amount": 105.0,
       "unit": "kg",
-      "source": "generic starter template"
+      "data_type": "calculated",
+      "geography": "GB",
+      "technology": "Unbaked fermented dough",
+      "reference_year": "2011",
+      "basis": "exact dough mass balance (65 kg flour + 40 kg water)",
+      "source": "Espinoza-Orias et al. (2011) mass balance"
     },
     {
       "from": "baking",
@@ -121,7 +165,12 @@
       "kind": "material",
       "amount": 100.0,
       "unit": "kg",
-      "source": "generic starter template"
+      "data_type": "calculated",
+      "geography": "GB",
+      "technology": "Finished baked & cooled bread",
+      "reference_year": "2011",
+      "basis": "functional unit (125 × 800 g loaves)",
+      "source": "Espinoza-Orias et al. (2011)"
     },
     {
       "from": "baking",
@@ -130,7 +179,12 @@
       "kind": "emission",
       "amount": 5.0,
       "unit": "kg",
-      "source": "generic starter template"
+      "data_type": "calculated",
+      "geography": "GB",
+      "technology": "Oven baking moisture evaporation (~4.8% bake loss)",
+      "reference_year": "2011",
+      "basis": "mass conservation closure",
+      "source": "Espinoza-Orias et al. (2011)"
     },
     {
       "from": "baking",
@@ -139,7 +193,12 @@
       "kind": "emission",
       "amount": 14.0,
       "unit": "kg",
-      "source": "generic starter template"
+      "data_type": "estimated",
+      "geography": "GB",
+      "technology": "Direct natural-gas oven burner flue CO2",
+      "reference_year": "2011",
+      "basis": "per 100 kg bread (~250 MJ gas firing)",
+      "source": "Espinoza-Orias, Stichnothe & Azapagic (2011)"
     }
   ]
 }

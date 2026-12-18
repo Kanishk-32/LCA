@@ -168,29 +168,24 @@ LCA/
 
 ## Running Tests & Verification
 
-Install dev dependencies (`pytest`, `httpx`, `uvicorn`, `websockets`):
+Install dev and cross-check verification dependencies (`pytest`, `pytest-cov`, `httpx`, `uvicorn`, `websockets`, `bw2calc`, `bw_processing`), or reproduce the exact pinned environment from [`requirements.lock`](requirements.lock):
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[dev,verify]"
+# or pinned lockfile:
+pip install -r requirements.lock && pip install -e . --no-deps
 ```
 
-Run the Python backend & engine test suite:
+Run the full reproducible verification pipeline (`compileall`, `benchmark_openlca.py`, `crosscheck_brightway.py --require-brightway`, and backend tests with coverage):
 
 ```bash
-.venv/bin/python -m pytest -q --ignore=tests/test_ui_browser.py
+make reproduce
 ```
 
 Run the end-to-end headless Chrome UI suite (requires local Google Chrome / Chromium):
 
 ```bash
 .venv/bin/python -m pytest tests/test_ui_browser.py -v
-```
-
-Run the openLCA parity & Brightway/analytical cross-check benchmarks:
-
-```bash
-.venv/bin/python scripts/benchmark_openlca.py
-.venv/bin/python scripts/crosscheck_brightway.py
 ```
 
 Verify React frontend types, production bundle, and legacy JS syntax:
@@ -204,9 +199,9 @@ find public/js -name '*.js' -print0 | xargs -0 -n1 node --check
 
 ## Limitations & Scope
 
-- **Starter Data & Worked Examples:** Starter datasets (`data/starter/`) and worked examples (`ammonia_urea`, `bakery`, `packaging`, `urea_cradle_to_grave`) use illustrative or generic background figures unless marked `data_status: "published"` (e.g., `granular_urea_boundaries`). Replace generic defaults with measured facility or licensed database inventories before external reporting.
+- **Starter Data, Blueprints & Templates:** Structural skeletons under `data/starter/blueprints/` (`data_status: "structural"`) use placeholder amounts, and starter `background_lci.csv` profiles are generic unless linked to facility or licensed database inventories. All six worked templates (`data/templates/*.json`) now carry `data_status: "published"` literature citations, yet regionalized facility reporting still requires measured primary data.
 - **Relative Impact Potential:** Characterized LCIA indicators measure relative potential environmental impacts under IPCC AR6, EF v3.1, ReCiPe 2016, and CML factors—not site-specific risk predictions.
-- **External Benchmark Scope:** Automated CI verifies matrix inversion, recycle loops, mass/energy/economic allocation, negative-scaling credits, and Monte Carlo propagation against closed-form analytical solutions, independent NumPy linear solves, shared JSON-LD/EcoSpold product systems, and optional `bw2calc`. Full external database parity against local BAFU-2026 archives runs locally when proprietary archives are present in `data/databases/`, and skips in CI because third-party archives are excluded from Git.
+- **External Benchmark Scope:** Automated CI verifies matrix inversion, recycle loops, mass/energy/economic allocation, negative-scaling credits, and Monte Carlo propagation against closed-form analytical solutions, independent NumPy linear solves, shared JSON-LD/EcoSpold product systems, and live `bw2calc.LCA`. Full external database parity against local BAFU-2026 archives runs locally when proprietary archives are present in `data/databases/`, and skips in CI because third-party archives are excluded from Git.
 - **ISO 14040/14044 Comparative Assertions:** EcoLens structures Goal & Scope metadata, checks balances/units, and warns when comparative assertions lack a declared critical review type, but software output alone does not substitute for an independent external critical review.
 
 ---

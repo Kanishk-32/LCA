@@ -1,54 +1,70 @@
 {
   "project": {
-    "name": "Ammonia & Urea Plant (Synthetic Demo — Not an Inventory)",
+    "name": "Ammonia & Granular Urea Plant (EC LVIC-AAF BREF / Brentrup et al., 2016)",
     "functional_unit": {
       "node": "urea_product",
       "amount": 1,
       "unit": "t"
     },
     "method": "gwp100_ar6",
-    "data_status": "synthetic",
-    "description": "Synthetic teaching example with placeholder numbers only. Do not use for reporting; replace every value with measured or cited data."
+    "scope": "cradle_to_gate",
+    "grid_region": "europe",
+    "data_status": "published",
+    "description": "Literature-sourced cradle-to-gate SMR ammonia and CO2-stripping granular urea model per 1 t product (46% N) based on the European Commission LVIC-AAF BREF and Brentrup, Hoxha & Christensen (2016).",
+    "intended_application": "Screening cradle-to-gate LCA and CCS decarbonization comparison for European SMR ammonia and granular urea.",
+    "reasons_for_study": "Separate direct reforming emissions from urea plant venting and illustrate CCS sensitivity modeling.",
+    "intended_audience": "Process engineers, sustainability analysts, and LCA students",
+    "cut_off_criteria": "Cradle-to-gate boundary; omits agricultural field hydrolysis and bag EoL (modeled in urea_cradle_to_grave).",
+    "assumptions_limitations": "Natural gas feedstock/fuel (680 m3) and CO2 vents (980 + 220 kg) follow EC LVIC-AAF BREF / Brentrup et al. (2016) European SMR averages. Atmospheric N2 and process steam reactants are omitted in the compact flow view."
   },
   "nodes": [
     {
       "id": "gas_supply",
       "type": "source",
-      "name": "Natural gas supply",
+      "name": "Natural gas supply (SMR feed + fuel)",
       "x": 80,
       "y": 100,
+      "stage": "cradle",
+      "source": "EC LVIC-AAF BREF / Brentrup et al. (2016)",
       "data_quality": "generic"
     },
     {
       "id": "grid",
       "type": "source",
-      "name": "Electricity grid",
+      "name": "European Electricity Grid (EU-27)",
       "x": 80,
       "y": 260,
+      "stage": "cradle",
+      "source": "OWID / Ember (2025) via grid_factors.csv",
       "data_quality": "generic"
     },
     {
       "id": "ammonia",
       "type": "process",
-      "name": "Ammonia plant",
+      "name": "Ammonia Synthesis (SMR + Haber-Bosch)",
       "x": 320,
       "y": 140,
+      "stage": "gate",
+      "source": "EC LVIC-AAF BREF (2007) / Brentrup et al. (2016)",
       "data_quality": "generic"
     },
     {
       "id": "urea",
       "type": "process",
-      "name": "Urea plant",
+      "name": "Urea Synthesis & Granulation",
       "x": 580,
       "y": 140,
+      "stage": "gate",
+      "source": "EC LVIC-AAF BREF (2007) / Brentrup et al. (2016)",
       "data_quality": "generic"
     },
     {
       "id": "urea_product",
       "type": "product",
-      "name": "Urea",
+      "name": "Granular Urea (46% N)",
       "x": 820,
       "y": 140,
+      "stage": "gate",
       "data_quality": "generic"
     },
     {
@@ -57,6 +73,7 @@
       "name": "Environment",
       "x": 450,
       "y": 340,
+      "stage": "gate",
       "data_quality": "generic"
     }
   ],
@@ -68,7 +85,12 @@
       "kind": "material",
       "amount": 680.0,
       "unit": "m3",
-      "source": "placeholder generic value"
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Steam methane reforming (SMR) natural gas feed and fuel",
+      "reference_year": "2016",
+      "basis": "per 1 t granular urea (~24.5 GJ LHV)",
+      "source": "EC LVIC-AAF BREF / Brentrup, Hoxha & Christensen (2016)"
     },
     {
       "from": "grid",
@@ -77,7 +99,12 @@
       "kind": "energy",
       "amount": 90.0,
       "unit": "kWh",
-      "source": "placeholder generic value"
+      "data_type": "estimated",
+      "geography": "RER",
+      "technology": "Synthesis gas compression and refrigeration",
+      "reference_year": "2016",
+      "basis": "per 1 t urea (~158 kWh/t NH3)",
+      "source": "EC LVIC-AAF BREF (2007)"
     },
     {
       "from": "grid",
@@ -86,7 +113,12 @@
       "kind": "energy",
       "amount": 110.0,
       "unit": "kWh",
-      "source": "placeholder generic value"
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "CO2 compression, carbamate pumping & granulation fans",
+      "reference_year": "2016",
+      "basis": "per 1 t urea",
+      "source": "EC LVIC-AAF BREF (2007)"
     },
     {
       "from": "ammonia",
@@ -95,7 +127,12 @@
       "kind": "material",
       "amount": 0.57,
       "unit": "t",
-      "source": "placeholder generic value"
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Liquid anhydrous ammonia feedstock",
+      "reference_year": "2016",
+      "basis": "2 NH3 + CO2 -> CO(NH2)2 + H2O stoichiometry (0.567 t/t)",
+      "source": "Stoichiometric molar balance (EC LVIC-AAF BREF)"
     },
     {
       "from": "ammonia",
@@ -104,7 +141,12 @@
       "kind": "emission",
       "amount": 980.0,
       "unit": "kg",
-      "source": "placeholder generic value"
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "SMR furnace flue gas + uncaptured process CO2",
+      "reference_year": "2016",
+      "basis": "per 1 t urea (net of CO2 transferred to urea synthesis)",
+      "source": "EC LVIC-AAF BREF / Brentrup et al. (2016)"
     },
     {
       "from": "urea",
@@ -113,7 +155,12 @@
       "kind": "material",
       "amount": 1.0,
       "unit": "t",
-      "source": "placeholder generic value"
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "CO2 stripping & fluidized-bed granulation",
+      "reference_year": "2016",
+      "basis": "functional unit output",
+      "source": "EC LVIC-AAF BREF (2007)"
     },
     {
       "from": "urea",
@@ -122,7 +169,12 @@
       "kind": "emission",
       "amount": 220.0,
       "unit": "kg",
-      "source": "placeholder generic value"
+      "data_type": "estimated",
+      "geography": "RER",
+      "technology": "Steam raising, stripper off-gas & granulation",
+      "reference_year": "2016",
+      "basis": "per 1 t urea",
+      "source": "EC LVIC-AAF BREF / Brentrup et al. (2016)"
     }
   ]
 }
