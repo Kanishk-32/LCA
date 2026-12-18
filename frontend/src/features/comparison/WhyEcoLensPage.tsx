@@ -277,7 +277,7 @@ export function WhyEcoLensPage() {
             <div className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3 text-[11px] text-[var(--text-secondary)]">
               <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
               <span>
-                <strong>Trademarks &amp; Licensing:</strong> openLCA (GreenDelta), SimaPro (PRé Sustainability), Sphera / LCA for Experts / GaBi (Sphera), and Brightway are trademarks of their respective owners. Summaries above reflect publicly documented features as of Dec 17, 2026; capabilities depend on edition and third-party database licenses. ECO Lens itself is licensed under <span className="font-[var(--font-mono)]">PolyForm-Noncommercial-1.0.0</span>.
+                <strong>Trademarks &amp; Licensing:</strong> openLCA (GreenDelta), SimaPro (PRé Sustainability), Sphera / LCA for Experts / GaBi (Sphera), and Brightway are trademarks of their respective owners. Summaries above reflect publicly documented features checked Dec 17, 2026 (openLCA 2, SimaPro Craft/Flow, Sphera MLC, Brightway 2.5); capabilities depend on edition and third-party database licenses. EcoLens itself is licensed under <span className="font-[var(--font-mono)]">Apache-2.0</span>.
               </span>
             </div>
           </div>

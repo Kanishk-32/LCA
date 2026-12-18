@@ -104,9 +104,9 @@ export function MethodologyPage() {
               </h3>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-              ECO Lens software is open under{" "}
-              <code className="font-mono text-[var(--text-primary)]">PolyForm-Noncommercial-1.0.0</code>{" "}
-              (free for personal, research, academic, and noncommercial modeling). Proprietary third-party
+              EcoLens software is open source under the OSI-approved{" "}
+              <code className="font-mono text-[var(--text-primary)]">Apache-2.0</code> license
+              (free for personal, research, academic, and commercial modeling). Proprietary third-party
               LCI databases keep their own publisher licenses, and current macOS/Windows desktop builds
               rely on SHA-256 checksums without commercial Apple/Microsoft Authenticode signatures.
             </p>

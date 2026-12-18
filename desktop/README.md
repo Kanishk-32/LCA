@@ -1,6 +1,6 @@
-# ECO Lens Desktop (Electron)
+# EcoLens Desktop (Electron)
 
-Desktop wrapper for ECO Lens that launches the local Python FastAPI LCA engine (`api.index:app`) on an ephemeral `127.0.0.1` port and renders the full flow workspace cleanly with access to local `data/databases/` and `data/packs/` archives.
+Desktop wrapper for EcoLens that launches the local Python FastAPI LCA engine (`api.index:app`) on an ephemeral `127.0.0.1` port and renders the full flow workspace cleanly with access to local `data/databases/` and `data/packs/` archives.
 
 ## Prerequisites
 
@@ -61,4 +61,4 @@ npm run build:win:full                 # builds EcoLensBackend.exe + EcoLens-2.0
   Confirm the output matches the corresponding line in `SHA256SUMS-win.txt`.
 - **SmartScreen / Authenticode status:** Releases are currently unsigned (`asInvoker` and SHA-256 checksums verify integrity, not publisher identity, so Windows SmartScreen may still show *"Unknown Publisher"* until a trusted CA Authenticode certificate is configured in CI for `EcoLensBackend.exe`, `EcoLens.exe`, and `EcoLens-2.0.0-win-x64.exe` with an RFC 3161 timestamp).
 - **Microsoft Defender False-Positive Review:** If Defender flags an unsigned release, submit the installer or release URL through the [Microsoft Security Intelligence file submission portal](https://www.microsoft.com/en-us/wdsi/filesubmission) (software developer route) noting that EcoLens is an Electron desktop wrapper around a bundled Python/FastAPI engine.
-- **License & SignPath Note:** EcoLens uses `PolyForm-Noncommercial-1.0.0`, which is not an OSI-approved license; confirm eligibility directly with SignPath Foundation before relying on free OSS signing, and do not add placeholder signing secrets to the repo.
+- **License & SignPath Note:** EcoLens uses the OSI-approved `Apache-2.0` license; confirm eligibility and program terms directly with SignPath Foundation before relying on free OSS signing, and do not add placeholder signing secrets to the repo.

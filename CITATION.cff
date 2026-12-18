@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+title: "EcoLens: Visual Flow-Based Life Cycle Assessment Platform"
+message: "If you use EcoLens in academic research, benchmarks, or teaching, please cite it using this metadata."
+type: software
+authors:
+  - alias: "Kanishk-32"
+    name: "Kanishk Gupta"
+repository-code: "https://github.com/Kanishk-32/LCA"
+url: "https://lca-gilt.vercel.app/"
+license: Apache-2.0
+version: "2.0.0"
+date-released: "2026-12-17"
+keywords:
+  - life cycle assessment
+  - lca
+  - leontief matrix
+  - industrial ecology
+  - sustainability
+  - openlca
+  - brightway
+  - iso-14040
+abstract: >-
+  EcoLens is an open-source, flow-diagram Life Cycle Assessment platform
+  where visual process networks compile directly into Leontief technology,
+  biosphere, and characterization matrices (s = A^-1 f, g = Bs, h = Cg) with
+  Pint dimensional verification, Scope 1/2/3 breakdown, Pedigree DQI
+  uncertainty, Monte Carlo propagation, and an offline confirmation-gated
+  LCA planning agent.

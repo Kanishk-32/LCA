@@ -4,7 +4,7 @@
   "private": true,
   "description": "EcoLens desktop application wrapping the FastAPI matrix LCA engine and interactive canvas.",
   "main": "main.js",
-  "license": "PolyForm-Noncommercial-1.0.0",
+  "license": "Apache-2.0",
   "scripts": {
     "start": "node launch.js",
     "dev": "ECOLENS_DESKTOP_DEV=1 node launch.js",

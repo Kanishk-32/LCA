@@ -30,6 +30,9 @@ jobs:
       - name: Run openLCA shared parity benchmark
         run: python scripts/benchmark_openlca.py
 
+      - name: Run Brightway & reference cross-check suite
+        run: python scripts/crosscheck_brightway.py
+
   frontend-ui:
     runs-on: ubuntu-latest
     steps:
