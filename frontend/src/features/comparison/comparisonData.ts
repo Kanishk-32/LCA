@@ -29,7 +29,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
     simapro: "Inventory trees in Craft + SimaPro Flow web interface",
     sphera: "Graphical plans & flow diagrams (desktop & cloud)",
     brightway: "Python API (bw2data / bw2calc) & notebooks (CLI/code-first)",
-    detail: "Each platform targets a different workflow: visual flow graphs (ECO Lens, openLCA 2, Sphera), tree/cloud UI (SimaPro), or programmable Python (Brightway 2.5).",
+    detail: "Each platform targets a different workflow: visual flow graphs (EcoLens, openLCA 2, Sphera), tree/cloud UI (SimaPro), or programmable Python (Brightway 2.5).",
   },
   {
     id: "guided_agent",
@@ -40,7 +40,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
     simapro: "AI Model Builder in SimaPro Cloud (private workspace drafts)",
     sphera: "Parameterized scenario models & managed templates",
     brightway: "Custom Python automation scripts",
-    detail: "ECO Lens includes an offline deterministic planner with optional LLM fallback, while SimaPro Cloud provides an integrated AI Model Builder.",
+    detail: "EcoLens includes an offline deterministic planner with optional LLM fallback, while SimaPro Cloud provides an integrated AI Model Builder.",
   },
   {
     id: "matrix_math",
@@ -62,7 +62,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
     simapro: "Model checks plus Share & Collect review workflows",
     sphera: "Balance & scenario diagnostics",
     brightway: "User-defined Python tests & schema validation",
-    detail: "ECO Lens automatically blocks unit mismatches and surfaces balance, double-counting, and characterization warnings.",
+    detail: "EcoLens automatically blocks unit mismatches and surfaces balance, double-counting, and characterization warnings.",
   },
   {
     id: "uncertainty",
@@ -73,7 +73,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
     simapro: "Monte Carlo simulation & uncertainty analysis",
     sphera: "Monte Carlo & parameter sensitivity analysis",
     brightway: "Fast sparse Monte Carlo & datapackage propagation",
-    detail: "Standard matrix tools all support Monte Carlo uncertainty propagation; ECO Lens also checks for overlapping recycling credits.",
+    detail: "Standard matrix tools all support Monte Carlo uncertainty propagation; EcoLens also checks for overlapping recycling credits.",
   },
   {
     id: "formats",
@@ -84,13 +84,13 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
     simapro: "SimaPro CSV & licensed ecoinvent system models",
     sphera: "Managed LCA Content (MLC) & standard exchange formats",
     brightway: "ecoinvent, datapackages & Python importers (bw2io)",
-    detail: "ECO Lens imports openLCA JSON-LD and EcoSpold v1 archives and exports valid openLCA JSON-LD and CSV.",
+    detail: "EcoLens imports openLCA JSON-LD and EcoSpold v1 archives and exports valid openLCA JSON-LD and CSV.",
   },
   {
     id: "deployment",
     dimension: "Deployment & License",
     category: "ecosystem",
-    ecolens: "Web + macOS/Windows Desktop; PolyForm-Noncommercial-1.0.0",
+    ecolens: "Web + macOS/Windows Desktop; Apache-2.0 (OSI open source)",
     openlca: "Desktop + IPC / Collaboration Server; MPL 2.0 (free open source)",
     simapro: "Desktop (Craft) & Cloud; commercial & academic licenses",
     sphera: "Desktop & SpheraCloud; commercial enterprise licensing",

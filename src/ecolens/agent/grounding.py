@@ -284,7 +284,7 @@ def fetch_wikipedia_grounding(term: str) -> Optional[dict[str, Any]]:
     if not clean or len(clean) > 80:
         return None
     url = f"https://en.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(clean)}"
-    req = urllib.request.Request(url, headers={"User-Agent": "EcoLens-LCA/0.1 (noncommercial)"})
+    req = urllib.request.Request(url, headers={"User-Agent": "EcoLens-LCA/2.0 (Apache-2.0)"})
     try:
         with urllib.request.urlopen(req, timeout=1.5) as resp:
             if resp.status != 200:

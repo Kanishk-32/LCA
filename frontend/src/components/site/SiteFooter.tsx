@@ -11,15 +11,15 @@ export function SiteFooter({
             href="/index.html"
             className="inline-flex items-center gap-2.5 font-[var(--font-display)] text-sm font-bold text-[var(--text-primary)]"
           >
-            <img src="/assets/logo-64.png" alt="ECO Lens" className="h-6 w-6 rounded-md" />
-            <span>ECO Lens</span>
+            <img src="/assets/logo-64.png" alt="EcoLens" className="h-6 w-6 rounded-md" />
+            <span>EcoLens</span>
           </a>
           <p className="max-w-sm text-xs leading-relaxed">
             Visual Life Cycle Assessment platform pairing node-and-edge process modeling, indexed
             EcoSpold &amp; openLCA databases, inspectable Leontief matrix math, and a guided LCA Agent.
           </p>
           <p className="font-mono text-[11px] text-[var(--text-muted)]">
-            PolyForm Noncommercial License 1.0.0 · Stateless Workspace &amp; Local Desktop
+            Apache License 2.0 (Apache-2.0) · Stateless Workspace &amp; Local Desktop
           </p>
         </div>
 

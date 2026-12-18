@@ -5,8 +5,8 @@
 | **Document type** | Implementation specification |
 | **Target repo** | `Kanishk-32/LCA` (EcoLens) |
 | **Feature name** | **LCA Agent** ("Universal Pipeline Planner & Guided LCA Builder") |
-| **Status** | Proposed. Items marked **[EXISTS]** are verified in the codebase. Items marked **[NEW]** are to be built. |
-| **Licence note** | The repo is under *PolyForm Noncommercial 1.0.0*. Do not change the licence. |
+| **Status** | Implemented (`v2.0`). All core phases (`P1`–`P8`) are active in `src/ecolens/agent/` and tested offline/CI. |
+| **Licence note** | Open source under **Apache License 2.0 (`Apache-2.0`)**. See `LICENSE`. |
 
 ---
 
@@ -18,7 +18,7 @@
    - **Do not modify the LCA solver or matrix maths** (`src/ecolens/engine/solver.py`, `matrices.py`). The agent *builds valid inputs (`ProjectDiagram`)* for the existing engine; it never re-implements calculation.
    - **Never require a database hit to build a valid pipeline.** Whether a product is absent from the database *or* the user explicitly forbids using database data (`data_mode = "no_database"`), the agent must plan the lifecycle stages, ask relevant foreground questions, construct the editable `ProjectDiagram`, and calculate using user + starter physics/stoichiometry/grid factors.
    - **Do not invent hidden numeric emissions.** Every numeric value placed in a diagram must carry an explicit `source` and `data_type` provenance (Section 8.2).
-   - Keep the existing stack: Python 3.9+ / FastAPI / Pydantic backend, plain ES-module JavaScript frontend (no framework, no bundler), existing CSS variables.
+   - Keep the existing stack: Python 3.9+ / FastAPI / Pydantic backend, ES-module workspace scripts (`public/js/`) paired with React 19 / TypeScript / Tailwind CSS v4 (`frontend/src/` -> `public/app-dist/`) UI islands and landing site.
    - New backend modules live in `src/ecolens/agent/`; new routes in `src/ecolens/api/routes_agent.py`, registered in `api/index.py` alongside the existing routers.
    - New config settings belong in `src/ecolens/config.py` and `.env.example` (no hardcoded magic constants scattered across modules).
    - Every new Python function needs type hints; every new endpoint needs pytest coverage in `tests/`; the existing test suite must remain green.
@@ -516,15 +516,15 @@ public/css/agent.css  # Styled with existing dark/emerald CSS variables
 
 | Phase | Scope | Verification Gate |
 |---|---|---|
-| **P0 Recon** | Confirm open decisions (Section 16); commit/push existing repo fixes (user action); verify baseline pytest (`73+5 passed`). | Baseline tests green |
-| **P1 Schemas, Archetypes & Supplements** | Add `src/ecolens/agent/schemas.py`, `data/agent/archetypes/*.json` (8 domains), 2 playbooks, `strings/en.json`, `flows_agent.csv`/`background_lci_agent.csv` loaders in `library.py`. | Archetype/playbook & CSV loader tests pass |
-| **P2 Planner, Calc & Resolver** | Build `planner.py` (DB-independent stage planner), `tools.py`, `calc.py`, `dbmatch.py` (skipped in `no_database`), `resolver.py`. | Novel non-DB planning, `no_database` isolation, calc & ranking tests pass |
-| **P3 Structure Builder, Repair & QA** | Build `structure.py` (generic builder + live stage modifiers + user-canvas re-sync), `builder.py`, `repair.py` (all 23 codes), `qa.py` (`no_database`-aware `G-XCHECK`/`G-BACKGROUND`). | Non-DB + `no_database` + PE + gold build, repair & solve |
-| **P4 Orchestrator & Agent API** | Build `orchestrator.py`, `questions.py`, `explain.py`, `routes_agent.py`; register router in `api/index.py`. | End-to-end API tests pass in `none` mode |
-| **P5 Frontend Docked Panel** | Build `public/js/agent/*`, `public/css/agent.css`, hook `app.html` (`topbar.js`/`main.js`) & `index.html` CTA. | Headless Chrome UI E2E passes |
-| **P6 Optional LLM Layer** | Build `llm/*` (`none|gemini|openai|anthropic`) for arbitrary product planning/questioning/polishing with strict Pydantic validation & fallback. | All tests pass with LLM & deterministic fallback |
-| **P7 Compare, Session I/O & Report** | Scenario cloning/diff, `/api/compare` integration, `/api/report` `agent` block, session export/import. | Comparison + report E2E tests pass |
-| **P8 Hardening, Docs & Desktop Build** | Security audit, `docs/agent.md`, update `.env.example`, verify Vercel serverless & PyInstaller `.dmg` bundle. | Full test suite + packaged backend smoke pass |
+| **P0 Recon** | Confirm open decisions (Section 16); verify baseline pytest (`73+5 passed`). | Baseline tests green (`Implemented`) |
+| **P1 Schemas, Archetypes & Supplements** | Add `src/ecolens/agent/schemas.py`, `data/agent/archetypes/*.json` (8 domains), playbooks, `strings/en.json`, and flow/LCI loaders in `library.py`. | Archetype/playbook & CSV loader tests pass (`Implemented`) |
+| **P2 Planner, Calc & Resolver** | Build `planner.py` (DB-independent stage planner), `tools.py`, `calc.py`, `dbmatch.py` (skipped in `no_database`), `resolver.py`. | Novel non-DB planning, `no_database` isolation, calc & ranking tests pass (`Implemented`) |
+| **P3 Structure Builder, Repair & QA** | Build `structure.py` (generic builder + live stage modifiers + user-canvas re-sync), `builder.py`, `repair.py`, `qa.py` (`no_database`-aware checks). | Non-DB + `no_database` + PE + gold + PV build, repair & solve (`Implemented`) |
+| **P4 Orchestrator & Agent API** | Build `orchestrator.py`, `questions.py`, `explain.py`, `routes_agent.py`; register router in `api/index.py`. | End-to-end API tests pass in `none` mode (`Implemented`) |
+| **P5 Frontend Docked Panel** | Build React/TS `AgentDock` (`frontend/src/features/agent/`) & workspace hooks (`public/js/agent/`), wired to `/app.html` & landing CTA. | Headless Chrome UI E2E passes (`Implemented`) |
+| **P6 Optional LLM Layer** | Build `llm/*` (`none|gemini|openai|anthropic`) for arbitrary product planning/questioning/polishing with strict Pydantic validation & fallback. | All tests pass with LLM & deterministic fallback (`Implemented`) |
+| **P7 Compare, Session I/O & Report** | Scenario cloning/diff, `/api/compare` integration, 15-section `/api/report`, session export/import. | Comparison + report E2E tests pass (`Implemented`) |
+| **P8 Hardening, Docs & Desktop Build** | Security audit, `.env.example`, Vercel serverless & Electron/PyInstaller builds (`macOS` & `Windows`). | Full test suite + packaged backend smoke pass (`Implemented`) |
 
 ---
 

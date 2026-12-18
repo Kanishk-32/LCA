@@ -8,6 +8,10 @@ version = "2.0.0"
 description = "Visual, flow-based Life Cycle Assessment (LCA) platform"
 readme = "README.md"
 license = { file = "LICENSE" }
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+]
 requires-python = ">=3.9"
 dependencies = [
     "fastapi",
