@@ -21,14 +21,19 @@ EcoLens keeps all runtime factors external in CSV/JSON/database files and record
 
 ## 2. Templates and Blueprints (`data/templates/`, `data/starter/blueprints/`)
 
+- **Status taxonomy (`project.data_status`):**
+  - `published`: All numeric flow values are copied verbatim from a publicly accessible cited table and independently verified in [`docs/citation_audit.md`](citation_audit.md).
+  - `derived`: Adapted, scaled, combined, or calculated from published literature/IPCC equations, or transcribed from a paywalled table whose cells await full-text owner verification (see [`docs/citation_audit.md`](citation_audit.md)).
+  - `synthetic`: Illustrative teaching or placeholder fixture; triggers a validation info notice (`synthetic_demo_data`).
+  - `structural`: Boundary skeleton with placeholder quantities; replace every flow before reporting.
 - **Blueprints (`data/starter/blueprints/*.json`):** Structural starting skeletons (`data_status: "structural"`). Their amounts are generic placeholders so live validation and mass balances run immediately; replace every flow with measured or database-backed values before reporting.
-- **Worked Case-Study Templates (`data/templates/*.json`):** All six worked templates carry `data_status: "published"` with per-flow literature citations, geographies, and reference years:
-  - `granular_urea_boundaries`: Granular urea manufacturing foreground & background boundaries from Masjedi et al. (2024), *Sci. Total Environ.*, `doi:10.1016/j.scitotenv.2023.168225` Table 1 (regression-tested against published totals).
-  - `solar_pv_india_2024`: 1 m² mono-crystalline silicon PV module in India from Singh, Dhal & Powar (2024), *J. Environ. Manage.* 366, `121755` (Tables 3, 4 & 9, including 25-year lifetime generation parameters and water unit/area audit checks).
-  - `ammonia_urea`: European SMR ammonia + CO2-stripping urea per 1 t urea from EC LVIC-AAF BREF (2007) and Brentrup, Hoxha & Christensen (2016).
+- **Worked Case-Study Templates (`data/templates/*.json`):** All six worked templates carry `data_status: "derived"` with per-flow literature citations, geographies, and reference years (see [`docs/citation_audit.md`](citation_audit.md) for the exact per-flow audit):
+  - `granular_urea_boundaries`: Granular urea manufacturing foreground & background boundaries from Masjedi et al. (2024), *Sci. Total Environ.* 908, `168225`, `doi:10.1016/j.scitotenv.2023.168225` Table 1 (marked `derived` because full-text Table 1 cells sit behind an Elsevier paywall).
+  - `solar_pv_india_2024`: 1 m² mono-crystalline silicon PV module in India derived from Singh, Dhar & Powar (2024), *J. Environ. Manage.* 366, `121755` (`doi:10.1016/j.jenvman.2024.121755`, Tables 3, 4 & 9, including 25-year lifetime generation parameters and water unit/area audit checks, plus IEA PVPS Task 12 screen estimates; marked `derived` due to paywalled full-text tables and supplementary estimates).
+  - `ammonia_urea`: European SMR ammonia + CO2-stripping urea per 1 t urea adapted from EC LVIC-AAF BREF (2007) and Brentrup, Hoxha & Christensen (2016).
   - `urea_cradle_to_grave`: Full Scope 1/2/3 mineral urea lifecycle combining Brentrup et al. (2016) production with IPCC (2006/2019) Vol. 4 Ch. 11 agricultural soil hydrolysis & N2O/NH3 emissions.
   - `bakery`: 100 kg industrial sliced wheat bread derived from Espinoza-Orias, Stichnothe & Azapagic (2011), *Int. J. LCA* 16(4), `doi:10.1007/s11367-011-0271-0`.
-  - `packaging`: 1 t recycled corrugated cardboard boxes from FEFCO & Cepi ContainerBoard (2022), *European Database for Corrugated Board Life Cycle Studies*.
+  - `packaging`: 1 t recycled corrugated cardboard boxes adapted from FEFCO & Cepi ContainerBoard (2022), *European Database for Corrugated Board Life Cycle Studies*.
 - Templates and blueprints declare `project.data_status` explicitly so the UI and audits never guess provenance from free text alone.
 
 ### Reproducibility & Cross-Tool Verification

@@ -322,7 +322,7 @@ def evaluate_interaction(
         return GroundingDecision(
             kind="greeting",
             reply=(
-                "Hello! I'm the ECO Lens LCA Agent. Tell me a real product, material, energy carrier, or industrial process "
+                "Hello! I'm the EcoLens LCA Agent. Tell me a real product, material, energy carrier, or industrial process "
                 "you want to model (for example: '1 kg CEM I cement', '1 m2 solar PV panel', '1 kg coffee roasting', or "
                 "'1 kg gold mining'), or ask any Life Cycle Assessment question (like 'What is functional unit?').\n\n"
                 "Tip: Use Hybrid mode to link your 44 indexed databases, or No Database mode to model strictly from your own inputs."

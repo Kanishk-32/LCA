@@ -16,7 +16,7 @@ export function ProductPage() {
         active="product"
         eyebrow="Product Architecture"
         title="Model, calculate, and inspect every environmental flow."
-        description="ECO Lens connects a visual node-and-boundary canvas, indexed EcoSpold v1 & openLCA databases, a 5-step Guided LCA Agent, and deterministic Leontief matrix math in one unified engineering environment."
+        description="EcoLens connects a visual node-and-boundary canvas, indexed EcoSpold v1 & openLCA databases, a 5-step Guided LCA Agent, and deterministic Leontief matrix math in one unified engineering environment."
         imageSrc="/assets/hero-supply.jpg"
         imageAlt="Connected process and supply chain operations"
         actions={
@@ -117,7 +117,7 @@ export function ProductPage() {
             <Card elevated className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h3 className="font-[var(--font-display)] text-lg font-bold">
-                  Compare ECO Lens side-by-side with openLCA, SimaPro &amp; Brightway
+                  Compare EcoLens side-by-side with openLCA, SimaPro &amp; Brightway
                 </h3>
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">
                   Explore honest workflow, database, and licensing trade-offs in our comparison matrix.
@@ -125,7 +125,7 @@ export function ProductPage() {
               </div>
               <a href="/why-ecolens.html">
                 <Button variant="lime" size="md">
-                  <span>Read Why ECO Lens</span>
+                  <span>Read Why EcoLens</span>
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </a>

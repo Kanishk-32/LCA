@@ -166,7 +166,7 @@ export const WORKFLOW_STAGES: WorkflowStageDetail[] = [
     ],
     ecolensChecks: [
       "Verifies matrix invertibility and unit consistency prior to numerical solve",
-      "Parity-checked against reference openLCA product system benchmarks",
+      "Cross-checked against closed-form analytical solves and Brightway (bw2calc) matrices",
     ],
     output: "Exact scaling factors s, total inventory g, and impact vector h",
   },
@@ -282,7 +282,7 @@ export const USE_CASE_DETAILS: UseCaseDetail[] = [
       "Teach and audit Leontief LCA math without opaque wrappers: view matrix A, scaling vector s = A⁻¹f, Pint unit checks, pedigree uncertainty distributions, and JSON-LD exports.",
     questions: [
       "How does foreground measurement uncertainty propagate via Monte Carlo sampling?",
-      "Can students inspect exact unit conversions and openLCA export parity?",
+      "Can students inspect exact unit conversions and openLCA JSON-LD exports?",
     ],
     typicalInputs: ["Formula parameters (e.g. efficiency, yield)", "Pedigree DQI matrix ratings", "Custom elementary flows", "Monte Carlo trial count (N)"],
     recommendedBlueprint: "cradle_to_grave",

@@ -17,7 +17,7 @@ export function HowItWorksPage() {
       <PageHero
         active="how-it-works"
         eyebrow="Flow-to-Matrix Pipeline"
-        title="How ECO Lens turns product graphs into verified impacts."
+        title="How EcoLens turns product graphs into verified impacts."
         description="Every visual node and edge maps deterministically to standard ISO 14040/14044 Leontief matrix math—with explicit user control over boundaries, unit validation, and assumption provenance."
         imageSrc="/assets/hero-renewable.jpg"
         imageAlt="Solar and wind generation systems"

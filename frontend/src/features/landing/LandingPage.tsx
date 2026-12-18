@@ -88,7 +88,8 @@ function createBlankDiagram(defaultMethodId = "gwp100_ar6", defaultUnit = "kg"):
 
 function dataStatusText(status?: string): string | null {
   const map: Record<string, string> = {
-    published: "Published source",
+    published: "Published source (verbatim)",
+    derived: "Derived from literature",
     synthetic: "Synthetic demo",
     structural: "Structural scaffold",
   };
@@ -278,8 +279,8 @@ export function LandingPage() {
 
   const dmgUrl = config?.desktop_dmg_url || "";
   const winUrl = config?.desktop_win_url || "";
-  const dmgFile = config?.desktop_dmg_filename || "EcoLens-2.0.0-arm64.dmg";
-  const winFile = config?.desktop_win_filename || "EcoLens-2.0.0-win-x64.exe";
+  const dmgFile = config?.desktop_dmg_filename || "EcoLens-2.0.2-arm64.dmg";
+  const winFile = config?.desktop_win_filename || "EcoLens-2.0.2-win-x64.exe";
 
   return (
     <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)] overflow-x-clip">
@@ -661,10 +662,10 @@ export function LandingPage() {
             <div className="lg:col-span-6 space-y-4">
               <Badge tone="emerald">Desktop Application</Badge>
               <h2 className="font-[var(--font-display)] text-3xl font-extrabold sm:text-4xl">
-                Install ECO Lens on macOS &amp; Windows
+                Install EcoLens on macOS &amp; Windows
               </h2>
               <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                Run ECO Lens locally inside Electron with an embedded Python matrix solver and dedicated local storage for full EcoSpold v1 &amp; openLCA databases.
+                Run EcoLens locally inside Electron with an embedded Python matrix solver and dedicated local storage for full EcoSpold v1 &amp; openLCA databases.
               </p>
 
               <div className="flex flex-wrap gap-3 pt-1">
@@ -811,7 +812,7 @@ export function LandingPage() {
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Button id="btn-cta-start" variant="lime" size="lg" onClick={launchPrimaryBlueprint}>
-              Launch ECO Lens →
+              Launch EcoLens →
             </Button>
             {!isDesktopApp && dmgUrl && (
               <a id="btn-cta-dmg" href={dmgUrl} download={dmgFile}>

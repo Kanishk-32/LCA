@@ -53,7 +53,7 @@ def test_api_endpoints_end_to_end() -> None:
     } <= template_ids
 
     statuses = {t["id"]: t["data_status"] for t in templates}
-    for published_id in (
+    for derived_id in (
         "ammonia_urea",
         "bakery",
         "granular_urea_boundaries",
@@ -61,7 +61,7 @@ def test_api_endpoints_end_to_end() -> None:
         "solar_pv_india_2024",
         "urea_cradle_to_grave",
     ):
-        assert statuses[published_id] == "published", statuses[published_id]
+        assert statuses[derived_id] == "derived", statuses[derived_id]
 
     for tmpl in templates:
         diagram = tmpl["diagram"]

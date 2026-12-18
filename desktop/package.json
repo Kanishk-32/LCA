@@ -1,6 +1,6 @@
 {
   "name": "ecolens-desktop",
-  "version": "2.0.0",
+  "version": "2.0.2",
   "private": true,
   "description": "EcoLens desktop application wrapping the FastAPI matrix LCA engine and interactive canvas.",
   "main": "main.js",

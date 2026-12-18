@@ -9,13 +9,13 @@
     "method": "gwp100_ar6",
     "scope": "cradle_to_gate",
     "grid_region": "india",
-    "data_status": "published",
-    "description": "Cradle-to-gate Life Cycle Inventory of a 1 m2 mono-crystalline silicon photovoltaic module in India transcribed from Singh, Dhal & Powar (2024), Journal of Environmental Management 366, 121755 (Table 4 / Table 9: 219 kg CO2 eq/m2; Table 3 lifetime generation: 1,700 kWh/m2/yr × 0.195 × 0.75 active area × 0.80 PR × 25 yr = 4,972.5 kWh/m2, ~44.1 g CO2 eq/kWh).",
+    "data_status": "derived",
+    "description": "Cradle-to-gate Life Cycle Inventory of a 1 m2 mono-crystalline silicon photovoltaic module in India derived from Singh, Dhar & Powar (2024), Journal of Environmental Management 366, 121755 (doi:10.1016/j.jenvman.2024.121755; Table 4 / Table 9: 219 kg CO2 eq/m2; Table 3 lifetime generation: 1,700 kWh/m2/yr × 0.195 × 0.75 active area × 0.80 PR × 25 yr = 4,972.5 kWh/m2, ~44.1 g CO2 eq/kWh), supplemented with IEA PVPS Task 12 screen estimates for silver paste and junction box.",
     "intended_application": "Educational & screening life cycle assessment of Indian crystalline silicon solar PV manufacturing",
     "reasons_for_study": "Identify manufacturing hotspots (wafer/cell energy, solar glass, aluminium frame) and prevent unit/area calculation errors",
     "intended_audience": "Engineering students, LCA analysts, and solar manufacturing sustainability teams",
     "cut_off_criteria": "Cradle-to-gate boundary; excludes transport, installation, O&M, and end-of-life recycling unless switched to cradle-to-grave.",
-    "assumptions_limitations": "Inventory flows follow Singh et al. (2024) Table 4 per 1 m2 module (tap water = 5.03 kg, not 503 kg). Active cell area factor = 0.75 and PR = 0.80 for per-kWh manufacturing intensity (4,972.5 kWh/m2 over 25 years). Upstream material proxies use EcoLens starter background LCI unless linked to ecoinvent/BAFU."
+    "assumptions_limitations": "Inventory flows follow Singh, Dhar & Powar (2024) Table 4 per 1 m2 module (tap water = 5.03 kg, not 503 kg) with supplementary IEA PVPS Task 12 screen estimates for silver_paste (0.015 kg) and junction_box_cables (0.25 kg). Table 3/4/9 publisher cells are paywalled and awaiting full-text PDF verification (see docs/citation_audit.md). Active cell area factor = 0.75 and PR = 0.80 for per-kWh manufacturing intensity (4,972.5 kWh/m2 over 25 years)."
   },
   "parameters": [
     { "name": "EFFICIENCY", "value": 0.195, "unit": "item", "description": "Mono-Si module efficiency (19.5%, Singh et al. 2024 Table 3)" },

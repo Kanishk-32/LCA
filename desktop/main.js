@@ -309,7 +309,7 @@ function buildAppMenu(baseUrl) {
       label: "Help",
       submenu: [
         {
-          label: "ECO Lens Web Deployment",
+          label: "EcoLens Web Deployment",
           click: () => shell.openExternal("https://lca-gilt.vercel.app/"),
         },
       ],

@@ -4,6 +4,8 @@ All notable changes to EcoLens are documented in this file.
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-18
+
 ### Changed & Added
 - Switched repository license to OSI-approved **Apache License 2.0 (`Apache-2.0`)** across `LICENSE`, `pyproject.toml`, `desktop/`, `frontend/`, `README.md`, and `docs/`.
 - Added `scripts/crosscheck_brightway.py` (with `--require-brightway`) and `tests/test_crosscheck_brightway.py` verifying urea chain, closed-loop carbamate recycling, multi-output refinery allocation (mass/energy/economic), avoided-burden negative scaling credits, SI unit/Scope 1+2+3 additivity, and Monte Carlo convergence against closed-form analytical solutions, independent NumPy matrix solves, and live `bw2calc.LCA` (`[verify]` optional extra; wired into `.github/workflows/ci.yml`).

@@ -9,13 +9,13 @@
     "method": "gwp100_ar6",
     "scope": "cradle_to_grave",
     "grid_region": "europe",
-    "data_status": "published",
+    "data_status": "derived",
     "description": "Cradle-to-grave LCA (GHG Scope 1/2/3) for 1 t granular urea (46% N) combining Fertilizers Europe / Brentrup et al. (2016) production LCI with IPCC (2006/2019) Vol. 4 Ch. 11 agricultural soil CO2 hydrolysis (733 kg CO2/t) and N2O emission factors.",
     "intended_application": "Full cradle-to-grave GHG Scope 1/2/3 attribution and blue-ammonia CCS scenario modeling for mineral urea.",
     "reasons_for_study": "Demonstrate how agricultural field CO2 hydrolysis and N2O dominate full lifecycle climate impact compared to factory-gate emissions.",
     "intended_audience": "Agronomy teams, fertilizer decarbonization analysts, and LCA practitioners",
     "cut_off_criteria": "Includes upstream natural gas & power, ammonia/urea plant, agricultural soil application, and woven bag EoL.",
-    "assumptions_limitations": "Soil emissions follow IPCC Tier 1 defaults (CO2 hydrolysis = 0.20 t C/t urea × 44/12 = 733 kg CO2/t; direct N2O EF1 = 1% of 460 kg N × 44/28 = 7.23 kg N2O/t). Site-specific soil pH, climate, and urease inhibitors require Tier 2/3 replacement."
+    "assumptions_limitations": "Combines adapted manufacturing inputs (EC LVIC-AAF BREF / Brentrup et al., 2016) with IPCC Tier 1 defaults (CO2 hydrolysis = 0.20 t C/t urea × 44/12 = 733.3 kg CO2/t, rounded to 733.0; direct N2O EF1 = 1% of 460 kg N × 44/28 = 7.23 kg N2O/t, rounded to 7.2; see docs/citation_audit.md). Replace with Tier 2/3 facility and soil parameters for reporting."
   },
   "nodes": [
     {

@@ -1,11 +1,14 @@
-"""Benchmark EcoLens matrix/LCIA calculations against shared openLCA product systems.
+"""Benchmark EcoLens internal solver consistency and local BAFU workbook checks.
 
 Runs two benchmark suites:
-1. Self-contained shared product-system parity check comparing EcoLens's canvas solver
-   (`run_lca`), openLCA JSON-LD export (`export_diagram_jsonld`), and openLCA/EcoSpold
-   recursive database solver (`solve_database_process`) on identical product systems.
-2. Live BAFU-2026 / openLCA EF v3.1 cross-check against pre-computed BAFU LCIA Results
-   when local database archives are present under `data/databases/` or `data/packs/`.
+1. Internal consistency (canvas vs database solver): compares EcoLens's canvas solver
+   (`run_lca`), JSON-LD export (`export_diagram_jsonld`), and internal recursive database
+   solver (`solve_database_process`) on identical product systems. This is an internal
+   self-consistency check, not an external calculation in openLCA 2.x (see
+   `scripts/export_for_openlca.py`, `docs/openlca_benchmark.md`, and
+   `scripts/compare_openlca_results.py` for openLCA 2.x verification).
+2. Local BAFU-2026 vs pre-computed openLCA EF v3.1 workbook values when local database
+   archives are present under `data/databases/` or `data/packs/`.
 
 Usage:
     python scripts/benchmark_openlca.py
@@ -29,12 +32,12 @@ from ecolens.engine import run_lca
 from ecolens.models import ImpactMethod, ProjectDiagram
 
 
-def run_shared_product_system_parity() -> list[tuple[str, float, float]]:
-    """Verify exact numerical agreement between EcoLens canvas and DB solvers on shared openLCA systems."""
+def run_internal_consistency_check() -> list[tuple[str, float, float]]:
+    """Verify exact numerical agreement between EcoLens canvas and internal DB solvers."""
     urea_diagram = ProjectDiagram.model_validate(
         {
             "project": {
-                "name": "openLCA Parity Urea Chain",
+                "name": "Internal Consistency Urea Chain",
                 "functional_unit": {"node": "prod", "amount": 1.0, "unit": "kg"},
                 "method": "ef31_climate_change",
             },
@@ -217,11 +220,16 @@ def run_local_bafu_benchmark() -> list[tuple[str, str, float, float, float]]:
     return rows
 
 
+def run_shared_product_system_parity() -> list[tuple[str, float, float]]:
+    """Backwards-compatible alias for `run_internal_consistency_check`."""
+    return run_internal_consistency_check()
+
+
 def main() -> None:
-    print("=== 1. Shared openLCA Product System Parity ===")
-    for label, canvas_val, db_val in run_shared_product_system_parity():
+    print("=== 1. Internal consistency (canvas vs database solver) ===")
+    for label, canvas_val, db_val in run_internal_consistency_check():
         diff_pct = ((canvas_val - db_val) / db_val * 100.0) if db_val else 0.0
-        print(f"  {label:<32} canvas={canvas_val:.6f}  openlca_db={db_val:.6f}  delta={diff_pct:+.6f}%")
+        print(f"  {label:<32} canvas={canvas_val:.6f}  db_solver={db_val:.6f}  delta={diff_pct:+.6f}%")
 
     print("\n=== 2. BAFU-2026 vs openLCA EF 3.1 Workbook Benchmark ===")
     try:

@@ -122,7 +122,7 @@
       "min": 0.5,
       "max": 1.0,
       "unit": "m2",
-      "source": "Singh, Dhal & Powar (2024), J. Environ. Manage. 366:121755, Table 4 (9.35E-01 m2 single-Si cell per m2 module) [Published literature]",
+      "source": "Singh, Dhar & Powar (2024), J. Environ. Manage. 366:121755 (doi:10.1016/j.jenvman.2024.121755), Table 4 (9.35E-01 m2 single-Si cell per m2 module)",
       "description": "Processed PV cell area per 1 m2 finished module"
     },
     {
@@ -586,7 +586,7 @@
       "unit": "kg CO2e per m2",
       "min": 65.0,
       "max": 280.0,
-      "basis": "Singh, Dhal & Powar (2024) Table 9 cradle-to-gate benchmarks: Mono-Si 219, PERC 210, Poly-Si 191, CIGS 130, CdTe 69.3 kg CO2e/m2"
+      "basis": "Singh, Dhar & Powar (2024) Table 9 cradle-to-gate benchmarks: Mono-Si 219, PERC 210, Poly-Si 191, CIGS 130, CdTe 69.3 kg CO2e/m2"
     }
   ],
   "crosscheck": {

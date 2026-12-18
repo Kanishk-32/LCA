@@ -199,7 +199,7 @@ def get_method(method_id: str, data_dir: Optional[Path] = None) -> ImpactMethod:
 def _data_status_for_diagram(diagram: ProjectDiagram) -> str:
     """Classify an entry from explicit metadata, falling back to text heuristics."""
     explicit = (diagram.project.data_status or "").strip().lower()
-    if explicit in {"published", "synthetic", "structural"}:
+    if explicit in {"published", "derived", "synthetic", "structural"}:
         return explicit
     if explicit == "unknown":
         return "unknown"

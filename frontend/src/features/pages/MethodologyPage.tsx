@@ -10,7 +10,7 @@ export function MethodologyPage() {
         active="resources"
         eyebrow="Scientific Methodology"
         title="Transparent ISO-aligned matrix math with zero black-box shortcuts."
-        description="Inspect the exact linear algebra, Pint physical unit reconciliation, Scope 1/2/3 attribution rules, LCIA methods, and uncertainty handling inside the ECO Lens calculation kernel."
+        description="Inspect the exact linear algebra, Pint physical unit reconciliation, Scope 1/2/3 attribution rules, LCIA methods, and uncertainty handling inside the EcoLens calculation kernel."
         imageSrc="/assets/canopy-hydrology.jpg"
         imageAlt="Forest watershed representing mass and energy accounting"
         actions={
@@ -87,11 +87,11 @@ export function MethodologyPage() {
               </li>
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="h-4 w-4 text-[var(--brand)] shrink-0 mt-0.5" />
-                <span>Export complete ECO Lens project JSON, openLCA JSON-LD archives, or CSV breakdowns.</span>
+                <span>Export complete EcoLens project JSON, openLCA JSON-LD archives, or CSV breakdowns.</span>
               </li>
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="h-4 w-4 text-[var(--brand)] shrink-0 mt-0.5" />
-                <span>Verified numerically against shared openLCA reference product systems.</span>
+                <span>Cross-checked in CI against closed-form matrix math and Brightway (bw2calc), with openLCA 2.x JSON-LD export scripts.</span>
               </li>
             </ul>
           </Card>

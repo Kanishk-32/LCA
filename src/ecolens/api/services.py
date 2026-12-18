@@ -252,7 +252,7 @@ def build_report_payload(diagram: ProjectDiagram) -> dict[str, Any]:
         {"number": 11, "title": "Validation Results & Unresolved Warnings", "summary": f"{len(warnings_list)} warning/error(s); {missing.missing_count} uncharacterized flow(s)."},
         {"number": 12, "title": "Limitations & Exclusions", "summary": assume_txt or "Document exclusions, proxies, and boundary gaps before external distribution."},
         {"number": 13, "title": "Conclusions & Improvement Opportunities", "summary": concl_txt or "Focus reductions on top process hotspot and manufacturing electricity mix."},
-        {"number": 14, "title": "References & Dataset Versions", "summary": f"EcoLens v{stamp.engine_version if stamp else '2.0.0'} | Data {stamp.data_version if stamp else 'starter'} | Method source: {stamp.method_source if stamp else sol.method_name}."},
+        {"number": 14, "title": "References & Dataset Versions", "summary": f"EcoLens v{stamp.engine_version if stamp else '2.0.2'} | Data {stamp.data_version if stamp else 'starter'} | Method source: {stamp.method_source if stamp else sol.method_name}."},
         {"number": 15, "title": "Traceable Calculation Appendix", "summary": f"Project SHA-256 {(stamp.project_hash[:12] if stamp else 'n/a')}; all inputs, units, sources, and scaled flows recorded."},
     ]
 

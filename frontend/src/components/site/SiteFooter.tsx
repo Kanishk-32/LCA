@@ -31,7 +31,7 @@ export function SiteFooter({
               <li><a href="/how-it-works/" className="hover:text-[var(--text-primary)]">How It Works</a></li>
               <li><a href="/use-cases/" className="hover:text-[var(--text-primary)]">Solutions &amp; Use Cases</a></li>
               <li><a href="/app.html?agent=1" className="hover:text-[var(--text-primary)]">Guided LCA Agent</a></li>
-              <li><a href="/why-ecolens.html" className="hover:text-[var(--text-primary)]">Why ECO Lens</a></li>
+              <li><a href="/why-ecolens.html" className="hover:text-[var(--text-primary)]">Why EcoLens</a></li>
             </ul>
           </div>
 

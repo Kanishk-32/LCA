@@ -8,8 +8,8 @@ authors:
 repository-code: "https://github.com/Kanishk-32/LCA"
 url: "https://lca-gilt.vercel.app/"
 license: Apache-2.0
-version: "2.0.0"
-date-released: "2026-12-17"
+version: "2.0.2"
+date-released: "2026-12-18"
 keywords:
   - life cycle assessment
   - lca

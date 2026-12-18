@@ -168,9 +168,9 @@ export function SiteNav({
           className="flex items-center gap-2.5 font-[var(--font-display)] text-sm font-bold tracking-tight"
         >
           <span className="site-brand-mark inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[rgba(190,215,190,0.22)] bg-[#101A14] p-1">
-            <img src="/assets/logo-192.png" alt="ECO Lens logo" className="h-full w-full object-contain" />
+            <img src="/assets/logo-192.png" alt="EcoLens logo" className="h-full w-full object-contain" />
           </span>
-          <span>ECO Lens</span>
+          <span>EcoLens</span>
         </a>
 
         <nav className="hidden lg:flex items-center gap-2" aria-label="Primary navigation">
@@ -181,7 +181,7 @@ export function SiteNav({
           {renderDropdown("solutions", "Solutions", solutionsItems, active === "solutions")}
           {renderDropdown("resources", "Resources", resourcesItems, active === "resources")}
           <a href="/why-ecolens.html" className={linkClass(active === "why-ecolens")}>
-            Why ECO Lens
+            Why EcoLens
           </a>
         </nav>
 
@@ -245,7 +245,7 @@ export function SiteNav({
             Worked Examples
           </a>
           <a href="/why-ecolens.html" onClick={() => setMobileOpen(false)} className="py-1 font-semibold text-[var(--brand)] dark:text-[#B7E47B]">
-            Why ECO Lens
+            Why EcoLens
           </a>
           <a href="/desktop/" data-desktop-hide onClick={() => setMobileOpen(false)} className="py-1 text-[var(--text-secondary)]">
             Desktop Application

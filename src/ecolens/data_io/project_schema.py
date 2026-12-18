@@ -46,7 +46,7 @@ class TemplateEntry(BaseModel):
     id: str
     name: str
     description: Optional[str] = None
-    data_status: str = "unknown"  # "published" | "synthetic" | "structural" | "unknown"
+    data_status: str = "unknown"  # "published" | "derived" | "synthetic" | "structural" | "unknown"
     is_demo: bool = False
     diagram: ProjectDiagram
 

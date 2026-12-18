@@ -18,7 +18,8 @@ const KIND_COLORS = {
 };
 
 const DATA_STATUS_LABELS = {
-  published: "Published source",
+  published: "Published source (verbatim)",
+  derived: "Derived from literature",
   synthetic: "Synthetic demo",
   structural: "Structural scaffold",
 };

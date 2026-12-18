@@ -10,9 +10,9 @@
     "scope": "cradle_to_gate",
     "custom_grid_co2_per_mwh": 740.0,
     "custom_grid_source": "Masjedi et al. (2024) / IEA Iranian power grid factor (fossil-heavy study baseline)",
-    "data_status": "published",
-    "description": "Foreground and background system boundaries transcribed from Masjedi et al. (2024), 'Urea production: An absolute environmental sustainability assessment', Science of The Total Environment, doi:10.1016/j.scitotenv.2023.168225, Table 1 (functional unit: 1.8E+6 ton/year granular urea). Background impacts are calculated from data/starter/background_lci.csv.",
-    "assumptions_limitations": "Annual inventory values are transcribed from the published Table 1 aggregate. Background emission factors come from the generic starter library unless replaced with licensed databases; verify the transcription against the source before external reporting."
+    "data_status": "derived",
+    "description": "Foreground and background system boundaries derived from Masjedi et al. (2024), 'Urea production: An absolute environmental sustainability assessment', Science of The Total Environment, doi:10.1016/j.scitotenv.2023.168225, Table 1 (functional unit: 1.8E+6 ton/year granular urea). Background impacts are calculated from data/starter/background_lci.csv.",
+    "assumptions_limitations": "Annual inventory values were transcribed from Masjedi et al. (2024) Table 1, whose full-text publisher table could not be independently verified without subscription access (only 1.8E+6 ton/yr FU and 1,022,449.56 ton NH3 were confirmed via public summaries; see docs/citation_audit.md). Background emission factors come from the generic starter library unless replaced with licensed databases."
   },
   "nodes": [
     {

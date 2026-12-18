@@ -103,26 +103,26 @@ export const VERIFIED_SOURCES: SourceCitation[] = [
   {
     name: "GreenDelta / openLCA 2",
     url: "https://www.openlca.org/",
-    checked: "Dec 17, 2026",
-    note: "Model Graph, JSON-LD / EcoSpold 1–2 / .zolca support, IPC server, MPL 2.0 license.",
+    checked: "Dec 18, 2026",
+    note: "Model Graph, JSON-LD / EcoSpold 1–2 / .zolca support, built-in Jython & IPC server (olca-ipc), MPL 2.0 license.",
   },
   {
     name: "PRé Sustainability / SimaPro",
     url: "https://simapro.com/",
-    checked: "Dec 17, 2026",
-    note: "Craft & Flow editions, Share & Collect, Cloud AI Model Builder, ecoinvent integration.",
+    checked: "Dec 18, 2026",
+    note: "SimaPro Craft desktop & SimaPro Flow cloud UI, Share & Collect, SimaPro Cloud AI Model Builder, ecoinvent integration; commercial & academic licenses.",
   },
   {
     name: "Sphera LCA for Experts (GaBi)",
     url: "https://sphera.com/",
-    checked: "Dec 17, 2026",
-    note: "Formerly GaBi; Managed LCA Content (MLC), SpheraCloud, and scenario modeling.",
+    checked: "Dec 18, 2026",
+    note: "Formerly GaBi; graphical plans & flow diagrams, Managed LCA Content (MLC), SpheraCloud, and scenario modeling; enterprise licensing.",
   },
   {
     name: "Brightway 2.5",
     url: "https://docs.brightway.dev/",
-    checked: "Dec 17, 2026",
-    note: "Modular Python matrix libraries (bw2data, bw2calc, matrix_utils) under BSD 3-Clause.",
+    checked: "Dec 18, 2026",
+    note: "Modular Python matrix libraries (bw2data, bw2calc, bw2io, matrix_utils) and datapackage Monte Carlo under BSD 3-Clause license.",
   },
 ];
 

@@ -27,7 +27,7 @@ jobs:
       - name: Run unit & API tests with coverage
         run: python -m pytest -q --ignore=tests/test_ui_browser.py --cov=ecolens --cov-report=term-missing
 
-      - name: Run openLCA shared parity benchmark
+      - name: Run internal consistency benchmark
         run: python scripts/benchmark_openlca.py
 
       - name: Run live Brightway (bw2calc) & reference cross-check suite

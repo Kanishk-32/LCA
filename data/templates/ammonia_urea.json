@@ -9,13 +9,13 @@
     "method": "gwp100_ar6",
     "scope": "cradle_to_gate",
     "grid_region": "europe",
-    "data_status": "published",
+    "data_status": "derived",
     "description": "Literature-sourced cradle-to-gate SMR ammonia and CO2-stripping granular urea model per 1 t product (46% N) based on the European Commission LVIC-AAF BREF and Brentrup, Hoxha & Christensen (2016).",
     "intended_application": "Screening cradle-to-gate LCA and CCS decarbonization comparison for European SMR ammonia and granular urea.",
     "reasons_for_study": "Separate direct reforming emissions from urea plant venting and illustrate CCS sensitivity modeling.",
     "intended_audience": "Process engineers, sustainability analysts, and LCA students",
     "cut_off_criteria": "Cradle-to-gate boundary; omits agricultural field hydrolysis and bag EoL (modeled in urea_cradle_to_grave).",
-    "assumptions_limitations": "Natural gas feedstock/fuel (680 m3) and CO2 vents (980 + 220 kg) follow EC LVIC-AAF BREF / Brentrup et al. (2016) European SMR averages. Atmospheric N2 and process steam reactants are omitted in the compact flow view."
+    "assumptions_limitations": "Natural gas feedstock/fuel (680 m3) and CO2 vents (980 + 220 kg) are adapted from EC LVIC-AAF BREF and Brentrup et al. (2016) European SMR averages rather than copied from a single verbatim table (see docs/citation_audit.md). Atmospheric N2 and process steam reactants are omitted in the compact flow view, requiring 50% mass-balance tolerance or full stoichiometric expansion."
   },
   "nodes": [
     {

@@ -107,7 +107,7 @@ export const ANATOMY_DOMAINS: AnatomyDomain[] = [
           { label: "Heat-treatment thermal gas (MJ)", kind: "energy" },
           { label: "Pressing scrap closed-loop credit (-kg)", kind: "credit" },
         ],
-        agentPrompt: "Compare primary vs recycled aluminum automotive body frame in ECO Lens",
+        agentPrompt: "Compare primary vs recycled aluminum automotive body frame in EcoLens",
         templateId: "circular_aluminum_packaging",
       },
       {
@@ -530,7 +530,7 @@ export const ANATOMY_DOMAINS: AnatomyDomain[] = [
         stage: "Primary Measurement · Laboratory Verification",
         scopeRole: "Primary Foreground Data vs. Secondary Pedigree Scores",
         summary:
-          "Direct laboratory mass-balance measurements upgrade ECO Lens Pedigree DQI scores from generic estimates to audited primary data.",
+          "Direct laboratory mass-balance measurements upgrade EcoLens Pedigree DQI scores from generic estimates to audited primary data.",
         flows: [
           { label: "Verified foreground reagent trace (g)", kind: "emission" },
           { label: "Reagent recovery solvent loop (-L)", kind: "credit" },
