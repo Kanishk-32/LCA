@@ -19,6 +19,7 @@ Usage:
 
 from __future__ import annotations
 
+import argparse
 from dataclasses import dataclass
 import math
 from pathlib import Path
@@ -333,9 +334,20 @@ def _case_units_and_scopes(method: ImpactMethod) -> CrosscheckRow:
     # 0.5 t raw = 1 * 200 = 200; 2500 Wh = 2.5 kWh * 0.8 = 2.0; 1000 kg = 1 t -> 0.15 t = 150 kg -> total = 352.0 kg CO2e
     ref = 200.0 + 2.0 + 150.0
     scope_sum = (scopes.scope_1_impact + scopes.scope_2_impact + scopes.scope_3_impact) if scopes else 0.0
+    bw_val = _solve_brightway_if_available(
+        t_indices=[(0, 0), (1, 1), (2, 2), (0, 2), (1, 2)],
+        t_data=np.array([1.0, 1.0, 1.0, 1.0, 2.5]),
+        t_flip=np.array([False, False, False, True, True]),
+        b_indices=[(10, 0), (10, 1), (10, 2)],
+        b_data=np.array([200.0, 0.8, 150.0]),
+        c_indices=[(10, 10)],
+        c_data=np.array([1.0]),
+        demand={2: 1.0},
+    )
     diff = abs(res.solution.total_impact - ref) / ref
     scope_diff = abs(scope_sum - ref) / ref
-    return CrosscheckRow("5. SI units & Scope 1+2+3 sum", res.solution.total_impact, ref, None, max(diff, scope_diff), 1e-6, diff < 1e-6 and scope_diff < 1e-6, "kg CO2e")
+    bw_ok = True if bw_val is None else (abs(res.solution.total_impact - bw_val) / max(abs(bw_val), 1e-12) < 1e-6)
+    return CrosscheckRow("5. SI units & Scope 1+2+3 sum", res.solution.total_impact, ref, bw_val, max(diff, scope_diff), 1e-6, diff < 1e-6 and scope_diff < 1e-6 and bw_ok, "kg CO2e")
 
 
 def _case_montecarlo_statistics(method: ImpactMethod) -> CrosscheckRow:
@@ -385,7 +397,18 @@ def run_crosscheck_suite() -> list[CrosscheckRow]:
     ]
 
 
-def main() -> int:
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="Cross-check EcoLens solver against reference & bw2calc.")
+    parser.add_argument(
+        "--require-brightway",
+        action="store_true",
+        help="Fail if bw2calc / bw_processing are not installed in the active environment.",
+    )
+    args = parser.parse_args(argv)
+    if args.require_brightway and not _HAS_BRIGHTWAY:
+        print("ERROR: --require-brightway passed, but bw2calc / bw_processing are not installed.", file=sys.stderr)
+        return 2
+
     rows = run_crosscheck_suite()
     mode = "bw2calc + analytical/NumPy" if _HAS_BRIGHTWAY else "analytical/NumPy reference (bw2calc optional)"
     print(f"=== EcoLens Cross-Tool & Reference Verification ({mode}) ===")

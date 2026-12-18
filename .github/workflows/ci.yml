@@ -19,19 +19,19 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
+          python -m pip install -e ".[dev,verify]"
 
       - name: Compile Python sources
         run: python -m compileall -q src/ecolens api scripts
 
-      - name: Run unit & API tests
-        run: python -m pytest -q --ignore=tests/test_ui_browser.py
+      - name: Run unit & API tests with coverage
+        run: python -m pytest -q --ignore=tests/test_ui_browser.py --cov=ecolens --cov-report=term-missing
 
       - name: Run openLCA shared parity benchmark
         run: python scripts/benchmark_openlca.py
 
-      - name: Run Brightway & reference cross-check suite
-        run: python scripts/crosscheck_brightway.py
+      - name: Run live Brightway (bw2calc) & reference cross-check suite
+        run: python scripts/crosscheck_brightway.py --require-brightway
 
   frontend-ui:
     runs-on: ubuntu-latest
@@ -67,3 +67,4 @@ jobs:
 
       - name: Run headless browser UI tests
         run: python -m pytest tests/test_ui_browser.py -v
+        

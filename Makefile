@@ -1,9 +1,12 @@
-.PHONY: install dev dev-api dev-ui test db-status pack import-parameters oneclicklca iapp
+.PHONY: install install-verify dev dev-api dev-ui test coverage reproduce db-status pack import-parameters oneclicklca iapp
 
 PYTHON := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
 install:
 	$(PYTHON) -m pip install -e ".[dev]"
+
+install-verify:
+	$(PYTHON) -m pip install -e ".[dev,verify]"
 
 dev:
 	$(PYTHON) -m uvicorn api.index:app --reload --port 8000
@@ -15,7 +18,16 @@ dev-ui:
 	cd public && python3 -m http.server 3000
 
 test:
-	$(PYTHON) -m pytest -v
+	$(PYTHON) -m pytest -q --ignore=tests/test_ui_browser.py
+
+coverage:
+	$(PYTHON) -m pytest -q --ignore=tests/test_ui_browser.py --cov=ecolens --cov-report=term-missing
+
+reproduce:
+	$(PYTHON) -m compileall -q src/ecolens api scripts
+	$(PYTHON) scripts/benchmark_openlca.py
+	$(PYTHON) scripts/crosscheck_brightway.py --require-brightway
+	$(PYTHON) -m pytest -q --ignore=tests/test_ui_browser.py --cov=ecolens --cov-report=term-missing
 
 db-status:
 	$(PYTHON) scripts/db_status.py

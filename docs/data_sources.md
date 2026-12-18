@@ -16,15 +16,25 @@ EcoLens keeps all runtime factors external in CSV/JSON/database files and record
 | `methods/ef_3_1.csv` | EU Environmental Footprint v3.1 (Climate, Acidification, Eutrophication, PM, POCP, Ecotoxicity, Human Toxicity) | EC EF v3.1 characterization tables |
 | `methods/recipe_2016.csv` | ReCiPe 2016 v1.03 Midpoint (H) (Climate, Acidification, Eutrophication, Oxidants, Ecotoxicity, Human Toxicity) | RIVM / Huijbregts et al. (2017) ReCiPe 2016 |
 | `methods/*.csv` | Acidification, eutrophication, POCP, ODP, PM formation midpoint categories | Published midpoint CF tables cited per row |
-| `grid_factors.csv` | Generic starter regional grids plus `*_bafu` regional grids solved from `BAFU-2026`. CO2 always uses the regional column; optional `ch4_per_mwh`, `n2o_per_mwh`, `nox_per_mwh`, `sox_per_mwh`, and `pm_per_mwh` columns override individual pollutants. Blank pollutant cells are scaled from the `global_fossil` row by the region's CO2 intensity ratio and labelled as scaled in the result provenance. | Open starter rows + BAFU:2026 Terms of Use (`Clause 2.1` study use; Clause 2.3 quotation included per row) |
+| `grid_factors.csv` | Latest **2025 OWID / Ember** regional electricity carbon intensities (`CC BY 4.0`, covering 13 national/regional grids + global average + `renewable` IPCC AR6 WG3 solar/wind PPA median) alongside `*_bafu` regional grids solved from `BAFU-2026`. CO2 uses the selected region row (`custom_grid_co2_per_mwh` overrides any row with user-supplied source metadata, and `GET /api/library/grid-live` fetches optional live UK National Grid NESO carbon intensity); optional `ch4_per_mwh`, `n2o_per_mwh`, `nox_per_mwh`, `sox_per_mwh`, and `pm_per_mwh` columns override individual criteria pollutants, and blank cells scale from `global_average` by the regional CO2 intensity ratio and are labelled as scaled in provenance. | OWID / Ember (`CC BY 4.0`), IPCC AR6 WG3, & BAFU:2026 (`Clause 2.1` study use; Clause 2.3 quotation included per row) |
 | `pedigree_matrix.csv` | DQI variance table mapping scores 1–5 to lognormal variance contributions | Weidema & Wesnaes (1996) / Frischknecht et al. (2007) Table 4.2 |
 
 ## 2. Templates and Blueprints (`data/templates/`, `data/starter/blueprints/`)
 
-- **Blueprints** are structural starting skeletons. Their amounts are deliberate default placeholders so validation and mass balance can run; they are marked `data_quality: "generic"` and labelled "replace with measured data". Their `project.data_status` is explicitly `structural`.
-- **Demo templates** (`ammonia_urea`, `bakery`, `packaging`, `urea_cradle_to_grave`) are illustrative examples built from generic/starter values. They are not site-specific inventories and must be replaced before external reporting. Their `project.data_status` is explicitly `synthetic`.
-- **`granular_urea_boundaries`** is the exception: it is derived from a published source and is regression-tested against the published totals. Its `project.data_status` is explicitly `published`.
-- Templates and blueprints declare `project.data_status` so the UI never has to guess provenance from free-text names or descriptions.
+- **Blueprints (`data/starter/blueprints/*.json`):** Structural starting skeletons (`data_status: "structural"`). Their amounts are generic placeholders so live validation and mass balances run immediately; replace every flow with measured or database-backed values before reporting.
+- **Worked Case-Study Templates (`data/templates/*.json`):** All six worked templates carry `data_status: "published"` with per-flow literature citations, geographies, and reference years:
+  - `granular_urea_boundaries`: Granular urea manufacturing foreground & background boundaries from Masjedi et al. (2024), *Sci. Total Environ.*, `doi:10.1016/j.scitotenv.2023.168225` Table 1 (regression-tested against published totals).
+  - `solar_pv_india_2024`: 1 m² mono-crystalline silicon PV module in India from Singh, Dhal & Powar (2024), *J. Environ. Manage.* 366, `121755` (Tables 3, 4 & 9, including 25-year lifetime generation parameters and water unit/area audit checks).
+  - `ammonia_urea`: European SMR ammonia + CO2-stripping urea per 1 t urea from EC LVIC-AAF BREF (2007) and Brentrup, Hoxha & Christensen (2016).
+  - `urea_cradle_to_grave`: Full Scope 1/2/3 mineral urea lifecycle combining Brentrup et al. (2016) production with IPCC (2006/2019) Vol. 4 Ch. 11 agricultural soil hydrolysis & N2O/NH3 emissions.
+  - `bakery`: 100 kg industrial sliced wheat bread derived from Espinoza-Orias, Stichnothe & Azapagic (2011), *Int. J. LCA* 16(4), `doi:10.1007/s11367-011-0271-0`.
+  - `packaging`: 1 t recycled corrugated cardboard boxes from FEFCO & Cepi ContainerBoard (2022), *European Database for Corrugated Board Life Cycle Studies*.
+- Templates and blueprints declare `project.data_status` explicitly so the UI and audits never guess provenance from free text alone.
+
+### Reproducibility & Cross-Tool Verification
+
+- Pinned environment dependencies live in `requirements.lock`, and `pyproject.toml` defines `[dev]` and `[verify]` (`bw2calc`, `bw_processing`, `pytest-cov`) extras.
+- Run `make reproduce` to compile sources, execute `scripts/benchmark_openlca.py`, run `scripts/crosscheck_brightway.py --require-brightway` (verifying EcoLens against closed-form analytical values, independent NumPy matrix solves, and `bw2calc.LCA`), and run the Python backend test suite with coverage reporting.
 
 ## 3. Local LCA Databases (`data/databases/`, gitignored)
 

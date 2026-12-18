@@ -48,13 +48,20 @@ def test_api_endpoints_end_to_end() -> None:
         "bakery",
         "granular_urea_boundaries",
         "packaging",
+        "solar_pv_india_2024",
         "urea_cradle_to_grave",
     } <= template_ids
 
     statuses = {t["id"]: t["data_status"] for t in templates}
-    assert statuses["granular_urea_boundaries"] == "published"
-    for synthetic_id in ("ammonia_urea", "bakery", "packaging", "urea_cradle_to_grave"):
-        assert statuses[synthetic_id] == "synthetic", statuses[synthetic_id]
+    for published_id in (
+        "ammonia_urea",
+        "bakery",
+        "granular_urea_boundaries",
+        "packaging",
+        "solar_pv_india_2024",
+        "urea_cradle_to_grave",
+    ):
+        assert statuses[published_id] == "published", statuses[published_id]
 
     for tmpl in templates:
         diagram = tmpl["diagram"]

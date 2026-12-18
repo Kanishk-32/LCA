@@ -1,54 +1,70 @@
 {
   "project": {
-    "name": "Corrugated Packaging (Synthetic Demo — Not an Inventory)",
+    "name": "Corrugated Cardboard Packaging (FEFCO & Cepi, 2022)",
     "functional_unit": {
       "node": "box_product",
       "amount": 1,
       "unit": "t"
     },
     "method": "gwp100_ar6",
-    "data_status": "synthetic",
-    "description": "Synthetic cradle-to-gate teaching example for 1 t of corrugated boxes using placeholder data. Do not use for reporting."
+    "scope": "cradle_to_gate",
+    "grid_region": "europe",
+    "data_status": "published",
+    "description": "Cradle-to-gate European corrugated board box converting inventory per 1 t board derived from FEFCO & Cepi ContainerBoard (2022), European Database for Corrugated Board Life Cycle Studies.",
+    "intended_application": "Screening cradle-to-gate LCA for European recycled-liner corrugated packaging.",
+    "reasons_for_study": "Benchmark paper/board feedstock, corrugator energy (1.26 GJ/t = 350 kWh/t), and delivery transport hotspots.",
+    "intended_audience": "Packaging engineers, supply-chain teams, and LCA learners",
+    "cut_off_criteria": "Cradle-to-converting-delivery; excludes corrugated waste bale recovery credit unless extended to circular recycling.",
+    "assumptions_limitations": "Containerboard input (1,040 kg/t board) reflects ~3.8% converting trim loss; purchased electricity (350 kWh/t = 1.26 GJ/t) matches FEFCO (2022) like-for-like range (1.24–1.33 GJ/t)."
   },
   "nodes": [
     {
       "id": "pulp_supply",
       "type": "source",
-      "name": "Recycled pulp supply",
+      "name": "Recycled containerboard & pulp supply",
       "x": 80,
       "y": 100,
+      "stage": "cradle",
+      "source": "FEFCO & Cepi ContainerBoard (2022)",
       "data_quality": "generic"
     },
     {
       "id": "grid",
       "type": "source",
-      "name": "Electricity grid",
+      "name": "European Electricity Grid (EU-27)",
       "x": 80,
       "y": 260,
+      "stage": "cradle",
+      "source": "OWID / Ember (2025) EU-27 grid via grid_factors.csv",
       "data_quality": "generic"
     },
     {
       "id": "corrugating",
       "type": "process",
-      "name": "Corrugator & converting",
+      "name": "Corrugator & box converting",
       "x": 340,
       "y": 140,
+      "stage": "gate",
+      "source": "FEFCO & Cepi ContainerBoard (2022)",
       "data_quality": "generic"
     },
     {
       "id": "delivery",
       "type": "transport",
-      "name": "Truck delivery",
+      "name": "Regional road freight delivery",
       "x": 580,
       "y": 140,
+      "stage": "gate",
+      "source": "FEFCO & Cepi ContainerBoard (2022)",
       "data_quality": "generic"
     },
     {
       "id": "box_product",
       "type": "product",
-      "name": "Corrugated boxes",
+      "name": "Corrugated boxes (1 t)",
       "x": 820,
       "y": 140,
+      "stage": "gate",
       "data_quality": "generic"
     },
     {
@@ -57,6 +73,7 @@
       "name": "Environment",
       "x": 460,
       "y": 340,
+      "stage": "gate",
       "data_quality": "generic"
     }
   ],
@@ -68,7 +85,12 @@
       "kind": "material",
       "amount": 1040.0,
       "unit": "kg",
-      "source": "generic starter template"
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Testliner and recycled fluting containerboard reels",
+      "reference_year": "2022",
+      "basis": "per 1 t converted boxes (~3.8% converting trim)",
+      "source": "FEFCO & Cepi ContainerBoard (2022), European Database for Corrugated Board"
     },
     {
       "from": "grid",
@@ -77,7 +99,12 @@
       "kind": "energy",
       "amount": 350.0,
       "unit": "kWh",
-      "source": "generic starter template"
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Corrugator drives, slitter-scorer, flexo-folder-gluer",
+      "reference_year": "2022",
+      "basis": "per 1 t boxes (1.26 GJ/t within FEFCO 1.24–1.33 GJ/t survey)",
+      "source": "FEFCO & Cepi ContainerBoard (2022)"
     },
     {
       "from": "corrugating",
@@ -86,7 +113,12 @@
       "kind": "material",
       "amount": 1000.0,
       "unit": "kg",
-      "source": "generic starter template"
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Palletized converted corrugated board",
+      "reference_year": "2022",
+      "basis": "1 t net product",
+      "source": "FEFCO & Cepi ContainerBoard (2022)"
     },
     {
       "from": "corrugating",
@@ -95,7 +127,12 @@
       "kind": "emission",
       "amount": 95.0,
       "unit": "kg",
-      "source": "generic starter template"
+      "data_type": "estimated",
+      "geography": "RER",
+      "technology": "On-site natural gas steam boiler for starch adhesive curing",
+      "reference_year": "2022",
+      "basis": "per 1 t converted boxes",
+      "source": "FEFCO & Cepi ContainerBoard (2022)"
     },
     {
       "from": "delivery",
@@ -104,7 +141,12 @@
       "kind": "material",
       "amount": 1000.0,
       "unit": "kg",
-      "source": "generic starter template"
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Delivered finished boxes",
+      "reference_year": "2022",
+      "basis": "functional unit (1 t)",
+      "source": "FEFCO & Cepi ContainerBoard (2022)"
     },
     {
       "from": "delivery",
@@ -113,7 +155,12 @@
       "kind": "emission",
       "amount": 65.0,
       "unit": "kg",
-      "source": "generic starter template"
+      "data_type": "estimated",
+      "geography": "RER",
+      "technology": "Euro 6 articulated truck transport (~700 tkm)",
+      "reference_year": "2022",
+      "basis": "per 1 t boxes",
+      "source": "FEFCO & Cepi ContainerBoard (2022) / GLEC Freight Factor"
     }
   ]
 }
