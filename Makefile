@@ -1,4 +1,4 @@
-.PHONY: install install-verify dev dev-api dev-ui test coverage reproduce db-status pack import-parameters oneclicklca iapp
+.PHONY: install install-verify dev dev-api dev-ui test coverage reproduce paper-tables db-status pack import-parameters oneclicklca iapp
 
 PYTHON := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
@@ -28,6 +28,10 @@ reproduce:
 	$(PYTHON) scripts/benchmark_openlca.py
 	$(PYTHON) scripts/crosscheck_brightway.py --require-brightway
 	$(PYTHON) -m pytest -q --ignore=tests/test_ui_browser.py --cov=ecolens --cov-report=term-missing
+
+paper-tables:
+	$(PYTHON) scripts/crosscheck_brightway.py --require-brightway --write-markdown paper/results/benchmark_table.md
+	$(PYTHON) scripts/export_for_openlca.py --out-dir paper/openlca_exports
 
 db-status:
 	$(PYTHON) scripts/db_status.py

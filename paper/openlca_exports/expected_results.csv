@@ -1,0 +1,7 @@
+case_id,case,zip_file,product_system,lcia_method,unit,ecolens_value,closed_form_value,brightway_value,openlca_value,tolerance
+urea_chain,1. Urea supply chain,urea_chain.jsonld.zip,Bench 1 - Urea Chain,EF v3.1 Climate Change,kg CO2e,2.14548,2.14548,2.14548,,1.0e-06
+carbamate_loop,2. Carbamate recycle loop,carbamate_loop.jsonld.zip,Bench 2 - Carbamate Recycle Loop,EF v3.1 Climate Change,kg CO2e,700,700,700,,1.0e-06
+refinery_mass,3a. Refinery mass allocation,refinery_mass.jsonld.zip,Bench 3 - Refinery (mass),EF v3.1 Climate Change,kg CO2e,200,200,200,,1.0e-06
+refinery_energy,3b. Refinery energy allocation,refinery_energy.jsonld.zip,Bench 3 - Refinery (energy),EF v3.1 Climate Change,kg CO2e,215,215,215,,1.0e-06
+refinery_economic,3c. Refinery economic alloc.,refinery_economic.jsonld.zip,Bench 3 - Refinery (economic),EF v3.1 Climate Change,kg CO2e,240,240,240,,1.0e-06
+avoided_credit,4. Avoided substitution credit,avoided_credit.jsonld.zip,Bench 4 - Substitution Credit,EF v3.1 Climate Change,kg CO2e,-8.5,-8.5,-8.5,,1.0e-06

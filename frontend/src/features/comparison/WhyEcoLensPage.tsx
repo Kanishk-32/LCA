@@ -68,7 +68,7 @@ export function WhyEcoLensPage() {
                 <span>Factual Overview · Verified Dec 17, 2026</span>
               </Badge>
               <h1 className="font-[var(--font-display)] text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-                Why ECO Lens
+                Why EcoLens
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
                 A visual flow-graph LCA workspace with an inspectable Leontief matrix solver (B · A⁻¹ f), 11 ISO-aligned quality checks, live/custom grid factors, and an offline planning Agent.
@@ -201,7 +201,7 @@ export function WhyEcoLensPage() {
                 <thead>
                   <tr className="border-b border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-primary)]">
                     <th className="p-3 font-bold w-40">Dimension</th>
-                    <th className="p-3 font-bold text-[var(--accent)] bg-[rgba(30,117,80,0.16)] w-56">ECO Lens</th>
+                    <th className="p-3 font-bold text-[var(--accent)] bg-[rgba(30,117,80,0.16)] w-56">EcoLens</th>
                     <th className="p-3 font-semibold">openLCA 2</th>
                     <th className="p-3 font-semibold">SimaPro</th>
                     <th className="p-3 font-semibold">Sphera (LCA for Experts)</th>
@@ -277,7 +277,7 @@ export function WhyEcoLensPage() {
             <div className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3 text-[11px] text-[var(--text-secondary)]">
               <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
               <span>
-                <strong>Trademarks &amp; Licensing:</strong> openLCA (GreenDelta), SimaPro (PRé Sustainability), Sphera / LCA for Experts / GaBi (Sphera), and Brightway are trademarks of their respective owners. Summaries above reflect publicly documented features checked Dec 17, 2026 (openLCA 2, SimaPro Craft/Flow, Sphera MLC, Brightway 2.5); capabilities depend on edition and third-party database licenses. EcoLens itself is licensed under <span className="font-[var(--font-mono)]">Apache-2.0</span>.
+                <strong>Trademarks &amp; Licensing:</strong> openLCA (GreenDelta), SimaPro (PRé Sustainability), Sphera / LCA for Experts / GaBi (Sphera), and Brightway are trademarks of their respective owners. Summaries above reflect publicly documented features checked Dec 18, 2026 (openLCA 2, SimaPro Craft/Flow, Sphera MLC, Brightway 2.5); capabilities depend on edition and third-party database licenses. EcoLens itself is licensed under <span className="font-[var(--font-mono)]">Apache-2.0</span>.
               </span>
             </div>
           </div>

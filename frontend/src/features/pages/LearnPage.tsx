@@ -49,7 +49,7 @@ export function LearnPage() {
         active="resources"
         eyebrow="Learn & Glossary"
         title="Learn Life Cycle Assessment without terminology walls."
-        description="Search live ECO Lens glossary definitions mapped directly to canvas nodes, edges, boundaries, and matrix terms—plus concise modeling guides for Scope 1–3 boundaries and avoided-burden math."
+        description="Search live EcoLens glossary definitions mapped directly to canvas nodes, edges, boundaries, and matrix terms—plus concise modeling guides for Scope 1–3 boundaries and avoided-burden math."
         imageSrc="/assets/hero-forest.jpg"
         imageAlt="Forest landscape representing ecological literacy"
         actions={
@@ -91,7 +91,7 @@ export function LearnPage() {
             <div>
               <Badge tone="emerald">Live Matrix Dictionary</Badge>
               <h2 className="mt-2 font-[var(--font-display)] text-2xl font-extrabold">
-                LCA &amp; ECO Lens Glossary
+                LCA &amp; EcoLens Glossary
               </h2>
             </div>
 
@@ -128,7 +128,7 @@ export function LearnPage() {
                 </p>
                 {item.mapping && (
                   <div className="mt-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--text-muted)]">
-                    In ECO Lens: {item.mapping}
+                    In EcoLens: {item.mapping}
                   </div>
                 )}
               </Card>

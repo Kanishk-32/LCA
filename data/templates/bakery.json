@@ -9,13 +9,13 @@
     "method": "gwp100_ar6",
     "scope": "cradle_to_gate",
     "grid_region": "united_kingdom",
-    "data_status": "published",
+    "data_status": "derived",
     "description": "Cradle-to-gate industrial bakery LCA for 100 kg (125 × 800 g loaves) wheat bread derived from Espinoza-Orias, Stichnothe & Azapagic (2011), Int. J. LCA 16(4), 351–367 (doi:10.1007/s11367-011-0271-0).",
     "intended_application": "Cradle-to-gate hotspot analysis and bakery energy/ingredient comparison for industrial bread production.",
     "reasons_for_study": "Demonstrate closed mass-balance dough mixing/baking evaporation alongside flour cultivation upstream burdens.",
     "intended_audience": "Agri-food sustainability analysts, students, and food process engineers",
     "cut_off_criteria": "Cradle-to-bakery-gate; excludes retail distribution, household refrigeration/toasting, and consumer bread waste reported in Espinoza-Orias et al. (2011).",
-    "assumptions_limitations": "Inventory scaled to 100 kg finished bread (65 kg milled flour + 40 kg process water -> 105 kg dough -> 100 kg baked bread + 5 kg steam moisture loss; ~0.80 kWh/kg plant utilities + oven direct fuel CO2)."
+    "assumptions_limitations": "Inventory is derived and scaled to 100 kg finished bread (125 × 800 g loaves) from Espinoza-Orias et al. (2011), Int. J. LCA 16(4), 351–367; Springer full-text LCI tables are paywalled and unverified verbatim (see docs/citation_audit.md). Closed dough mass balance: 65 kg flour + 40 kg water -> 105 kg dough -> 100 kg baked bread + 5 kg moisture loss."
   },
   "nodes": [
     {

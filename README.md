@@ -125,14 +125,18 @@ LCA/
 │   ├── starter/              # Built-in flows, units, impact methods, scopes, blueprints
 │   └── templates/            # Worked LCA example diagrams
 ├── desktop/                  # Desktop app wrapper & packaging assets
-├── docs/                     # Methodology, data provenance, agent spec, glossary & integrations
+├── docs/                     # Methodology, data provenance, audits, agent spec, glossary & integrations
 │   ├── methodology.md        # Leontief matrix math, units, normalization/weighting & ISO checks
 │   ├── data_sources.md       # Starter catalogues, template provenance & local database notes
+│   ├── citation_audit.md     # Per-flow literature & DOI verification audit across templates
+│   ├── openlca_benchmark.md  # External openLCA 2.x export & comparison protocol
+│   ├── assets_licences.md    # Visual asset, font & icon licensing inventory
 │   ├── output_pipeline.md    # End-to-end backend-to-UI calculation & reporting trace
 │   ├── lca_agent_spec.md     # Implemented architecture of the universal LCA planning agent
 │   ├── levels.md             # EcoLens capability progression (Level 1–3)
 │   ├── user_guide.md         # 10-minute workflow quickstart
 │   ├── glossary.md           # In-app LCA terminology & matrix mappings
+│   ├── fix_report.md         # Summary report of research-readiness changes and checks
 │   └── integrations/         # openLCA, One Click LCA & IAPP workbook adapters
 ├── scripts/                  # Importers, pack builder, openLCA & Brightway/reference cross-checks
 └── tests/                    # Backend, engine, API & headless Chromium UI test suites
@@ -199,8 +203,8 @@ find public/js -name '*.js' -print0 | xargs -0 -n1 node --check
 
 ## Limitations & Scope
 
-- **Starter Data, Blueprints & Templates:** Structural skeletons under `data/starter/blueprints/` (`data_status: "structural"`) use placeholder amounts, and starter `background_lci.csv` profiles are generic unless linked to facility or licensed database inventories. All six worked templates (`data/templates/*.json`) now carry `data_status: "published"` literature citations, yet regionalized facility reporting still requires measured primary data.
-- **Relative Impact Potential:** Characterized LCIA indicators measure relative potential environmental impacts under IPCC AR6, EF v3.1, ReCiPe 2016, and CML factors—not site-specific risk predictions.
+- **Starter Data, Blueprints & Templates:** Structural skeletons under `data/starter/blueprints/` (`data_status: "structural"`) use placeholder amounts, and starter `background_lci.csv` profiles are generic averages (no proprietary licensed databases such as ecoinvent are bundled). All six worked templates (`data/templates/*.json`) carry `data_status: "derived"` (adapted from literature/IPCC equations or paywalled tables awaiting full-text verification; see [`docs/citation_audit.md`](docs/citation_audit.md)); facility reporting still requires measured primary data.
+- **Regional & Relative Impact Potential:** Characterized LCIA indicators measure relative potential environmental impacts under IPCC AR6, EF v3.1, ReCiPe 2016, and CML factors—not site-specific risk predictions—and localized non-climate characterization factors use global-average midpoint defaults unless replaced with regionalized CFs.
 - **External Benchmark Scope:** Automated CI verifies matrix inversion, recycle loops, mass/energy/economic allocation, negative-scaling credits, and Monte Carlo propagation against closed-form analytical solutions, independent NumPy linear solves, shared JSON-LD/EcoSpold product systems, and live `bw2calc.LCA`. Full external database parity against local BAFU-2026 archives runs locally when proprietary archives are present in `data/databases/`, and skips in CI because third-party archives are excluded from Git.
 - **ISO 14040/14044 Comparative Assertions:** EcoLens structures Goal & Scope metadata, checks balances/units, and warns when comparative assertions lack a declared critical review type, but software output alone does not substitute for an independent external critical review.
 
@@ -208,7 +212,7 @@ find public/js -name '*.js' -print0 | xargs -0 -n1 node --check
 
 ## License
 
-This project is open-source software licensed under the **Apache License 2.0 (`Apache-2.0`)** — see the [`LICENSE`](LICENSE) file for the complete legal text (`https://www.apache.org/licenses/LICENSE-2.0`).
+This project is open-source software licensed under the **Apache License 2.0 (`Apache-2.0`)** — see the [`LICENSE`](LICENSE) file for the complete legal text (`https://www.apache.org/licenses/LICENSE-2.0`). See [`CITATION.cff`](CITATION.cff) for academic citation metadata and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for third-party software and dataset notices.
 
 ```text
 Copyright 2026 Kanishk-32

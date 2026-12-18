@@ -23,7 +23,8 @@ const KIND_COLORS: Record<string, string> = {
 };
 
 const DATA_STATUS_LABELS: Record<string, string> = {
-  published: "Published source",
+  published: "Published source (verbatim)",
+  derived: "Derived from literature",
   synthetic: "Synthetic demo",
   structural: "Structural scaffold",
 };

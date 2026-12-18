@@ -26,7 +26,7 @@ export function DesktopPage() {
       <PageHero
         active="resources"
         eyebrow="Standalone Desktop Runtime"
-        title="Install ECO Lens natively on macOS & Windows."
+        title="Install EcoLens natively on macOS & Windows."
         description="Run the complete React + Python Leontief solver locally without browser tab memory caps, keeping full multi-gigabyte EcoSpold v1 and openLCA database archives stored on your own disk."
         imageSrc="/assets/canopy-lab.jpg"
         imageAlt="Desktop laboratory runtime environment"
@@ -88,7 +88,7 @@ export function DesktopPage() {
                     Unsigned Open-Source Installers &amp; SHA-256 Checksums
                   </div>
                   <p>
-                    ECO Lens installers do not yet carry commercial Apple Developer Notarization or
+                    EcoLens installers do not yet carry commercial Apple Developer Notarization or
                     Microsoft Authenticode certificates. Verify the published{" "}
                     <code className="font-mono">SHA256SUMS</code> file on GitHub Releases before
                     allowing execution in macOS Gatekeeper or Windows SmartScreen.
@@ -130,7 +130,7 @@ export function DesktopPage() {
               <ol id="install-steps-mac" className="space-y-2 text-xs text-[var(--text-secondary)] pl-4 m-0">
                 <li>Download <code className="font-mono">{dmgFilename}</code>.</li>
                 <li>Compare SHA-256 hash using <code className="font-mono">shasum -a 256</code> against GitHub Release checksums.</li>
-                <li>Drag <strong>ECO Lens.app</strong> to Applications; if Gatekeeper warns, approve in <em>System Settings → Privacy &amp; Security → Open Anyway</em>.</li>
+                <li>Drag <strong>EcoLens.app</strong> to Applications; if Gatekeeper warns, approve in <em>System Settings → Privacy &amp; Security → Open Anyway</em>.</li>
               </ol>
             ) : (
               <ol id="install-steps-win" className="space-y-2 text-xs text-[var(--text-secondary)] pl-4 m-0">

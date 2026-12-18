@@ -20,7 +20,7 @@ def test_greetings_and_glossary_qa_do_not_build_lca() -> None:
         assert body["session"]["phase"] == "chat"
         assert body["session"]["plan"] is None
         assert body["diagram"] is None
-        assert body["messages"] and "ECO Lens" in body["messages"][0]["text"] or "assess" in body["messages"][0]["text"].lower()
+        assert body["messages"] and "EcoLens" in body["messages"][0]["text"] or "assess" in body["messages"][0]["text"].lower()
 
     qa_res = client.post("/api/agent/turn", json={"action": "start", "user_input": "What is functional unit?"})
     assert qa_res.status_code == 200

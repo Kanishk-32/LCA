@@ -18,7 +18,7 @@ export function UseCasesPage() {
         active="solutions"
         eyebrow="Industry & Research Solutions"
         title="One inspectable workspace across diverse industrial chains."
-        description="Explore how engineers, material scientists, energy analysts, and researchers structure system boundaries and inventory inputs inside ECO Lens. Each profile below is an illustrative modeling scenario linking to live starter graphs."
+        description="Explore how engineers, material scientists, energy analysts, and researchers structure system boundaries and inventory inputs inside EcoLens. Each profile below is an illustrative modeling scenario linking to live starter graphs."
         imageSrc="/assets/hero-circular.jpg"
         imageAlt="Circular resource and manufacturing lifecycle"
         actions={
@@ -134,7 +134,7 @@ export function UseCasesPage() {
               className="h-72 w-full object-cover"
             />
             <div className="p-5 text-xs leading-relaxed text-[var(--text-secondary)]">
-              Notice: Sector descriptions represent illustrative workflow applications of ECO Lens’s
+              Notice: Sector descriptions represent illustrative workflow applications of EcoLens’s
               visual canvas, Pint unit checks, and Scope 1/2/3 boundary engine. Always supply
               project-specific inventory quantities for compliance reporting.
             </div>

@@ -9,13 +9,13 @@
     "method": "gwp100_ar6",
     "scope": "cradle_to_gate",
     "grid_region": "europe",
-    "data_status": "published",
+    "data_status": "derived",
     "description": "Cradle-to-gate European corrugated board box converting inventory per 1 t board derived from FEFCO & Cepi ContainerBoard (2022), European Database for Corrugated Board Life Cycle Studies.",
     "intended_application": "Screening cradle-to-gate LCA for European recycled-liner corrugated packaging.",
     "reasons_for_study": "Benchmark paper/board feedstock, corrugator energy (1.26 GJ/t = 350 kWh/t), and delivery transport hotspots.",
     "intended_audience": "Packaging engineers, supply-chain teams, and LCA learners",
     "cut_off_criteria": "Cradle-to-converting-delivery; excludes corrugated waste bale recovery credit unless extended to circular recycling.",
-    "assumptions_limitations": "Containerboard input (1,040 kg/t board) reflects ~3.8% converting trim loss; purchased electricity (350 kWh/t = 1.26 GJ/t) matches FEFCO (2022) like-for-like range (1.24–1.33 GJ/t)."
+    "assumptions_limitations": "Containerboard input (1,040 kg/t board), boiler CO2 (95 kg/t), and delivery (65 kg/t) are adapted from FEFCO (2022) survey ranges; purchased electricity (350 kWh/t = 1.26 GJ/t) falls within the published FEFCO 2022 range (1.24–1.33 GJ/t), while disaggregated full-report PDF tables remain unverified verbatim (see docs/citation_audit.md)."
   },
   "nodes": [
     {

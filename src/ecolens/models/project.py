@@ -32,7 +32,7 @@ class ProjectMetadata(BaseModel):
     grid_region: Optional[str] = None
     custom_grid_co2_per_mwh: Optional[float] = Field(default=None, ge=0.0)
     custom_grid_source: Optional[str] = None
-    data_status: Optional[Literal["published", "synthetic", "structural", "unknown"]] = None
+    data_status: Optional[Literal["published", "derived", "synthetic", "structural", "unknown"]] = None
     mass_balance_tolerance_pct: float = Field(
         default_factory=default_mass_balance_tolerance_pct, ge=0.0, le=100.0
     )

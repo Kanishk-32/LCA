@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ecolens"
-version = "2.0.0"
+version = "2.0.2"
 description = "Visual, flow-based Life Cycle Assessment (LCA) platform"
 readme = "README.md"
 license = { file = "LICENSE" }

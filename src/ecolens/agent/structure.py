@@ -784,7 +784,7 @@ def _synthesize_from_plan(
 
     meta = build_project_metadata(session, outcome, prod_node.id, plan.title)
     if linked_from_db:
-        meta = meta.model_copy(update={"data_status": "published"})
+        meta = meta.model_copy(update={"data_status": "derived"})
     params = _parameter_defs(archetype, None, outcome)
     diagram = ProjectDiagram(project=meta, nodes=nodes, edges=edges, parameters=params)
     return assign_layout_coordinates(diagram)

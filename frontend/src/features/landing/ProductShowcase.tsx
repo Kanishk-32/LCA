@@ -37,7 +37,7 @@ export function HeroWorkspacePreview() {
           viewBox="0 0 420 175"
           className="w-full h-auto"
           role="img"
-          aria-label="Preview of ECO Lens visual lifecycle canvas"
+          aria-label="Preview of EcoLens visual lifecycle canvas"
         >
           <defs>
             <marker id="hero-pv-em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
@@ -243,7 +243,7 @@ export function ProductShowcase() {
               A complete lifecycle. One connected view.
             </h2>
             <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-              Walk through how ECO Lens connects graph topology, edge properties, and matrix solve inside one workspace—click any node or step the sequence below.
+              Walk through how EcoLens connects graph topology, edge properties, and matrix solve inside one workspace—click any node or step the sequence below.
             </p>
           </div>
 

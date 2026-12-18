@@ -4,13 +4,13 @@ from pathlib import Path
 import pytest
 
 from ecolens.databases import DatabaseStore, ProductSystemRequest, solve_database_process
-from scripts.benchmark_openlca import run_shared_product_system_parity
+from scripts.benchmark_openlca import run_internal_consistency_check
 
 _HAS_LOCAL_DBS = any((Path(__file__).resolve().parents[1] / "data" / "databases").glob("*.zip"))
 
 
-def test_shared_product_system_parity_with_openlca_solver() -> None:
-    results = run_shared_product_system_parity()
+def test_internal_consistency_canvas_vs_database_solver() -> None:
+    results = run_internal_consistency_check()
     assert results
     for _label, canvas_val, db_val in results:
         assert canvas_val > 0.0

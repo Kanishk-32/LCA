@@ -245,33 +245,33 @@ The agent outputs standard `ProjectDiagram` JSON compatible with `/api/check`, `
 
 ---
 
-## 6. System Design **[NEW]**
+## 6. System Design **[DONE — verified in `src/ecolens/agent/`]**
 
-### 6.1 Backend Package (`src/ecolens/agent/`)
+### 6.1 Backend Package (`src/ecolens/agent/`) **[DONE — see notes]**
 
 ```
 src/ecolens/agent/
-  __init__.py
-  schemas.py          # Pydantic: AgentSession (includes data_mode & PipelinePlan), Question, Answer, Assumption, ResolvedFlow, StepLog, TurnRequest/Response
-  orchestrator.py     # Stateless turn engine: next_turn(session, request) -> TurnResponse
-  intent.py           # Prompt -> data_mode detection + archetype / playbook + extracted FU, route, region, scope, keywords
-  planner.py          # Universal multi-stage PipelinePlan generator (prompt + archetype -> StagesPlan[] without needing DB)
-  structure.py        # PipelinePlan -> generic ProjectDiagram + conversational structure modifiers + user-canvas re-ingest
-  questions.py        # Adaptive question planner from PipelinePlan + playbook + missing inputs (≤ 8 required)
-  dbmatch.py          # Ranked search over 25,434 processes (skipped completely when data_mode == "no_database")
-  resolver.py         # Provenance ladder respecting data_mode (never uses origin="database" when no_database)
-  calc.py             # Deterministic calculators (Pint units, stoichiometry CO2 helper, mining/process scaling formulas)
-  builder.py          # Validated ProjectDiagram assembly + deterministic fallback node coordinates
-  repair.py           # Auto-repair covering all 23 codes in graph/validation.py + SolverError recovery (max 5 passes)
-  qa.py               # Completeness, background/utility coverage, sanity band, optional DB cross-check, MC uncertainty -> Grade
-  explain.py          # Plain-language summary, hotspot explanation, what-ifs, ISO metadata draft
-  tools.py            # Typed in-process wrappers around EcoLens services (no internal HTTP calls)
-  llm/
-    base.py           # LLMClient protocol + strict Pydantic JSON schema validation
-    none.py           # Deterministic rule/archetype planner + template implementation (zero API keys)
-    anthropic.py      # Optional Anthropic adapter (lazy import)
-    openai.py         # Optional OpenAI adapter (lazy import)
-    gemini.py         # Optional Gemini adapter (lazy import)
+  __init__.py         # [DONE] Package exports
+  schemas.py          # [DONE] Pydantic: AgentSession (data_mode & PipelinePlan), Question, Answer, Assumption, ResolvedFlow, StepLog, TurnRequest/Response
+  orchestrator.py     # [DONE] Stateless turn engine: next_turn(session, request) -> TurnResponse
+  intent.py           # [DONE] Prompt -> data_mode detection + archetype / playbook + FU, route, region, scope, keywords
+  grounding.py        # [DONE] Greeting / glossary Q&A / imaginary-entity gate + optional Wikipedia grounding
+  planner.py          # [DONE] Universal multi-stage PipelinePlan generator without needing DB
+  structure.py        # [DONE] PipelinePlan -> ProjectDiagram + conversational structure modifiers + user-canvas re-ingest
+  questions.py        # [DONE] Adaptive question planner from PipelinePlan + playbook + missing inputs
+  bom.py              # [DONE] Product BOM / sectoral route library
+  multihop.py         # [DONE] Multi-hop DB exchange planner
+  semantic.py         # [DONE] Lightweight semantic/token retrieval over indexed processes
+  dbmatch.py          # [DONE] Ranked search over indexed DB processes (skipped when data_mode == "no_database")
+  resolver.py         # [DONE] Provenance ladder respecting data_mode (never uses origin="database" when no_database)
+  calc.py             # [DONE] Deterministic calculators (Pint units, stoichiometry CO2 helper, mining/process scaling)
+  builder.py          # [DONE] Validated ProjectDiagram assembly + deterministic fallback coordinates
+  repair.py           # [DONE] Auto-repair for validation codes + SolverError recovery
+  qa.py               # [DONE] Completeness, background/utility coverage, sanity band, optional DB cross-check, MC uncertainty -> Grade
+  explain.py          # [DONE] Plain-language summary, hotspot explanation, what-ifs, ISO metadata draft
+  loader.py           # [DONE] Archetype / playbook / prompt / string loaders
+  tools.py            # [DONE] Typed in-process wrappers around EcoLens services
+  llm.py              # [DONE — consolidated] Single-module deterministic fallback + optional Gemini/OpenAI/Anthropic client (separate `llm/` subpackage adapters [OPEN / consolidated into llm.py])
 ```
 
 ### 6.2 Knowledge & Data Files (`data/agent/` + Starter Supplements)
@@ -469,18 +469,16 @@ Handles **all 23 verified issue codes** in `src/ecolens/graph/validation.py` (ma
 
 ---
 
-## 12. Frontend Integration **[NEW]**
+## 12. Frontend Integration **[DONE — implemented via React `AgentDock` + `public/js/agent/agent-panel.js`]**
 
 ```
+frontend/src/features/agent/
+  AgentDock.tsx       # [DONE] Docked workspace panel in app.html, stepper, data-mode toggle, plan card, chat, questions & result card
+  agentTypes.ts       # [DONE] TypeScript contracts matching AgentSession / TurnResponse
 public/js/agent/
-  agent-api.js        # Fetch wrappers for /api/agent/* using requestJson pattern
-  agent-state.js      # Client-side AgentSession storage (localStorage with try/catch + .json import/export)
-  agent-panel.js      # Docked workspace panel in app.html, stepper, data-mode toggle, plan card, chat & structure chips
-  question-card.js    # Dynamic number/choice/multi/text cards with units, bounds check, defaults, "Not sure", CSV import hook
-  ledger.js           # Assumption ledger & flow provenance inspector
-  result-card.js      # Headline impact, Grade A/B/C badge, hotspots, optional DB cross-check, sensitivity, next steps
-public/css/agent.css  # Styled with existing dark/emerald CSS variables
+  agent-panel.js      # [DONE] Workspace bridge syncing AgentDock with ProjectStore & SVG canvas
 ```
+*(Legacy multi-file split draft `agent-api.js`, `agent-state.js`, `question-card.js`, `ledger.js`, `result-card.js`, `public/css/agent.css` was superseded by `frontend/src/features/agent/AgentDock.tsx` + Vite styles.)*
 
 - **Canvas sync:** Push generated/updated diagrams only via `store.setDiagram(diagram, { recordHistory: true })` followed by `autoLayoutDiagram(diagram)` from [layout.js](file:///Users/kanishkgupta/Desktop/Projects%20%E2%9D%A4%EF%B8%8F/LCA/public/js/editor/layout.js).
 - **Offline graceful mode:** If `/api/agent/status` is unavailable, surface a clear prompt and keep manual modeling + starter templates working unchanged.
