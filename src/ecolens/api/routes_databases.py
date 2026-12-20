@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import base64
-import ipaddress
 from pathlib import Path
-import socket
 from typing import Any, Optional
 import urllib.error
 import urllib.parse
@@ -17,6 +15,7 @@ from ecolens.config import (
     max_download_mb,
     max_search_limit,
 )
+from ecolens.databases.url_safety import validate_public_https_url
 from ecolens.databases import (
     CreateCustomProcessRequest,
     DatabaseDownloadRequest,
@@ -371,29 +370,8 @@ _PUBLIC_DATABASE_CATALOG: tuple[PublicDatabaseCatalogEntry, ...] = (
 
 
 def _validate_public_https_url(url: str) -> urllib.parse.ParseResult:
-    parsed = urllib.parse.urlparse(url.strip())
-    if parsed.scheme.lower() != "https" or not parsed.hostname:
-        raise ValueError("Only valid https:// URLs are permitted for remote database downloads.")
-    host = parsed.hostname.lower()
-    if host in {"localhost", "localhost.localdomain"}:
-        raise ValueError("Localhost URLs are not permitted.")
-    try:
-        infos = socket.getaddrinfo(host, parsed.port or 443, type=socket.SOCK_STREAM)
-    except OSError as exc:
-        raise ValueError(f"Could not resolve host '{host}': {exc}") from exc
-    for info in infos:
-        ip_str = info[4][0]
-        ip_obj = ipaddress.ip_address(ip_str)
-        if (
-            ip_obj.is_private
-            or ip_obj.is_loopback
-            or ip_obj.is_link_local
-            or ip_obj.is_multicast
-            or ip_obj.is_reserved
-            or ip_obj.is_unspecified
-        ):
-            raise ValueError("Refused connection to non-public IP address.")
-    return parsed
+    """Backward-compatible alias for the shared archive-URL validator."""
+    return validate_public_https_url(url)
 
 
 @router.get("/api/databases/catalog", response_model=list[PublicDatabaseCatalogEntry])

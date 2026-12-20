@@ -65,7 +65,7 @@ def test_energy_balance_with_and_without_waste_heat() -> None:
             "energy_balance_tolerance_pct": 5.0,
         },
         "nodes": [
-            {"id": "src_elec", "name": "Grid Electricity", "type": "source", "x": 0, "y": 0},
+            {"id": "src_heat", "name": "Process Heat Supply", "type": "source", "x": 0, "y": 0},
             {
                 "id": "proc_oven",
                 "name": "Oven",
@@ -80,9 +80,9 @@ def test_energy_balance_with_and_without_waste_heat() -> None:
         ],
         "edges": [
             {
-                "from": "src_elec",
+                "from": "src_heat",
                 "to": "proc_oven",
-                "flow": "electricity",
+                "flow": "process_heat",
                 "kind": "energy",
                 "amount": 55.0,
                 "unit": "MJ",

@@ -2,6 +2,7 @@ method_id,method_name,category,impact_unit,flow_id,factor,factor_unit,source
 ef31_climate_change,EF v3.1 Climate Change,climate_change,kg CO2e,co2_fossil,1.0,kg,EF v3.1 (IPCC AR6 GWP100)
 ef31_climate_change,EF v3.1 Climate Change,climate_change,kg CO2e,ch4_fossil,29.8,kg,EF v3.1 (IPCC AR6 GWP100)
 ef31_climate_change,EF v3.1 Climate Change,climate_change,kg CO2e,n2o,273.0,kg,EF v3.1 (IPCC AR6 GWP100)
+ef31_climate_change,EF v3.1 Climate Change,climate_change,kg CO2e,ch4_biogenic,27.0,kg,IPCC AR6 WG1 Table 7.15 (non-fossil CH4)
 ef31_acidification,EF v3.1 Acidification,acidification,mol H+ eq,sox,1.31,kg,EF v3.1 (Seppala et al. / Posch et al.)
 ef31_acidification,EF v3.1 Acidification,acidification,mol H+ eq,nox,0.74,kg,EF v3.1 (Seppala et al. / Posch et al.)
 ef31_acidification,EF v3.1 Acidification,acidification,mol H+ eq,nh3_vent,3.02,kg,EF v3.1 (Seppala et al. / Posch et al.)

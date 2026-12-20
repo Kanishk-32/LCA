@@ -398,6 +398,7 @@ def _generate_background_emissions(
             co2_per_mwh=float(custom_co2_per_mwh),
             source=custom_grid_source or "Custom electricity emission factor",
             data_type="measured",
+            boundary="user_supplied",
         )
     else:
         grid_region = region or get_grid_region()

@@ -49,6 +49,15 @@
       "data_quality": "generic"
     },
     {
+      "id": "gas_supply",
+      "type": "source",
+      "name": "Natural gas supply (burner fuel)",
+      "x": 80,
+      "y": 100,
+      "stage": "cradle",
+      "data_quality": "generic"
+    },
+    {
       "id": "mixing",
       "type": "process",
       "name": "Dough mixing & proving",
@@ -84,6 +93,15 @@
       "x": 560,
       "y": 340,
       "stage": "gate",
+      "data_quality": "generic"
+    },
+    {
+      "id": "air_supply",
+      "type": "source",
+      "name": "Combustion air / atmospheric gases",
+      "x": 80,
+      "y": 420,
+      "stage": "cradle",
       "data_quality": "generic"
     }
   ],
@@ -199,6 +217,48 @@
       "reference_year": "2011",
       "basis": "per 100 kg bread (~250 MJ gas firing)",
       "source": "Espinoza-Orias, Stichnothe & Azapagic (2011)"
+    },
+    {
+      "from": "gas_supply",
+      "to": "baking",
+      "flow": "natural_gas",
+      "kind": "material",
+      "amount": 7.07,
+      "unit": "m3",
+      "data_type": "estimated",
+      "geography": "RER",
+      "technology": "Tunnel-oven burner fuel",
+      "reference_year": "2011",
+      "basis": "Combustion fuel for the 14 kg CO2 of the oven: 5.09 kg CH4 = 7.07 m3",
+      "source": "Stoichiometric carbon balance on the reported oven CO2"
+    },
+    {
+      "from": "air_supply",
+      "to": "baking",
+      "flow": "air_o2",
+      "kind": "material",
+      "amount": 20.36,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Stoichiometric burner oxygen demand",
+      "reference_year": "2011",
+      "basis": "CH4 + 2 O2 -> CO2 + 2 H2O: 0.64 kmol O2 = 20.4 kg",
+      "source": "Stoichiometric methane combustion balance"
+    },
+    {
+      "from": "baking",
+      "to": "env",
+      "flow": "water_vapour",
+      "kind": "emission",
+      "amount": 11.45,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Burner flue-gas water vapour",
+      "reference_year": "2011",
+      "basis": "2 H2O per CH4: 0.64 kmol H2O = 11.5 kg",
+      "source": "Stoichiometric methane combustion balance"
     }
   ]
 }

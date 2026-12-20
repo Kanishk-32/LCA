@@ -55,7 +55,7 @@ export function MethodologyPage() {
               <code className="font-mono text-[var(--text-primary)]">g = B · s</code>, then
               characterization factors compute impact category totals{" "}
               <code className="font-mono text-[var(--text-primary)]">h = C · g</code> across built-in
-              IPCC AR6 GWP100, EF v3.1 (16 categories), and ReCiPe 2016 methods.
+              IPCC AR6 GWP100, EF v3.1 (10 of 16 categories shipped), and ReCiPe 2016 methods.
             </p>
           </Card>
 

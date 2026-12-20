@@ -72,13 +72,17 @@ function isValidDiagram(obj: unknown): obj is ProjectDiagram {
   return Boolean(d.project && Array.isArray(d.nodes) && Array.isArray(d.edges));
 }
 
-function createBlankDiagram(defaultMethodId = "gwp100_ar6", defaultUnit = "kg"): ProjectDiagram {
+function createBlankDiagram(
+  defaultMethodId: string,
+  defaultUnit: string,
+  defaultScope: string,
+): ProjectDiagram {
   return {
     project: {
       name: "Untitled LCA Project",
-      scope: "",
-      method: defaultMethodId || "gwp100_ar6",
-      functional_unit: { node: "product_1", amount: 1, unit: defaultUnit || "kg" },
+      scope: defaultScope,
+      method: defaultMethodId,
+      functional_unit: { node: "product_1", amount: 1, unit: defaultUnit },
     },
     nodes: [],
     edges: [],
@@ -241,7 +245,11 @@ export function LandingPage() {
   };
 
   const openBlankCanvas = () => {
-    const diag = createBlankDiagram(methods[0]?.id, units[0]?.symbol);
+    const diag = createBlankDiagram(
+      config?.default_method || methods[0]?.id || "gwp100_ar6",
+      config?.default_unit || units[0]?.symbol || "kg",
+      config?.default_scope || "",
+    );
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(diag));
       window.localStorage.removeItem("ecolens_baseline_project_v1");

@@ -85,3 +85,55 @@ def load_agent_system_prompt(data_dir: Optional[Path] = None) -> str:
     if not path.exists():
         return ""
     return path.read_text(encoding="utf-8").strip()
+
+
+def load_agent_defaults(data_dir: Optional[Path] = None) -> dict[tuple[str, str], list[dict[str, Any]]]:
+    """Load route-question preset parameters from data/starter/agent_defaults.csv.
+
+    Returns ``{(question_id, choice_id): [{param, value, unit, source, data_type, flow}, ...]}``.
+    Keeping these presets in a CSV means route choices (transport factors, PV
+    efficiency, waste-treatment carbon fraction, ...) carry an explicit source and
+    data type instead of being hardcoded literals inside ``resolver.py``.
+    """
+    import csv
+
+    path = get_data_dir(data_dir) / "starter" / "agent_defaults.csv"
+    if not path.exists():
+        return {}
+    grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            question = (row.get("question") or "").strip()
+            choice = (row.get("choice") or "").strip()
+            param = (row.get("param") or "").strip()
+            if not (question and choice and param):
+                continue
+            try:
+                value = float((row.get("value") or "").strip())
+            except ValueError:
+                continue
+            grouped.setdefault((question, choice), []).append(
+                {
+                    "param": param,
+                    "value": value,
+                    "unit": (row.get("unit") or "").strip(),
+                    "source": (row.get("source") or "").strip(),
+                    "data_type": (row.get("data_type") or "estimated").strip() or "estimated",
+                    "flow": (row.get("flow") or "").strip(),
+                }
+            )
+    return grouped
+
+
+def agent_default_value(
+    question: str,
+    param: str,
+    default: float,
+    choice: str = "default",
+    data_dir: Optional[Path] = None,
+) -> float:
+    """Return one preset value from data/starter/agent_defaults.csv, or ``default``."""
+    for row in load_agent_defaults(data_dir).get((question, choice), []):
+        if row["param"] == param:
+            return float(row["value"])
+    return default

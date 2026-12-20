@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Optional
+from typing import Literal, Optional
 
 from ecolens.models import FunctionalUnit, LifecycleStage, Node, ProjectDiagram
 
@@ -15,6 +15,8 @@ _DEFAULT_STAGE_BY_TYPE: dict[str, LifecycleStage] = {
     "boundary": "gate",
 }
 
+_RECOVERY_FLOW_PREFIX = "recycled"
+
 
 def effective_node_stage(node: Node) -> LifecycleStage:
     """Return explicit node.stage or infer a default stage from node.type."""
@@ -23,16 +25,69 @@ def effective_node_stage(node: Node) -> LifecycleStage:
     return _DEFAULT_STAGE_BY_TYPE.get(node.type, "gate")
 
 
+def _closed_loop_recovery_ids(diagram: ProjectDiagram) -> set[str]:
+    """Return node ids that recover material or energy back into the technosphere.
+
+    A recovery step (materials-recovery facility, remanufacturer) sits in the grave
+    stage of a linear model but belongs to the cradle of the next product cycle, so
+    a closed-loop boundary keeps it and re-attributes it to ``cradle``.
+    """
+    tech_ids = {
+        node.id
+        for node in diagram.nodes
+        if node.type not in _ALWAYS_INCLUDED_TYPES and node.type != "waste"
+    }
+    recovered: set[str] = set()
+    for edge in diagram.edges:
+        if edge.kind == "emission" or edge.target_node not in tech_ids:
+            continue
+        if edge.flow.startswith(_RECOVERY_FLOW_PREFIX):
+            recovered.add(edge.source_node)
+    return recovered
+
+
+def _is_disposal_sink(node: Node, diagram: ProjectDiagram) -> bool:
+    """Return True for a waste node that only receives material (final disposal)."""
+    if node.type != "waste":
+        return False
+    tech_ids = {
+        other.id
+        for other in diagram.nodes
+        if other.type not in _ALWAYS_INCLUDED_TYPES and other.type != "waste"
+    }
+    return not any(
+        edge.source_node == node.id and edge.kind != "emission" and edge.target_node in tech_ids
+        for edge in diagram.edges
+    )
+
+
 def apply_boundary_scope(
     diagram: ProjectDiagram,
     included_stages: set[str],
+    loop_closure: Literal["open", "closed"] = "open",
 ) -> ProjectDiagram:
-    """Return a copy of diagram restricted to nodes inside included_stages."""
+    """Return a copy of diagram restricted to nodes inside included_stages.
+
+    With ``loop_closure="closed"`` end-of-life recovery steps are treated as the
+    cradle of the next cycle and are therefore kept even when their stage is
+    excluded, while pure disposal sinks are always dropped. That is what makes
+    cradle-to-cradle differ from cradle-to-grave rather than repeating it.
+    """
+    closed_loop_recovery = _closed_loop_recovery_ids(diagram) if loop_closure == "closed" else set()
+
     kept_nodes: list[Node] = []
     kept_ids: set[str] = set()
 
     for node in diagram.nodes:
-        if node.type in _ALWAYS_INCLUDED_TYPES or effective_node_stage(node) in included_stages:
+        stage = effective_node_stage(node)
+        in_scope = (
+            node.type in _ALWAYS_INCLUDED_TYPES
+            or stage in included_stages
+            or node.id in closed_loop_recovery
+        )
+        if in_scope and loop_closure == "closed" and _is_disposal_sink(node, diagram):
+            in_scope = False
+        if in_scope:
             kept_nodes.append(node)
             kept_ids.add(node.id)
 

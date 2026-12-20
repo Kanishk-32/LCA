@@ -71,7 +71,7 @@ export function SiteNav({
     { label: "Platform Overview", desc: "Model → Data → Calculate → Understand architecture", href: "/product/" },
     { label: "Visual Workspace", desc: "Interactive node-and-flow lifecycle canvas", href: "/product/#canvas" },
     { label: "Guided LCA Agent", desc: "5-step structured builder (Hybrid & No-DB modes)", href: "/app.html?agent=1" },
-    { label: "Database Explorer", desc: "40,272+ indexed EcoSpold v1 & openLCA processes", href: "/product/#databases" },
+    { label: "Database Explorer", desc: "Local EcoSpold v1 & openLCA process index", href: "/product/#databases" },
     { label: "Results & Matrix Math", desc: "Hotspots, Scope 1/2/3, Sankey & s = A⁻¹f proof", href: "/product/#results" },
   ];
 

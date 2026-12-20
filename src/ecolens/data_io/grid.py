@@ -30,13 +30,19 @@ _GRID_EMISSION_COLUMNS = {
 
 
 class GridFactor:
-    """CO2-equivalent intensity of a power grid, in kg CO2e per kWh.
+    """CO2-equivalent intensity of a power grid, in kg CO2e per MWh (g CO2e/kWh).
 
-    ``co2_per_mwh`` is always required. Optional per-emission columns
-    (``ch4_per_mwh``, ``n2o_per_mwh``, ``nox_per_mwh``, ``sox_per_mwh``,
-    ``pm_per_mwh``) let a region override the generic grid LCI row for that
-    pollutant. When a column is blank, the engine scales the generic starter
-    row by the region's CO2 intensity ratio and labels the result as scaled.
+    ``co2_per_mwh`` is always required and stores the number printed in gCO2e/kWh,
+    which is numerically identical to kg CO2e/MWh. ``co2_per_kwh`` is the same value
+    divided by 1000. ``boundary`` records which accounting scope the number carries:
+    ``generation_direct`` (direct generation emissions only, OWID / Ember),
+    ``lifecycle_mv`` (lifecycle medium-voltage supply) or ``lifecycle_ppa``.
+
+    Optional per-emission columns (``ch4_per_mwh``, ``n2o_per_mwh``,
+    ``nox_per_mwh``, ``sox_per_mwh``, ``pm_per_mwh``) let a region override the
+    generic grid LCI row for that pollutant. When a column is blank, the engine
+    scales the generic starter row by the region's CO2 intensity ratio and labels
+    the result as scaled.
     """
 
     def __init__(
@@ -47,6 +53,7 @@ class GridFactor:
         data_type: Optional[str] = None,
         license: Optional[str] = None,
         emission_factors: Optional[dict[str, Optional[float]]] = None,
+        boundary: Optional[str] = None,
     ):
         self.region = region
         self.co2_per_mwh = float(co2_per_mwh)
@@ -54,6 +61,7 @@ class GridFactor:
         self.source = source
         self.data_type = data_type
         self.license = license
+        self.boundary = boundary
         self.emission_factors = {
             key: (float(value) if value is not None else None)
             for key, value in (emission_factors or {}).items()
@@ -151,6 +159,7 @@ def load_grid_factors(data_dir: Optional[Path] = None) -> dict[str, GridFactor]:
                 data_type=(row.get("data_type") or None),
                 license=(row.get("license") or None),
                 emission_factors=emission_factors,
+                boundary=(row.get("boundary") or None),
             )
     return factors
 
@@ -289,6 +298,7 @@ def _fetch_owid_index() -> dict[str, dict[str, Any]]:
                 "original_year": orig_year,
                 "co2_per_mwh": round(g_kwh, 4),
                 "co2_per_kwh": round(g_kwh / 1000.0, 6),
+                "boundary": "generation_direct",
                 "source": f"Our World in Data / Ember live feed ({entity}, {orig_year or year})",
                 "url": _OWID_LIVE_URL,
                 "live": True,
@@ -329,6 +339,7 @@ def fetch_live_grid_intensity(target: str = "GB_LIVE") -> dict[str, Any]:
             "index": inten.get("index") or "",
             "co2_per_mwh": round(g_kwh, 4),
             "co2_per_kwh": round(g_kwh / 1000.0, 6),
+            "boundary": "generation_direct",
             "source": f"UK NESO Carbon Intensity API live {kind} ({window})",
             "url": _UK_NESO_LIVE_URL,
             "live": True,
@@ -348,6 +359,7 @@ def fetch_live_grid_intensity(target: str = "GB_LIVE") -> dict[str, Any]:
         "index": "annual",
         "co2_per_mwh": hit["co2_per_mwh"],
         "co2_per_kwh": hit["co2_per_kwh"],
+        "boundary": hit.get("boundary", "generation_direct"),
         "source": hit["source"],
         "url": hit["url"],
         "live": True,

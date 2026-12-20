@@ -4,6 +4,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from ecolens.config import default_method_id, default_scope_id
 from ecolens.models import ProjectDiagram
 
 DataMode = Literal["hybrid", "no_database"]
@@ -192,8 +193,8 @@ class ArchetypeDefaults(BaseModel):
     functional_unit_amount: float = 1.0
     functional_unit_unit: str = "kg"
     functional_unit_product: str = "product output"
-    scope: str = "cradle_to_gate"
-    method: str = "gwp100_ar6"
+    scope: str = Field(default_factory=default_scope_id)
+    method: str = Field(default_factory=default_method_id)
     headline_category: str = "climate_change"
     grid_region: str = "global_average"
 
@@ -254,9 +255,9 @@ class FunctionalUnitDraft(BaseModel):
 class BoundaryDraft(BaseModel):
     """System boundary and calculation configuration."""
 
-    scope: str = "cradle_to_gate"
+    scope: str = Field(default_factory=default_scope_id)
     region: str = "global_average"
-    method: str = "gwp100_ar6"
+    method: str = Field(default_factory=default_method_id)
     headline_category: str = "climate_change"
 
 

@@ -6,6 +6,7 @@ from typing import Optional
 from ecolens.agent import tools
 from ecolens.agent.bom import match_bom_recipe
 from ecolens.agent.calc import convert_agent_unit
+from ecolens.agent.loader import agent_default_value
 from ecolens.agent.builder import (
     _parameter_defs,
     assemble_playbook_diagram,
@@ -259,7 +260,9 @@ def _synthesize_from_plan(
         elec_kwh = float(
             outcome.params.get(
                 "PROCESS_ELECTRICITY",
-                1.5 if archetype.id != "energy_and_electricity" else 0.02 * energy_kwh_per_fu,
+                agent_default_value("structure_default", "DEFAULT_PROCESS_ELECTRICITY_KWH", 1.5)
+                if archetype.id != "energy_and_electricity"
+                else 0.02 * energy_kwh_per_fu,
             )
         )
 
@@ -272,13 +275,31 @@ def _synthesize_from_plan(
             thermal_mj = (3.6 / eff) * energy_kwh_per_fu if "THERMAL_ENERGY_MJ_PER_KG" not in outcome.params else float(outcome.params["THERMAL_ENERGY_MJ_PER_KG"]) * energy_kwh_per_fu
         _ = base_mj_per_kwh
     else:
-        thermal_mj = float(outcome.params.get("THERMAL_ENERGY_MJ_PER_KG", 4.0))
+        thermal_mj = float(
+            outcome.params.get(
+                "THERMAL_ENERGY_MJ_PER_KG",
+                agent_default_value("structure_default", "DEFAULT_THERMAL_ENERGY_MJ_PER_KG", 4.0),
+            )
+        )
 
     elec_user_override = "plant_electricity_kwh" in user_answered_qids or "service_electricity_kwh" in user_answered_qids
     co2_user_override = "direct_process_co2" in user_answered_qids
 
-    dist_km = float(outcome.params.get("TRANSPORT_DISTANCE", outcome.params.get("DISTANCE_KM", 120.0)))
-    freight_ef = float(outcome.params.get("FREIGHT_EF_PER_TKM", 0.095))
+    dist_km = float(
+        outcome.params.get(
+            "TRANSPORT_DISTANCE",
+            outcome.params.get(
+                "DISTANCE_KM",
+                agent_default_value("structure_default", "DEFAULT_TRANSPORT_DISTANCE_KM", 120.0),
+            ),
+        )
+    )
+    freight_ef = float(
+        outcome.params.get(
+            "FREIGHT_EF_PER_TKM",
+            agent_default_value("structure_default", "DEFAULT_FREIGHT_EF_PER_TKM", 0.095),
+        )
+    )
     energy_recovery = float(outcome.params.get("ENERGY_RECOVERY", 0.0))
 
     # Wire multi-process sequence if user defined >1 process step
@@ -368,20 +389,35 @@ def _synthesize_from_plan(
             if archetype.id == "energy_and_electricity":
                 if any(k in src.id for k in ("pv_", "solar")):
                     # ~40 g CO2e/kWh amortized PV module + BOS equipment
-                    amt = max(1e-5, 0.022 * energy_kwh_per_fu * fu_amt)
-                    data_src = f"amortized solar PV equipment ({0.022 * energy_kwh_per_fu:g} kg/FU)"
+                    pv_infra = agent_default_value(
+                        "structure_default", "AMORTIZED_PV_EQUIPMENT_KG_PER_KWH", 0.022
+                    )
+                    amt = max(1e-5, pv_infra * energy_kwh_per_fu * fu_amt)
+                    data_src = f"amortized solar PV equipment ({pv_infra * energy_kwh_per_fu:g} kg/FU)"
                 elif any(k in src.id for k in ("wind_", "hydro_", "nuclear_")):
                     # ~14 g CO2e/kWh amortized wind/hydro/nuclear infrastructure
-                    amt = max(1e-5, 0.008 * energy_kwh_per_fu * fu_amt)
-                    data_src = f"amortized low-carbon infrastructure ({0.008 * energy_kwh_per_fu:g} kg/FU)"
+                    lc_infra = agent_default_value(
+                        "structure_default", "AMORTIZED_LOWCARBON_INFRA_KG_PER_KWH", 0.008
+                    )
+                    amt = max(1e-5, lc_infra * energy_kwh_per_fu * fu_amt)
+                    data_src = f"amortized low-carbon infrastructure ({lc_infra * energy_kwh_per_fu:g} kg/FU)"
                 else:
-                    amt = max(1e-5, 0.025 * energy_kwh_per_fu * fu_amt)
-                    data_src = f"fuel supply / plant amortization ({0.025 * energy_kwh_per_fu:g} kg/FU)"
+                    plant_amort = agent_default_value(
+                        "structure_default", "PLANT_AMORTIZATION_KG_PER_KWH", 0.025
+                    )
+                    amt = max(1e-5, plant_amort * energy_kwh_per_fu * fu_amt)
+                    data_src = f"fuel supply / plant amortization ({plant_amort * energy_kwh_per_fu:g} kg/FU)"
             elif src.id == "amortized_hardware" and archetype.id == "digital_and_service":
-                amt = max(1e-4, 0.02 * fu_amt)
+                amt = max(
+                    1e-4,
+                    agent_default_value("structure_default", "DIGITAL_HARDWARE_KG_PER_FU", 0.02) * fu_amt,
+                )
                 data_src = f"{source_prefix} amortized hardware allocation"
             elif flow_id == "packaging_input":
-                amt = max(0.005, 0.05 * feedstock_mass * fu_amt)
+                pkg_share = agent_default_value(
+                    "structure_default", "PACKAGING_SHARE_OF_FEEDSTOCK", 0.05
+                )
+                amt = max(0.005, pkg_share * feedstock_mass * fu_amt)
             else:
                 amt = max(1e-4, feedstock_mass * fu_amt)
             if flow_id in bg_lci and not data_src.startswith(("amortized", "fuel supply")):
@@ -614,17 +650,26 @@ def _synthesize_from_plan(
             direct_co2 = float(outcome.params["FUEL_CO2_PER_MJ"]) * thermal_mj * fu_amt
             co2_src = f"fuel combustion factor ({outcome.params['FUEL_CO2_PER_MJ']} kg CO2/MJ x {thermal_mj:g} MJ)"
         else:
-            default_direct = 2.4 if archetype.id == "mining_and_metals" else (0.05 if archetype.id == "digital_and_service" else 0.15)
+            default_direct = (
+                agent_default_value("structure_default", "DEFAULT_DIRECT_CO2_KG_MINING", 2.4)
+                if archetype.id == "mining_and_metals"
+                else (
+                    agent_default_value("structure_default", "DEFAULT_DIRECT_CO2_KG_DIGITAL", 0.05)
+                    if archetype.id == "digital_and_service"
+                    else agent_default_value("structure_default", "DEFAULT_DIRECT_CO2_KG_OTHER", 0.15)
+                )
+            )
             co2_scale = 1.0 if co2_user_override else (
                 (energy_kwh_per_fu / 1000.0) if (archetype.id == "energy_and_electricity" and recipe is None) else recipe_unit_factor
             )
             direct_co2 = float(outcome.params.get("DIRECT_CO2_KG", default_direct)) * fu_amt * co2_scale
             co2_src = outcome.param_sources.get("DIRECT_CO2_KG", (f"{source_prefix} direct site process estimate", "estimated"))[0]
+        direct_flow = outcome.emission_flows.get("FUEL_CO2_PER_MJ", "co2_fossil")
         edges.append(
             Edge(
                 id="e_proc_co2",
                 **{"from": main_proc.id, "to": env_node.id},
-                flow="co2_fossil",
+                flow=direct_flow,
                 kind="emission",
                 amount=round(max(1e-6, direct_co2), 6),
                 unit="kg",
@@ -901,7 +946,11 @@ def apply_structure_edit(
         if main_proc is not None and not any(e.source_node == credit_id for e in edges):
             fu_amt = float(project.functional_unit.amount)
             credit_factors = load_background_lci().get("recycled_material") or []
-            credit_factor = float(credit_factors[0].factor) if credit_factors else 0.45
+            credit_factor = (
+                float(credit_factors[0].factor)
+                if credit_factors
+                else agent_default_value("structure_default", "DEFAULT_AVOIDED_CREDIT_FACTOR", 0.45)
+            )
             credit_src = credit_factors[0].source if credit_factors else "starter recycled feedstock proxy"
             edges.append(
                 Edge(
@@ -909,7 +958,9 @@ def apply_structure_edit(
                     **{"from": credit_id, "to": main_proc.id},
                     flow="recycled_material",
                     kind="material",
-                    amount=round(0.25 * fu_amt, 6),
+                    amount=round(
+                        agent_default_value("structure_default", "AVOIDED_CREDIT_SHARE", 0.25) * fu_amt, 6
+                    ),
                     unit="kg",
                     avoided=True,
                     source=f"agent recycling substitution credit (-{credit_factor:g} kg CO2e/kg; {credit_src})",
@@ -945,7 +996,10 @@ def apply_structure_edit(
                     **{"from": nid, "to": main_proc.id},
                     flow=flow_id,
                     kind=kind,  # type: ignore[arg-type]
-                    amount=max(0.01, 0.1 * fu_amt),
+                    amount=max(
+                        0.01,
+                        agent_default_value("structure_default", "DEFAULT_ADDED_STAGE_MASS", 0.1) * fu_amt,
+                    ),
                     unit=unit,
                     source="agent added stage default",
                     data_type="estimated",

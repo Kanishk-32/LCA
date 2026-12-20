@@ -502,6 +502,12 @@ def test_remote_pack_url_fallback_loads_processes(tmp_path: Path, monkeypatch) -
     try:
         port = server.server_address[1]
         monkeypatch.setenv("ECOLENS_PACK_URL", f"http://127.0.0.1:{port}/ecolens_pack.sqlite.gz")
+        # Plain http://127.0.0.1 must be refused by default SSRF guard.
+        guarded_store = DatabaseStore(data_dir=empty_data)
+        with pytest.raises(ValueError, match="https://"):
+            guarded_store.list_databases()
+        # Allow local fixture HTTP server strictly inside this test.
+        monkeypatch.setattr("ecolens.databases.store.validate_public_https_url", lambda _url: None)
         remote_store = DatabaseStore(data_dir=empty_data)
         dbs = remote_store.list_databases()
         procs = remote_store.search_processes(q="urea")

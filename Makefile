@@ -1,4 +1,4 @@
-.PHONY: install install-verify dev dev-api dev-ui test coverage reproduce paper-tables db-status pack import-parameters oneclicklca iapp
+.PHONY: install install-verify dev dev-api dev-ui test coverage reproduce reproduce-compat paper-tables db-status pack import-parameters oneclicklca iapp
 
 PYTHON := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
@@ -18,19 +18,29 @@ dev-ui:
 	cd public && python3 -m http.server 3000
 
 test:
-	$(PYTHON) -m pytest -q --ignore=tests/test_ui_browser.py
+	$(PYTHON) -m pytest -q --ignore=tests/test_ui_browser.py -m "not slow"
 
 coverage:
 	$(PYTHON) -m pytest -q --ignore=tests/test_ui_browser.py --cov=ecolens --cov-report=term-missing
 
 reproduce:
 	$(PYTHON) -m compileall -q src/ecolens api scripts
+	$(PYTHON) scripts/check_versions.py
 	$(PYTHON) scripts/benchmark_openlca.py
-	$(PYTHON) scripts/crosscheck_brightway.py --require-brightway
+	$(PYTHON) scripts/crosscheck_brightway.py --require-brightway --include-large
 	$(PYTHON) -m pytest -q --ignore=tests/test_ui_browser.py --cov=ecolens --cov-report=term-missing
 
+reproduce-compat:
+	@echo "Checking oldest supported bw2calc (2.0.2) and active environment..."
+	$(PYTHON) -m venv /tmp/ecolens_bw2_compat
+	/tmp/ecolens_bw2_compat/bin/pip install -q --upgrade pip setuptools
+	/tmp/ecolens_bw2_compat/bin/pip install -q -e . "bw2calc==2.0.2" bw_processing numpy pint fastapi pydantic
+	/tmp/ecolens_bw2_compat/bin/python scripts/crosscheck_brightway.py --require-brightway
+	rm -rf /tmp/ecolens_bw2_compat
+	$(PYTHON) scripts/crosscheck_brightway.py --require-brightway
+
 paper-tables:
-	$(PYTHON) scripts/crosscheck_brightway.py --require-brightway --write-markdown paper/results/benchmark_table.md
+	$(PYTHON) scripts/crosscheck_brightway.py --require-brightway --include-large --write-markdown paper/results/benchmark_table.md
 	$(PYTHON) scripts/export_for_openlca.py --out-dir paper/openlca_exports
 
 db-status:

@@ -15,6 +15,7 @@ class FlowDefinition(BaseModel):
     kind: FlowKind
     default_unit: str = Field(..., min_length=1)
     density_kg_per_m3: Optional[float] = None
+    areal_density_kg_per_m2: Optional[float] = None
     ghg_category: Optional[str] = None
     balance_role: Optional[str] = None
     description: Optional[str] = None

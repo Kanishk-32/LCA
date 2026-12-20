@@ -73,6 +73,8 @@ def export_diagram_jsonld(diagram: ProjectDiagram) -> dict[str, Any]:
                 },
                 "description": edge.source or "",
             }
+            if edge.avoided:
+                ex_obj["isAvoidedProduct"] = True
             if edge.formula:
                 ex_obj["amountFormula"] = edge.formula
             if edge.uncertainty:
@@ -102,6 +104,10 @@ def export_diagram_jsonld(diagram: ProjectDiagram) -> dict[str, Any]:
                 },
                 "description": edge.source or "",
             }
+            if edge.avoided:
+                # openLCA reads a negative / avoided output from isAvoidedProduct; without
+                # it the substitution credit in papers/openlca_exports is booked as a burden.
+                ex_obj["isAvoidedProduct"] = True
             if edge.formula:
                 ex_obj["amountFormula"] = edge.formula
             if edge.uncertainty:
@@ -160,6 +166,34 @@ def export_diagram_jsonld(diagram: ProjectDiagram) -> dict[str, Any]:
         "targetAmount": diagram.project.functional_unit.amount,
         "targetUnit": {"@type": "Unit", "name": diagram.project.functional_unit.unit},
         "processes": [{"@type": "Process", "@id": p["@id"], "name": p["name"]} for p in process_entities],
+        "processLinks": [
+            {
+                "@type": "ProcessLink",
+                "@id": _deterministic_uuid(
+                    "process_link", f"{edge.source_node}->{edge.target_node}:{edge.flow}"
+                ),
+                "provider": {
+                    "@type": "Process",
+                    "@id": _deterministic_uuid("process", edge.source_node),
+                },
+                "process": {
+                    "@type": "Process",
+                    "@id": _deterministic_uuid("process", edge.target_node),
+                },
+                "flow": {
+                    "@type": "Flow",
+                    "@id": _deterministic_uuid("flow", edge.flow),
+                    "name": flows_lib[edge.flow].name if edge.flow in flows_lib else edge.flow,
+                },
+            }
+            for edge in diagram.edges
+            if edge.source_node in nodes_by_id
+            and nodes_by_id[edge.source_node].type not in {"environment", "boundary"}
+            and edge.target_node in nodes_by_id
+            and nodes_by_id[edge.target_node].type not in {"environment", "boundary"}
+            and edge.kind != "emission"
+            and not edge.avoided
+        ],
         "parameterSets": [
             {
                 "name": "Project Parameters",
@@ -202,7 +236,7 @@ def export_diagram_jsonld(diagram: ProjectDiagram) -> dict[str, Any]:
         )
 
     return {
-        "@context": "http://greendelta.github.io/olca-schema/context.jsonld",
+        "@context": "https://greendelta.github.io/olca-schema/context.jsonld",
         "schemaVersion": 5,
         "productSystem": product_system,
         "processes": process_entities,

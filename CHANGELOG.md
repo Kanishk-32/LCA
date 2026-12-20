@@ -9,7 +9,7 @@ All notable changes to EcoLens are documented in this file.
 ### Changed & Added
 - Switched repository license to OSI-approved **Apache License 2.0 (`Apache-2.0`)** across `LICENSE`, `pyproject.toml`, `desktop/`, `frontend/`, `README.md`, and `docs/`.
 - Added `scripts/crosscheck_brightway.py` (with `--require-brightway`) and `tests/test_crosscheck_brightway.py` verifying urea chain, closed-loop carbamate recycling, multi-output refinery allocation (mass/energy/economic), avoided-burden negative scaling credits, SI unit/Scope 1+2+3 additivity, and Monte Carlo convergence against closed-form analytical solutions, independent NumPy matrix solves, and live `bw2calc.LCA` (`[verify]` optional extra; wired into `.github/workflows/ci.yml`).
-- Added pinned `requirements.lock`, `make reproduce` and `make coverage` targets (`pytest-cov`), and upgraded all remaining synthetic templates (`ammonia_urea`, `bakery`, `packaging`, `urea_cradle_to_grave`) to peer-reviewed / IPCC / FEFCO published literature inventories (`data_status: "published"`).
+- Added pinned `requirements.lock`, `make reproduce` and `make coverage` targets (`pytest-cov`), and upgraded all remaining synthetic templates (`ammonia_urea`, `bakery`, `packaging`, `urea_cradle_to_grave`) to literature / IPCC / FEFCO adapted inventories (`data_status: "derived"`; paywalled tables await owner full-text verification — see `docs/citation_audit.md`).
 - Added `CITATION.cff`, `CONTRIBUTING.md`, `CHANGELOG.md`, and updated `docs/data_sources.md` (documenting `solar_pv_india_2024.json`, 2025 OWID/Ember grids, live/custom grid overrides, and all 6 published templates), `docs/levels.md`, `docs/lca_agent_spec.md`, and `README.md`.
 
 ## [2.0.1] - 2026-12-17

@@ -2,3 +2,5 @@ method_id,method_name,category,impact_unit,flow_id,factor,factor_unit,source
 gwp100_ar6,IPCC AR6 GWP100,climate_change,kg CO2e,co2_fossil,1.0,kg,IPCC AR6 Working Group I
 gwp100_ar6,IPCC AR6 GWP100,climate_change,kg CO2e,ch4_fossil,29.8,kg,IPCC AR6 Working Group I
 gwp100_ar6,IPCC AR6 GWP100,climate_change,kg CO2e,n2o,273.0,kg,IPCC AR6 Working Group I
+gwp100_ar6,IPCC AR6 GWP100,climate_change,kg CO2e,ch4_biogenic,27.0,kg,IPCC AR6 WG1 Table 7.15 (non-fossil CH4)
+gwp100_ar6,IPCC AR6 GWP100,climate_change,kg CO2e,co2_biogenic,0.0,kg,"IPCC AR6 biogenic CO2 convention (zero-rated, carbon neutral over the cycle)"

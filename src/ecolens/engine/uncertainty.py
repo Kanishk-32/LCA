@@ -41,11 +41,13 @@ class MonteCarloResult(BaseModel):
     std: float
     cv_pct: float
     min: float
+    p2_5: float = 0.0
     p5: float
     p25: float
     p50: float
     p75: float
     p95: float
+    p97_5: float = 0.0
     max: float
     histogram: list[HistogramBin] = Field(default_factory=list)
 
@@ -182,11 +184,13 @@ def run_montecarlo(
         std=std_v,
         cv_pct=cv_pct,
         min=float(np.min(arr)),
+        p2_5=float(np.percentile(arr, 2.5)),
         p5=float(np.percentile(arr, 5)),
         p25=float(np.percentile(arr, 25)),
         p50=float(np.percentile(arr, 50)),
         p75=float(np.percentile(arr, 75)),
         p95=float(np.percentile(arr, 95)),
+        p97_5=float(np.percentile(arr, 97.5)),
         max=float(np.max(arr)),
         histogram=histogram,
     )

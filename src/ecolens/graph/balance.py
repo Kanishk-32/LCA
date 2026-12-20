@@ -24,7 +24,11 @@ class ProcessBalance(BaseModel):
     message: str
 
 
-def _edge_mass_kg(edge: Edge, flow_densities: dict[str, float]) -> Optional[float]:
+def _edge_mass_kg(
+    edge: Edge,
+    flow_densities: dict[str, float],
+    areal_densities: Optional[dict[str, float]] = None,
+) -> Optional[float]:
     try:
         if are_compatible(edge.unit, "kg"):
             return convert(edge.amount, edge.unit, "kg")
@@ -32,6 +36,10 @@ def _edge_mass_kg(edge: Edge, flow_densities: dict[str, float]) -> Optional[floa
         if density is not None and are_compatible(edge.unit, "m3"):
             volume_m3 = convert(edge.amount, edge.unit, "m3")
             return volume_m3 * density
+        areal = (areal_densities or {}).get(edge.flow)
+        if areal is not None and are_compatible(edge.unit, "m2"):
+            area_m2 = convert(edge.amount, edge.unit, "m2")
+            return area_m2 * areal
     except UnitError:
         return None
     return None
@@ -41,6 +49,7 @@ def _sum_inputs_kg(
     edges: list[Edge],
     flow_densities: dict[str, float],
     flow_roles: dict[str, str],
+    areal_densities: Optional[dict[str, float]] = None,
 ) -> tuple[float, list[str]]:
     total_kg = 0.0
     skipped: list[str] = []
@@ -49,10 +58,17 @@ def _sum_inputs_kg(
         if edge.avoided:
             skipped.append(f"{edge.flow} (avoided credit)")
             continue
-        if flow_roles.get(edge.flow) == "cooling_utility":
+        role = flow_roles.get(edge.flow)
+        if role == "cooling_utility":
             skipped.append(f"{edge.flow} (cooling utility)")
             continue
-        mass = _edge_mass_kg(edge, flow_densities)
+        if role == "heat":
+            # Steam and other heat carriers are recirculated working fluids: their
+            # enthalpy, not their mass, crosses the process boundary. Counting the
+            # steam mass would swamp a material closure check.
+            skipped.append(f"{edge.flow} (heat carrier)")
+            continue
+        mass = _edge_mass_kg(edge, flow_densities, areal_densities)
         if mass is not None:
             total_kg += mass
         else:
@@ -65,22 +81,28 @@ def _sum_outputs_kg(
     edges: list[Edge],
     flow_densities: dict[str, float],
     flow_roles: dict[str, str],
+    areal_densities: Optional[dict[str, float]] = None,
 ) -> tuple[float, float, list[str]]:
+    """Return (material_kg, emission_kg, skipped) for a node's outgoing flows.
+
+    Emissions are returned separately so the report can show how much of the
+    outgoing mass left as an emission rather than as product.
+    """
     material_kg = 0.0
-    combustion_kg = 0.0
+    emission_kg = 0.0
     skipped: list[str] = []
 
     for edge in edges:
-        mass = _edge_mass_kg(edge, flow_densities)
+        mass = _edge_mass_kg(edge, flow_densities, areal_densities)
         if mass is None:
             skipped.append(f"{edge.flow} ({edge.unit})")
             continue
-        if edge.kind == "emission" and flow_roles.get(edge.flow) == "combustion_emission":
-            combustion_kg += mass
+        if edge.kind == "emission":
+            emission_kg += mass
         else:
             material_kg += mass
 
-    return material_kg, combustion_kg, skipped
+    return material_kg, emission_kg, skipped
 
 
 def check_mass_balance(
@@ -88,9 +110,14 @@ def check_mass_balance(
     tolerance_pct: Optional[float] = None,
     flow_densities: Optional[dict[str, float]] = None,
     flow_roles: Optional[dict[str, str]] = None,
+    areal_densities: Optional[dict[str, float]] = None,
 ) -> list[ProcessBalance]:
     """Check per-process material mass balance in kg against a relative percentage tolerance."""
-    from ecolens.data_io.library import load_flow_balance_roles, load_flow_densities
+    from ecolens.data_io.library import (
+        load_flow_areal_densities,
+        load_flow_balance_roles,
+        load_flow_densities,
+    )
 
     tol = (
         tolerance_pct
@@ -98,6 +125,7 @@ def check_mass_balance(
         else parsed.diagram.project.mass_balance_tolerance_pct
     )
     densities = flow_densities if flow_densities is not None else load_flow_densities()
+    areal = areal_densities if areal_densities is not None else load_flow_areal_densities()
     roles = flow_roles if flow_roles is not None else load_flow_balance_roles()
     results: list[ProcessBalance] = []
 
@@ -105,11 +133,20 @@ def check_mass_balance(
         if node.type != "process":
             continue
 
-        mass_in_kg, skipped_in = _sum_inputs_kg(parsed.inputs_of(node.id), densities, roles)
-        mass_out_kg, emissions_out_kg, skipped_out = _sum_outputs_kg(
-            parsed.outputs_of(node.id), densities, roles
+        mass_in_kg, skipped_in = _sum_inputs_kg(
+            parsed.inputs_of(node.id), densities, roles, areal
+        )
+        material_out_kg, emissions_out_kg, skipped_out = _sum_outputs_kg(
+            parsed.outputs_of(node.id), densities, roles, areal
         )
         skipped = skipped_in + skipped_out
+        # Placeholder structural blueprints omit combustion air/fuel inputs, so only
+        # include emissions in closure mass for non-structural diagrams.
+        mass_out_kg = (
+            material_out_kg + emissions_out_kg
+            if parsed.diagram.project.data_status != "structural"
+            else material_out_kg
+        )
 
         # Unit-referenced nodes (e.g. linked database sub-processes) specify inputs per reference_amount
         # while downstream edges carry the total demanded mass; scale inputs to match output basis.
@@ -117,13 +154,13 @@ def check_mass_balance(
             node.reference_amount is not None
             and node.reference_unit
             and mass_in_kg > 0.0
-            and mass_out_kg > 0.0
+            and material_out_kg > 0.0
         ):
             try:
                 if are_compatible(node.reference_unit, "kg"):
                     ref_kg = convert(node.reference_amount, node.reference_unit, "kg")
                     if ref_kg > 0.0:
-                        scale = mass_out_kg / ref_kg
+                        scale = material_out_kg / ref_kg
                         mass_in_kg *= scale
             except UnitError:
                 pass
@@ -163,7 +200,7 @@ def check_mass_balance(
 
 
 class EnergyBalance(BaseModel):
-    """Energy balance summary (MJ basis) for a single process node."""
+    """Thermal energy balance summary (MJ basis) for a single process node."""
 
     node_id: str
     node_name: str
@@ -173,13 +210,23 @@ class EnergyBalance(BaseModel):
     relative_diff_pct: Optional[float] = None
     within_tolerance: bool
     waste_heat_untracked: bool = False
+    heat_input_untracked: bool = False
     message: str
 
 
-def _sum_energy_mj(edges: list[Edge]) -> float:
+def _sum_heat_mj(edges: list[Edge], flow_roles: dict[str, str]) -> float:
+    """Sum thermal carrier flows (``balance_role == "heat"``) in MJ.
+
+    Electricity is an energy carrier, not heat: matching a process's kWh electricity
+    input against a same-sized MJ ``waste_heat`` emission silently assumes a 100 %
+    electricity-to-heat conversion. Only flows explicitly marked as heat carriers in
+    ``data/starter/flows.csv`` take part in the thermal balance.
+    """
     total_mj = 0.0
     for edge in edges:
         if edge.avoided:
+            continue
+        if flow_roles.get(edge.flow) != "heat":
             continue
         try:
             if are_compatible(edge.unit, "MJ"):
@@ -192,22 +239,46 @@ def _sum_energy_mj(edges: list[Edge]) -> float:
 def check_energy_balance(
     parsed: ParsedGraph,
     tolerance_pct: Optional[float] = None,
+    flow_roles: Optional[dict[str, str]] = None,
 ) -> list[EnergyBalance]:
-    """Check per-process energy conservation in MJ when explicit energy outputs are modeled."""
+    """Check per-process thermal energy conservation in MJ for heat carrier flows."""
+    from ecolens.data_io.library import load_flow_balance_roles
+
     tol = (
         tolerance_pct
         if tolerance_pct is not None
         else parsed.diagram.project.energy_balance_tolerance_pct
     )
+    roles = flow_roles if flow_roles is not None else load_flow_balance_roles()
     results: list[EnergyBalance] = []
 
     for node in parsed.technosphere_nodes:
         if node.type != "process":
             continue
 
-        e_in = _sum_energy_mj(parsed.inputs_of(node.id))
-        e_out = _sum_energy_mj(parsed.outputs_of(node.id))
+        e_in = _sum_heat_mj(parsed.inputs_of(node.id), roles)
+        e_out = _sum_heat_mj(parsed.outputs_of(node.id), roles)
         if e_in == 0.0 and e_out == 0.0:
+            continue
+
+        if e_in == 0.0 and e_out > 0.0:
+            results.append(
+                EnergyBalance(
+                    node_id=node.id,
+                    node_name=node.name,
+                    energy_in_mj=0.0,
+                    energy_out_mj=round(e_out, 6),
+                    difference_mj=round(e_out, 6),
+                    relative_diff_pct=None,
+                    within_tolerance=True,
+                    waste_heat_untracked=False,
+                    heat_input_untracked=True,
+                    message=(
+                        f"{node.name}: {e_out:.2f} MJ thermal output (heat input not tracked; "
+                        "electricity and fuel carriers are excluded from the thermal balance)."
+                    ),
+                )
+            )
             continue
 
         if node.reference_amount is not None and node.reference_unit and e_in > 0.0 and e_out > 0.0:
@@ -230,7 +301,7 @@ def check_energy_balance(
                     relative_diff_pct=None,
                     within_tolerance=True,
                     waste_heat_untracked=True,
-                    message=f"{node.name}: {e_in:.2f} MJ energy input (waste heat output not explicitly tracked).",
+                    message=f"{node.name}: {e_in:.2f} MJ heat input (waste heat output not explicitly tracked).",
                 )
             )
             continue

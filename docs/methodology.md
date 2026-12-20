@@ -36,7 +36,8 @@ EcoLens never fabricates default normalization or value-choice weighting baselin
 ## 5. Uncertainty & Data Quality
 
 - **Pedigree DQI (`src/ecolens/quality/pedigree.py`):** Converts 5 DQI scores (1–5) plus basic uncertainty $\text{GSD}_{95}$ into lognormal standard deviation via $\sigma_{ln} = \sqrt{\sigma_b^2 + \sum U_k}$, reading variance weights dynamically from `data/starter/pedigree_matrix.csv`.
-- **Monte Carlo (`src/ecolens/engine/uncertainty.py`):** Repeatedly samples lognormal, normal, uniform, or triangular flow distributions across the linear solver.
+- **Monte Carlo (`src/ecolens/engine/uncertainty.py`):** Repeatedly samples lognormal, normal, uniform, or triangular flow distributions across the linear solver. `EdgeUncertainty.sd_pct` is the relative standard deviation (coefficient of variation, in %) — for a lognormal draw the log-space sigma is $\sigma_{ln} = \sqrt{\ln(1 + (sd\_pct/100)^2)}$ so the sampled mean stays at the flow amount. A default `sd_pct` of 10 % applies only when no edge in the diagram declares uncertainty (configurable with `ECOLENS_UNCERTAINTY_SD_PCT`).
+- **Biogenic carbon:** `co2_biogenic` carries a 0 kg CO2e/kg factor in `gwp100_ar6` (IPCC convention, reported as an explicit zero rather than a missing factor) and `ch4_biogenic` uses the non-fossil AR6 GWP100 of 27.0 in `gwp100_ar6` and `ef31_climate_change`.
 
 ## 6. ISO 14040/14044 Compliance & Limitations
 

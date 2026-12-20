@@ -1,7 +1,7 @@
 import { Bot, CheckCircle2, Database, Plus, RotateCcw, Send, ShieldAlert, Sparkles, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { requestJson } from "../../api/client";
+import { fetchAppConfig, requestJson } from "../../api/client";
 import type { AgentSession, DataMode, QaSummary } from "../../api/types";
 import { Badge, Button } from "../../design-system";
 import type {
@@ -12,6 +12,7 @@ import type {
 } from "./agentTypes";
 
 const STORAGE_KEY = "ecolens_agent_session_v1";
+const DEFAULT_METHOD_FALLBACK = "gwp100_ar6";
 
 const STEPS = [
   { key: "plan", label: "1. Plan" },
@@ -21,17 +22,33 @@ const STEPS = [
   { key: "result", label: "5. Result" },
 ] as const;
 
+// Labels mirror the `boundary` column of data/starter/grid_factors.csv:
+// OWID/Ember rows are direct generation intensity; `_bafu` rows are BAFU lifecycle
+// medium-voltage values; `renewable` is a lifecycle PPA value.
 const GRID_LABELS: Record<string, string> = {
-  global_average: "Global average (2025)",
-  india: "India (2025)",
-  europe: "Europe EU-27 (2025)",
-  united_kingdom: "United Kingdom (2025)",
-  germany: "Germany (2025)",
-  france: "France (2025)",
-  nordic: "Nordic hydro (2025)",
-  united_states: "United States (2025)",
-  china: "China grid (2025)",
-  renewable: "100% Renewable PPA",
+  global_average: "Global average (2025, direct)",
+  india: "India (2025, direct)",
+  europe: "Europe EU-27 (2025, direct)",
+  united_kingdom: "United Kingdom (2025, direct)",
+  germany: "Germany (2025, direct)",
+  france: "France (2025, direct)",
+  japan: "Japan (2025, direct)",
+  australia: "Australia (2025, direct)",
+  canada: "Canada (2025, direct)",
+  south_korea: "South Korea (2025, direct)",
+  south_africa: "South Africa (2025, direct)",
+  nordic: "Nordic NO+SE simple mean (2025, direct)",
+  renewable: "Renewable PPA (lifecycle)",
+  india_bafu: "India (BAFU lifecycle MV)",
+  nigeria_bafu: "Nigeria (BAFU lifecycle MV)",
+  indonesia_bafu: "Indonesia (BAFU lifecycle MV)",
+  brazil_bafu: "Brazil (BAFU lifecycle MV)",
+  egypt_bafu: "Egypt (BAFU lifecycle MV)",
+  turkey_bafu: "Turkey (BAFU lifecycle MV)",
+  china_bafu: "China (BAFU lifecycle MV)",
+  united_states_bafu: "United States (BAFU lifecycle MV)",
+  europe_bafu: "Europe RER (BAFU lifecycle MV)",
+  switzerland_bafu: "Switzerland (BAFU lifecycle MV)",
 };
 
 function phaseIndex(phase?: string): number {
@@ -147,6 +164,15 @@ export function AgentDock() {
   const [explanation, setExplanation] = useState<AgentExplanation | null>(initial.explanation);
   const [draftMode, setDraftMode] = useState<DataMode>(initial.session?.data_mode || "hybrid");
   const [busy, setBusy] = useState(false);
+  const [defaultMethod, setDefaultMethod] = useState(DEFAULT_METHOD_FALLBACK);
+
+  useEffect(() => {
+    void fetchAppConfig()
+      .then((cfg) => {
+        if (cfg?.default_method) setDefaultMethod(cfg.default_method);
+      })
+      .catch(() => {});
+  }, []);
 
   const busyRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -536,7 +562,7 @@ export function AgentDock() {
               </div>
               <div className="agent-kpi-box">
                 <div className="agent-kpi-label">LCIA Method</div>
-                <div className="agent-plan-meta-val mono">{session.boundary.method || "gwp100_ar6"}</div>
+                <div className="agent-plan-meta-val mono">{session.boundary.method || defaultMethod}</div>
               </div>
             </div>
 

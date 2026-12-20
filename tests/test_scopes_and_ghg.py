@@ -19,7 +19,7 @@ def test_urea_cradle_to_grave_scope_1_2_3_and_all_boundary_scopes() -> None:
     assert sb.scope_1_impact + sb.scope_2_impact + sb.scope_3_impact == pytest.approx(
         res.solution.total_impact
     )
-    assert sb.scope_1_impact == pytest.approx(900.0)
+    assert sb.scope_1_impact == pytest.approx(789.0)
     assert sb.scope_2_impact > 0.0
     assert sb.scope_3_upstream_impact > 0.0
     assert sb.scope_3_downstream_impact > 2600.0
@@ -60,7 +60,7 @@ def test_non_climate_method_still_provides_climate_scopes_and_override_works() -
     assert res.scope_breakdown.impact_unit == "kg SO2e"
     assert res.climate_scopes is not None
     assert res.climate_scopes.impact_unit == "kg CO2e"
-    assert res.climate_scopes.scope_1_impact == pytest.approx(900.0)
+    assert res.climate_scopes.scope_1_impact == pytest.approx(789.0)
 
     # Explicit ghg_scope override moves electricity grid to Scope 1 (e.g. captive onsite power)
     overridden = tmpl.model_copy(deep=True)
@@ -69,7 +69,7 @@ def test_non_climate_method_still_provides_climate_scopes_and_override_works() -
     res_ov = run_lca(overridden, methods["gwp100_ar6"], list(methods.values()))
     assert res_ov.scope_breakdown is not None
     assert res_ov.scope_breakdown.scope_2_impact == pytest.approx(0.0)
-    assert res_ov.scope_breakdown.scope_1_impact > 900.0
+    assert res_ov.scope_breakdown.scope_1_impact > 789.0
 
 
 def test_scenario_compare_reports_scope_deltas() -> None:
@@ -83,7 +83,7 @@ def test_scenario_compare_reports_scope_deltas() -> None:
     cmp = compare_scenarios(base, alt, method)
     s1_delta = next(d for d in cmp.scope_deltas if d.scope == "scope_1")
     s2_delta = next(d for d in cmp.scope_deltas if d.scope == "scope_2")
-    assert s1_delta.delta_impact == pytest.approx(-720.0 * 0.7)
+    assert s1_delta.delta_impact == pytest.approx(-609.0 * 0.7)
     assert s2_delta.delta_impact == pytest.approx(0.0)
 
 

@@ -46,7 +46,7 @@ export const PRODUCT_MODULES: ProductModuleSpec[] = [
   {
     id: "databases",
     eyebrow: "03 · LCI Databases",
-    title: "40,272+ Indexed EcoSpold v1 & openLCA Processes",
+    title: "Local EcoSpold v1 & openLCA LCI Indexing",
     summary:
       "Search across imported and bundled LCI packs with database/category filtering, exchange inspection, unit compatibility preview, and direct process insertion onto the active canvas.",
     image: "/assets/hero-forest.jpg",
@@ -84,7 +84,7 @@ export const PRODUCT_MODULES: ProductModuleSpec[] = [
     image: "/assets/hero-circular.jpg",
     imageAlt: "Closed-loop material recovery flow visualization",
     capabilities: [
-      "Built-in LCIA methods including IPCC AR6 GWP100, EF v3.1 (16 categories), and ReCiPe 2016",
+      "Built-in LCIA methods including IPCC AR6 GWP100, EF v3.1 (10 of 16 categories shipped), and ReCiPe 2016",
       "Interactive hotspot contribution charts, multi-category breakdowns, and Sankey flow views",
       "Export reproducible project JSON, openLCA JSON-LD, or tabular CSV summaries",
     ],

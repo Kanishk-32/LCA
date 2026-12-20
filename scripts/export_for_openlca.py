@@ -28,9 +28,12 @@ if str(_ROOT) not in sys.path:
 from ecolens.data_io import export_diagram_jsonld
 from ecolens.models import ImpactMethod, ProjectDiagram
 from scripts.crosscheck_brightway import (
+    _case_avoided_credit,
+    _case_recycle_loop,
+    _case_refinery_allocation,
+    _case_urea_chain,
     build_reference_diagrams,
     gwp_method,
-    run_crosscheck_suite,
 )
 
 
@@ -104,7 +107,15 @@ def export_benchmark_bundle(out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     method = gwp_method()
     diagrams = build_reference_diagrams(method)
-    rows_by_id = {r.case_id: r for r in run_crosscheck_suite()}
+    fast_rows = [
+        _case_urea_chain(method, diagrams["urea_chain"]),
+        _case_recycle_loop(method, diagrams["carbamate_loop"]),
+        _case_refinery_allocation(method, diagrams["refinery_mass"], "refinery_mass", "3a. Refinery mass allocation", 200.0, 100.0 / 150.0, 300.0, 100.0, 50.0),
+        _case_refinery_allocation(method, diagrams["refinery_energy"], "refinery_energy", "3b. Refinery energy allocation", 215.0, 4300.0 / 6500.0, 325.0, 4300.0, 2200.0),
+        _case_refinery_allocation(method, diagrams["refinery_economic"], "refinery_economic", "3c. Refinery economic alloc.", 240.0, 200.0 / 250.0, 300.0, 100.0, 50.0),
+        _case_avoided_credit(method, diagrams["avoided_credit"]),
+    ]
+    rows_by_id = {r.case_id: r for r in fast_rows}
 
     export_ids = [
         "urea_chain",

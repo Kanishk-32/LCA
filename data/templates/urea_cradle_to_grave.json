@@ -15,7 +15,7 @@
     "reasons_for_study": "Demonstrate how agricultural field CO2 hydrolysis and N2O dominate full lifecycle climate impact compared to factory-gate emissions.",
     "intended_audience": "Agronomy teams, fertilizer decarbonization analysts, and LCA practitioners",
     "cut_off_criteria": "Includes upstream natural gas & power, ammonia/urea plant, agricultural soil application, and woven bag EoL.",
-    "assumptions_limitations": "Combines adapted manufacturing inputs (EC LVIC-AAF BREF / Brentrup et al., 2016) with IPCC Tier 1 defaults (CO2 hydrolysis = 0.20 t C/t urea × 44/12 = 733.3 kg CO2/t, rounded to 733.0; direct N2O EF1 = 1% of 460 kg N × 44/28 = 7.23 kg N2O/t, rounded to 7.2; see docs/citation_audit.md). Replace with Tier 2/3 facility and soil parameters for reporting."
+    "assumptions_limitations": "Combines adapted manufacturing inputs (EC LVIC-AAF BREF / Brentrup et al., 2016) with IPCC Tier 1 defaults (CO2 hydrolysis = 0.20 t C/t urea x 44/12 = 733.3 kg CO2/t, rounded to 733.0; direct N2O EF1 = 1% of 460 kg N x 44/28 = 7.23 kg N2O/t, rounded to 7.2). Gross SMR CO2 (1,342 kg/t urea) is derived from the carbon content of the 680 m3 natural gas input and split into 733 kg captured for urea synthesis and 609 kg vented; the captured carbon is released again as soil CO2 at field application, so the lifecycle CO2 total equals the natural-gas carbon input. Nitrogen not volatilised, leached or nitrified is reported as nitrogen retained in soil/crop uptake. Replace with Tier 2/3 facility and soil parameters for reporting."
   },
   "nodes": [
     {
@@ -95,6 +95,24 @@
       "y": 380,
       "stage": "gate",
       "data_quality": "generic"
+    },
+    {
+      "id": "air_supply",
+      "type": "source",
+      "name": "Combustion air / atmospheric gases",
+      "x": 60,
+      "y": 460,
+      "stage": "cradle",
+      "data_quality": "generic"
+    },
+    {
+      "id": "water_supply",
+      "type": "source",
+      "name": "Soil moisture / hydrolysis water",
+      "x": 60,
+      "y": 540,
+      "stage": "use",
+      "data_quality": "generic"
     }
   ],
   "edges": [
@@ -111,6 +129,34 @@
       "reference_year": "2016",
       "basis": "per 1 t urea (~24.5 GJ)",
       "source": "Brentrup, Hoxha & Christensen (2016) / Fertilizers Europe"
+    },
+    {
+      "from": "air_supply",
+      "to": "ammonia_plant",
+      "flow": "air_n2",
+      "kind": "material",
+      "amount": 466.9,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Cryogenic/membrane air separation (N2 feed to Haber-Bosch)",
+      "reference_year": "2016",
+      "basis": "0.5 kmol N2 per kmol NH3: 570 kg NH3 -> 16.76 kmol N2 = 466.9 kg",
+      "source": "Stoichiometric nitrogen balance (Haber-Bosch)"
+    },
+    {
+      "from": "gas_supply",
+      "to": "ammonia_plant",
+      "flow": "water",
+      "kind": "material",
+      "amount": 955.5,
+      "unit": "kg",
+      "data_type": "estimated",
+      "geography": "RER",
+      "technology": "Demineralised boiler feed water / process steam",
+      "reference_year": "2016",
+      "basis": "Mass closure of the compact view; process condensate is recycled in a real plant",
+      "source": "Stoichiometric closure (see assumptions_limitations)"
     },
     {
       "from": "grid",
@@ -156,16 +202,31 @@
     },
     {
       "from": "ammonia_plant",
+      "to": "urea_plant",
+      "flow": "co2_captured",
+      "kind": "material",
+      "amount": 0.733,
+      "unit": "t",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Benfield/MDEA CO2 recovery from synthesis gas",
+      "reference_year": "2016",
+      "basis": "2 NH3 + CO2 -> CO(NH2)2 + H2O: 0.7333 t CO2 per t urea (0.2 t C x 44/12)",
+      "source": "IPCC (2006/2019) Vol. 4 Ch. 11 Eq. 11.13 / stoichiometric carbon balance"
+    },
+    {
+      "from": "ammonia_plant",
       "to": "env",
       "flow": "co2_fossil",
       "kind": "emission",
-      "amount": 720.0,
+      "amount": 609.0,
       "unit": "kg",
       "data_type": "calculated",
       "geography": "RER",
-      "technology": "Reformer stack CO2 net of urea fixation",
+      "technology": "Reformer stack CO2 not captured for urea synthesis",
       "reference_year": "2016",
-      "basis": "per 1 t urea",
+      "basis": "per 1 t urea: 1,342 kg gross SMR CO2 - 733 kg captured for urea synthesis",
+      "notes": "Gross plant CO2 derived from the carbon content of the 680 m3 natural gas input.",
       "source": "Fertilizers Europe / Brentrup et al. (2016)"
     },
     {
@@ -241,20 +302,6 @@
     {
       "from": "field_use",
       "to": "env",
-      "flow": "co2_fossil",
-      "kind": "emission",
-      "amount": 733.0,
-      "unit": "kg",
-      "data_type": "calculated",
-      "geography": "GLO",
-      "technology": "Urea carbon hydrolysis in agricultural soil",
-      "reference_year": "2019",
-      "basis": "0.20 t C/t urea × 44/12 = 733 kg CO2/t",
-      "source": "IPCC (2006/2019) Vol. 4 Ch. 11, Eq. 11.13"
-    },
-    {
-      "from": "field_use",
-      "to": "env",
       "flow": "n2o",
       "kind": "emission",
       "amount": 7.2,
@@ -265,6 +312,20 @@
       "reference_year": "2019",
       "basis": "460 kg N × 0.01 × 44/28 = 7.23 kg N2O",
       "source": "IPCC (2019) Vol. 4 Ch. 11, Table 11.1"
+    },
+    {
+      "from": "field_use",
+      "to": "env",
+      "flow": "co2_fossil",
+      "kind": "emission",
+      "amount": 733.0,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "GLO",
+      "technology": "Urea carbon hydrolysis in agricultural soil (releases the captured plant carbon)",
+      "reference_year": "2019",
+      "basis": "0.20 t C/t urea x 44/12 = 733 kg CO2/t",
+      "source": "IPCC (2006/2019) Vol. 4 Ch. 11, Eq. 11.13"
     },
     {
       "from": "field_use",
@@ -313,14 +374,126 @@
       "to": "env",
       "flow": "co2_fossil",
       "kind": "emission",
-      "amount": 3.5,
+      "amount": 4.71,
       "unit": "kg",
       "data_type": "estimated",
       "geography": "RER",
-      "technology": "Municipal waste incineration of PP bag (stoichiometric ~3.1 kg CO2/kg PP + auxiliary)",
+      "technology": "Municipal waste incineration of the PP bag (stoichiometric)",
       "reference_year": "2016",
-      "basis": "1.5 kg PP thermal treatment",
+      "basis": "3 mol CO2 per mol C3H6: 1.5 kg PP (35.65 mol) -> 106.9 mol CO2 = 4.71 kg",
       "source": "IPCC Waste Incineration EF (Vol. 5 Ch. 5)"
+    },
+    {
+      "from": "urea_plant",
+      "to": "env",
+      "flow": "water",
+      "kind": "emission",
+      "amount": 300.0,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Reaction water co-product from carbamate dehydration",
+      "reference_year": "2016",
+      "basis": "18 kg H2O per 60 kg urea -> 0.30 t water per t urea",
+      "source": "Stoichiometric water balance"
+    },
+    {
+      "from": "field_use",
+      "to": "env",
+      "flow": "nitrogen_soil",
+      "kind": "material",
+      "amount": 380.0,
+      "unit": "kg",
+      "data_type": "estimated",
+      "geography": "GLO",
+      "technology": "Crop nitrogen uptake and soil organic-matter immobilisation",
+      "reference_year": "2019",
+      "basis": "460 kg N applied - 49 kg N as NH3 - 27 kg N as NO3- - 4.6 kg N as N2O = 379 kg N retained",
+      "source": "IPCC (2019) Vol. 4 Ch. 11 nitrogen mass balance"
+    },
+    {
+      "from": "bag_disposal",
+      "to": "env",
+      "flow": "water_vapour",
+      "kind": "emission",
+      "amount": 1.93,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "PP oxidation product water",
+      "reference_year": "2016",
+      "basis": "C3H6 + 4.5 O2 -> 3 CO2 + 3 H2O: 106.9 mol H2O = 1.93 kg",
+      "source": "Stoichiometric polypropylene combustion balance"
+    },
+    {
+      "from": "air_supply",
+      "to": "bag_disposal",
+      "flow": "air_o2",
+      "kind": "material",
+      "amount": 5.13,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Combustion oxygen demand",
+      "reference_year": "2016",
+      "basis": "C3H6 + 4.5 O2 -> 3 CO2 + 3 H2O: 160.4 mol O2 = 5.13 kg",
+      "source": "Stoichiometric polypropylene combustion balance"
+    },
+    {
+      "from": "gas_supply",
+      "to": "urea_plant",
+      "flow": "natural_gas",
+      "kind": "material",
+      "amount": 90.9,
+      "unit": "m3",
+      "data_type": "estimated",
+      "geography": "RER",
+      "technology": "Auxiliary boiler for steam raising, stripping and granulation",
+      "reference_year": "2016",
+      "basis": "Steam/auxiliary fuel for the 180 kg CO2 vented by the urea plant: 4.1 kmol CH4 = 90.9 m3",
+      "source": "Stoichiometric carbon balance on the EC LVIC-AAF BREF steam demand"
+    },
+    {
+      "from": "air_supply",
+      "to": "urea_plant",
+      "flow": "air_o2",
+      "kind": "material",
+      "amount": 261.8,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Stoichiometric oxygen demand of the auxiliary fuel",
+      "reference_year": "2016",
+      "basis": "CH4 + 2 O2 -> CO2 + 2 H2O: 8.2 kmol O2 = 261.8 kg",
+      "source": "Stoichiometric methane combustion balance"
+    },
+    {
+      "from": "urea_plant",
+      "to": "env",
+      "flow": "water_vapour",
+      "kind": "emission",
+      "amount": 147.3,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Auxiliary boiler flue gas water vapour",
+      "reference_year": "2016",
+      "basis": "2 H2O per CH4: 8.2 kmol H2O = 147.3 kg",
+      "source": "Stoichiometric methane combustion balance"
+    },
+    {
+      "from": "water_supply",
+      "to": "field_use",
+      "flow": "water",
+      "kind": "material",
+      "amount": 300.0,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "GLO",
+      "technology": "Hydrolysis water consumed: CO(NH2)2 + H2O -> CO2 + 2 NH3",
+      "reference_year": "2019",
+      "basis": "18 kg H2O per 60 kg urea, i.e. 0.30 t water per t urea applied",
+      "source": "Stoichiometric hydrolysis balance"
     }
   ]
 }

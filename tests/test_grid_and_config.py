@@ -194,6 +194,11 @@ def test_runtime_config_endpoint_exposes_ui_defaults() -> None:
 
 def test_project_mass_balance_tolerance_is_configurable() -> None:
     diagram = get_template("ammonia_urea").diagram.model_copy(deep=True)
+    # Introduce an intentional mass imbalance so strict vs relaxed tolerance can be verified.
+    for edge in diagram.edges:
+        if edge.target_node == "ammonia" and edge.flow == "natural_gas":
+            edge.amount *= 2.0
+            break
     strict_report = validate_diagram(diagram)
     assert any(w.code == "mass_balance_mismatch" for w in strict_report.warnings)
 
