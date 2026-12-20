@@ -72,7 +72,7 @@ export const PRODUCT_CHAPTERS: ProductChapter[] = [
     title: "Connect the model to environmental data.",
     body: "Ground your flow quantities in indexed EcoSpold v1 & openLCA libraries, or blend measured primary plant data with background unit processes. Import structured CSV or Excel tables directly onto canvas edges.",
     highlights: [
-      "Search 40,272+ indexed unit processes and inspect exchange tables before linking",
+      "Search local EcoSpold v1 & openLCA databases and inspect exchange tables before linking",
       "Switch freely between Hybrid DB-backed modeling and strict No-Database mode",
       "Evaluate 5-criterion Pedigree DQI metadata alongside Pint mass/energy checks",
     ],
@@ -118,7 +118,7 @@ export const BENTO_CAPABILITIES = [
     tag: "LCI Library",
     title: "Integrated EcoSpold & openLCA Explorer",
     desc: "Filter indexed unit processes by database, geography, and category; inspect exchanges; or import 1-tier / 2-tier upstream supply chains to canvas.",
-    metric: "40,272+ Processes",
+    metric: "SQLite LCI Index",
   },
   {
     span: "lg:col-span-7",
@@ -131,8 +131,8 @@ export const BENTO_CAPABILITIES = [
     span: "lg:col-span-4",
     tag: "LCIA Indicators",
     title: "Multi-category evaluation",
-    desc: "Evaluate 24 built-in impact methods across IPCC AR6, EF v3.1, and ReCiPe 2016 with optional normalization & weighting.",
-    metric: "24 Methods",
+    desc: "Evaluate 24 built-in LCIA categories across IPCC AR6, EF v3.1, and ReCiPe 2016 with optional normalization & weighting.",
+    metric: "24 LCIA Categories",
   },
   {
     span: "lg:col-span-4",
@@ -230,7 +230,7 @@ export const TRANSPARENCY_PILLARS = [
   },
   {
     code: "05 · LCIA",
-    title: "24 Built-in Indicators + Normalization",
+    title: "24 Built-in LCIA Categories + Normalization",
     body: "Switch live between IPCC AR6, EF v3.1, and ReCiPe 2016 categories, with optional per-indicator normalization and weighting factors.",
   },
   {

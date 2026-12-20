@@ -5,6 +5,7 @@ from typing import Optional
 import numpy as np
 from pydantic import BaseModel, Field
 
+from ecolens import config
 from ecolens.engine.ghg_scopes import (
     ScopeBreakdown,
     build_scope_breakdown,
@@ -310,11 +311,12 @@ def run_lca(
     )
 
     methods_to_score = all_methods if all_methods else [method]
+    configured_default_id = config.default_method_id()
     climate_method = (
         method
         if method.category == "climate_change"
         else next(
-            (m for m in methods_to_score if m.id == "gwp100_ar6"),
+            (m for m in methods_to_score if m.id == configured_default_id),
             next((m for m in methods_to_score if m.category == "climate_change"), None),
         )
     )

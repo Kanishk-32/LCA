@@ -29,14 +29,17 @@ dev = [
     "websockets",
 ]
 verify = [
-    "bw2calc",
+    "bw2calc>=2.0.2",
     "bw_processing",
     "pytest-cov",
 ]
 
-[tool.setuptools.packages.find]
-where = ["src"]
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+markers = [
+    "slow: large-scale 1,000-process cross-check benchmarks run via make reproduce",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

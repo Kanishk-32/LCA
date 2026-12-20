@@ -9,10 +9,10 @@
     "method": "gwp100_ar6",
     "scope": "cradle_to_gate",
     "custom_grid_co2_per_mwh": 740.0,
-    "custom_grid_source": "Masjedi et al. (2024) / IEA Iranian power grid factor (fossil-heavy study baseline)",
+    "custom_grid_source": "Masjedi et al. (2024) / IEA Iranian power grid factor (fossil-heavy study baseline); grid_region stays unset on purpose so custom_grid_co2_per_mwh is authoritative",
     "data_status": "derived",
     "description": "Foreground and background system boundaries derived from Masjedi et al. (2024), 'Urea production: An absolute environmental sustainability assessment', Science of The Total Environment, doi:10.1016/j.scitotenv.2023.168225, Table 1 (functional unit: 1.8E+6 ton/year granular urea). Background impacts are calculated from data/starter/background_lci.csv.",
-    "assumptions_limitations": "Annual inventory values were transcribed from Masjedi et al. (2024) Table 1, whose full-text publisher table could not be independently verified without subscription access (only 1.8E+6 ton/yr FU and 1,022,449.56 ton NH3 were confirmed via public summaries; see docs/citation_audit.md). Background emission factors come from the generic starter library unless replaced with licensed databases."
+    "assumptions_limitations": "Annual inventory values were transcribed from Masjedi et al. (2024) Table 1, whose full-text publisher table could not be independently verified without subscription access (only 1.8E+6 ton/yr FU and 1,022,449.56 ton NH3 were confirmed via public summaries; see docs/citation_audit.md). Background emission factors come from the generic starter library unless replaced with licensed databases. The nitrogen and carbon stoichiometry of the ammonia and urea synthesis steps is closed explicitly (air_n2, co2_captured and process condensate). Note that the reported plant CO2 release implies a lower carbon input than the reported natural-gas volume; re-transcribe the dataset from the source PDF before external use."
   },
   "nodes": [
     {
@@ -154,12 +154,13 @@
     },
     {
       "id": "handling_storage",
-      "type": "transport",
+      "type": "process",
       "name": "Handling, Bagging & Storage",
       "x": 980,
       "y": 240,
       "stage": "gate",
-      "data_quality": "site_specific"
+      "data_quality": "site_specific",
+      "notes": "Bagging, palletising and covered storage; no freight leg is modelled at this node."
     },
     {
       "id": "granular_urea_product",
@@ -169,6 +170,15 @@
       "y": 240,
       "stage": "gate",
       "data_quality": "site_specific"
+    },
+    {
+      "id": "air_supply",
+      "type": "source",
+      "name": "Air Separation (N2 / O2)",
+      "x": 60,
+      "y": 760,
+      "stage": "cradle",
+      "data_quality": "generic"
     }
   ],
   "edges": [
@@ -1260,6 +1270,76 @@
       "amount": 0.08,
       "unit": "kg",
       "source": "Masjedi et al. (2024) Table 1"
+    },
+    {
+      "from": "air_supply",
+      "to": "ammonia_plant",
+      "flow": "air_n2",
+      "kind": "material",
+      "amount": 841000.0,
+      "unit": "ton",
+      "data_type": "calculated",
+      "geography": "IR",
+      "technology": "Air separation unit nitrogen feed",
+      "reference_year": "2024",
+      "basis": "1,022,449.56 t NH3 = 60.14 kmol x 10^6 ... 0.5 kmol N2 per kmol NH3 -> 841,311 t N2",
+      "source": "Stoichiometric nitrogen balance (Masjedi et al. 2024 Table 1 ammonia output)"
+    },
+    {
+      "from": "air_supply",
+      "to": "ammonia_plant",
+      "flow": "water",
+      "kind": "material",
+      "amount": 1149400.0,
+      "unit": "ton",
+      "data_type": "estimated",
+      "geography": "IR",
+      "technology": "Demineralised boiler feed water / process steam",
+      "reference_year": "2024",
+      "basis": "1.12 t process water per t NH3 (steam-to-carbon ratio ~3.0 at SMR reformer inlet)",
+      "source": "Steam-to-carbon balance for a fired tubular reformer"
+    },
+    {
+      "from": "ammonia_plant",
+      "to": "urea_synthesis",
+      "flow": "co2_captured",
+      "kind": "material",
+      "amount": 1320000.0,
+      "unit": "ton",
+      "data_type": "calculated",
+      "geography": "IR",
+      "technology": "Benfield/MDEA CO2 recovery",
+      "reference_year": "2024",
+      "basis": "0.7333 t CO2 per t urea: 1,800,000 t urea -> 1,320,000 t CO2",
+      "source": "2 NH3 + CO2 -> CO(NH2)2 + H2O stoichiometry (Masjedi et al. 2024 urea output)"
+    },
+    {
+      "from": "urea_synthesis",
+      "to": "emission_air",
+      "flow": "water_vapour",
+      "kind": "emission",
+      "amount": 374586.0,
+      "unit": "ton",
+      "data_type": "calculated",
+      "geography": "IR",
+      "technology": "Carbamate dehydration and evaporation condensate",
+      "reference_year": "2024",
+      "basis": "Difference between the synthesis-section input mass and the melt + stack outputs",
+      "source": "Mass closure of the synthesis section"
+    },
+    {
+      "from": "urea_granulation",
+      "to": "emission_air",
+      "flow": "water_vapour",
+      "kind": "emission",
+      "amount": 156627.69,
+      "unit": "ton",
+      "data_type": "calculated",
+      "geography": "IR",
+      "technology": "Granulation-tower evaporation of melt water",
+      "reference_year": "2024",
+      "basis": "1,956,627.69 t melt - 1,800,000 t urea product = 156,627.69 t water",
+      "source": "Mass closure of the granulation step"
     }
   ]
 }

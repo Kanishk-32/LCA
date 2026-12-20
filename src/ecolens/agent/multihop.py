@@ -160,18 +160,20 @@ def _infrastructure_penalty(query: str, name: str) -> float:
 
 
 def _est_materiality(ex: DiscoveredExchange) -> float:
+    from ecolens.agent.loader import agent_default_value
+
     amt = max(1e-6, ex.amount)
     if ex.role == "electricity":
         kwh = amt * 1000.0 if ex.unit.lower() == "mwh" else amt
-        return kwh * 0.55
+        return kwh * agent_default_value("multihop_weight", "ELECTRICITY", 0.55)
     if ex.role == "thermal":
         mj = amt * 1000.0 if ex.unit.lower() == "gj" else amt
-        return mj * 0.07
+        return mj * agent_default_value("multihop_weight", "THERMAL", 0.07)
     if ex.role == "transport":
-        return amt * 0.1
+        return amt * agent_default_value("multihop_weight", "TRANSPORT", 0.1)
     if ex.role == "waste":
-        return amt * 0.35
-    return amt * 1.5
+        return amt * agent_default_value("multihop_weight", "WASTE", 0.35)
+    return amt * agent_default_value("multihop_weight", "MATERIAL", 1.5)
 
 
 def discover_multihop_plan(

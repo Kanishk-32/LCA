@@ -161,12 +161,14 @@ def _cached_emergency_call(
         if provider == "gemini":
             use_model = model or "gemini-2.0-flash"
             data = _post_json(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{use_model}:generateContent?key={api_key}",
+                f"https://generativelanguage.googleapis.com/v1beta/models/{use_model}:generateContent",
                 {
                     "contents": [{"parts": [{"text": instruction}]}],
                     "generationConfig": {"temperature": 0.1, "maxOutputTokens": max_tok},
                 },
-                {},
+                # The key travels in a header, never in the query string, so it cannot
+                # leak into proxy logs, browser history or stack traces.
+                {"x-goog-api-key": api_key},
                 timeout,
             )
             content = data["candidates"][0]["content"]["parts"][0]["text"]

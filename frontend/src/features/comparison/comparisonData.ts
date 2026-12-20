@@ -129,6 +129,6 @@ export const VERIFIED_SOURCES: SourceCitation[] = [
 export const ECOLENS_CAPABILITY_METRICS = [
   { label: "Lifecycle Scopes", value: "6", detail: "Cradle-to-gate, grave, gate-to-gate & circular" },
   { label: "Impact Indicators", value: "24", detail: "IPCC AR6, EF v3.1, ReCiPe 2016 & CML" },
-  { label: "Agent BOM Routes", value: "54+", detail: "8 archetypes, 3 playbooks & multi-hop DB" },
-  { label: "ISO QA Gates", value: "11", detail: "Units, balances, CFs, provenance & DB check" },
+  { label: "Agent BOM Routes", value: "54", detail: "8 archetypes, 3 playbooks & multi-hop DB" },
+  { label: "Agent QA Gates", value: "11", detail: "Units, balances, CFs, provenance & DB check" },
 ] as const;

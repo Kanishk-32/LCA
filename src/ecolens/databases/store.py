@@ -31,6 +31,7 @@ from ecolens.databases.schema import (
     DbProcessSummary,
 )
 from ecolens.databases.zolca_reader import inspect_zolca_archive
+from ecolens.databases.url_safety import validate_public_https_url
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS databases (
@@ -242,8 +243,12 @@ class DatabaseStore:
             return tmp_pack
 
         remote_url = pack_download_url()
-        if remote_url and remote_url.startswith(("http://", "https://")):
-            return self._fetch_remote_pack(remote_url)
+        if remote_url:
+            # Same https-only / public-IP rule as the in-app archive download route:
+            # ECOLENS_PACK_URL is operator supplied, so it must not be able to reach
+            # http:// or the loopback / private network.
+            validate_public_https_url(remote_url)
+            return self._fetch_remote_pack(remote_url.strip())
         return None
 
     def _fetch_remote_pack(self, url: str) -> Path:

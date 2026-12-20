@@ -1,43 +1,52 @@
-"""Independent cross-check of EcoLens matrix, allocation, credit, loop, and Monte Carlo math.
+"""Independent cross-check of EcoLens matrix, allocation, credit, loop, templates, and Monte Carlo math.
 
 Verifies EcoLens (`run_lca`, `solve_lca`, `run_montecarlo`) against:
-1. Closed-form analytical values & an independent first-principles NumPy linear-algebra reference
-   solver (built from explicit textbook exchanges without calling `ecolens.engine`).
+1. Closed-form analytical values & independent NumPy matrix solves (no `ecolens.engine` calls).
 2. `bw2calc` (`bw2calc.LCA` + `bw_processing.create_datapackage`) whenever `bw2calc` is installed.
+3. All six shipped case-study templates across all 24 LCIA methods (`crosscheck_templates.py`).
+4. Seeded sparse random networks (`N = 50, 200, 1000` with loops, allocation, credits) with timings.
+5. High-N (N = 20,000) Monte Carlo closed-form moments/quantiles (SE-based bounds) + 2-exchange
+   `bw2calc(..., use_distributions=True)` statistical agreement.
 
 How to read this table:
-- `EcoLens`: Total impact solved by `ecolens.engine.run_lca` on the full `ProjectDiagram`.
-- `Reference`: Closed-form analytical / independent NumPy matrix solution.
-- `Brightway`:
-  - Cases 1, 2, 4, 5: Independent sparse matrix solve inside `bw2calc.LCA`.
-  - Cases 3a, 3b, 3c: Brightway with pre-computed allocation factors (single-output allocated
-    dataset built in `bw2calc` using the analytical allocation factor, verifying post-allocation
-    scaling arithmetic).
-  - Case 6 (Monte Carlo): `n/a (no Brightway equivalent)` because `bw2calc` RNG draws differ from
-    EcoLens's `numpy.random.default_rng` sampler; Case 6 checks convergence to the analytical mean.
-  - `(not installed)`: Shown only when `bw2calc` / `bw_processing` are not installed.
-- `RelDiff` / `Tol`: Maximum relative error against the analytical/Brightway reference vs threshold.
+- `EcoLens`: Total impact solved by `ecolens.engine`.
+- `Reference`: Closed-form analytical value or independent NumPy matrix solve.
+- `Brightway`: `bw2calc.LCA` solve (Cases 3a–3c build single-output datasets using pre-computed
+  allocation factors; MC Case 6a compares closed-form SE bounds -> `n/a (no Brightway equivalent)`;
+  MC Case 6b runs live `bw2calc.LCA(..., use_distributions=True)`).
+- `RelDiff` / `Tol`: Maximum relative difference (or sample mean relative error for MC) vs tolerance.
 
 Usage:
-    python scripts/crosscheck_brightway.py [--require-brightway]
+    python scripts/crosscheck_brightway.py [--require-brightway] [--include-large] [--write-markdown PATH]
 """
 
 from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import math
+import os
 from pathlib import Path
 import sys
+import time
 from typing import Optional
 
 import numpy as np
 
-_SRC = Path(__file__).resolve().parents[1] / "src"
+_ROOT = Path(__file__).resolve().parents[1]
+_SRC = _ROOT / "src"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 
 from ecolens.engine import run_lca, run_montecarlo
-from ecolens.models import ImpactMethod, ProjectDiagram
+from ecolens.models import EdgeUncertainty, ImpactMethod, ProjectDiagram
+from scripts.crosscheck_templates import (
+    _bw_pkg_versions,
+    run_large_random_benchmarks,
+    run_template_crosschecks,
+)
 
 try:
     import bw2calc  # type: ignore
@@ -62,6 +71,8 @@ class CrosscheckRow:
     tolerance: float
     passed: bool
     unit: str
+    timing_note: str = ""
+    mc_note: str = ""
 
 
 def gwp_method() -> ImpactMethod:
@@ -85,7 +96,6 @@ def _solve_brightway_if_available(
     c_data: np.ndarray,
     demand: dict[int, float],
 ) -> Optional[float]:
-    """Run identical LCA matrices through `bw2calc.LCA` when installed."""
     if not _HAS_BRIGHTWAY:
         return None
     dp = bw_processing.create_datapackage()
@@ -235,7 +245,6 @@ def build_reference_diagrams(method: Optional[ImpactMethod] = None) -> dict[str,
 
 
 def _case_urea_chain(method: ImpactMethod, diag: ProjectDiagram) -> CrosscheckRow:
-    """Case 1: 3-stage Urea Chain (matches hand calc 2.14548 kg CO2e)."""
     eco = run_lca(diag, method).solution.total_impact
     A_ref = np.array([[1.0, -1.2, -0.4], [0.0, 1.0, -0.58], [0.0, 0.0, 1.0]], dtype=float)
     B_ref = np.array([[0.55, 1.60, 0.0], [0.0, 0.0, 0.01], [0.0, 0.002, 0.0]], dtype=float)
@@ -261,7 +270,6 @@ def _case_urea_chain(method: ImpactMethod, diag: ProjectDiagram) -> CrosscheckRo
 
 
 def _case_recycle_loop(method: ImpactMethod, diag: ProjectDiagram) -> CrosscheckRow:
-    """Case 2: Carbamate recycle loop requiring full A^-1 matrix inversion."""
     eco = run_lca(diag, method).solution.total_impact
     A_ref = np.array([[100.0, -100.0, 0.0], [0.0, 100.0, -30.0], [-30.0, 0.0, 30.0]], dtype=float)
     B_ref = np.array([[700.0, 0.0, 0.0]], dtype=float)
@@ -288,7 +296,6 @@ def _case_refinery_allocation(
     method: ImpactMethod,
     diag_a: ProjectDiagram,
     case_id: str,
-    alloc_method: str,
     label: str,
     expected_a: float,
     alloc_share_a: float,
@@ -296,7 +303,6 @@ def _case_refinery_allocation(
     fu_amount_a: float,
     fu_amount_b: float,
 ) -> CrosscheckRow:
-    """Case 3: Refinery co-product allocation vs closed form + Brightway with pre-computed allocation factors."""
     eco_a = run_lca(diag_a, method).solution.total_impact
     diag_b = diag_a.model_copy(deep=True)
     diag_b.project.functional_unit.node = "prod_b"
@@ -322,7 +328,6 @@ def _case_refinery_allocation(
 
 
 def _case_avoided_credit(method: ImpactMethod, diag: ProjectDiagram) -> CrosscheckRow:
-    """Case 4: Negative-scaling avoided virgin material substitution credit."""
     sol = run_lca(diag, method).solution
     eco = sol.total_impact
     A_ref = np.array([[0.85, 0.85], [0.0, 1.0]], dtype=float)
@@ -348,7 +353,6 @@ def _case_avoided_credit(method: ImpactMethod, diag: ProjectDiagram) -> Crossche
 
 
 def _case_units_and_scopes(method: ImpactMethod, diag: ProjectDiagram) -> CrosscheckRow:
-    """Case 5: Mixed SI units (`Wh` vs `kWh`, `kg` vs `t`) & Scope 1+2+3 additivity."""
     res = run_lca(diag, method)
     scopes = res.scope_breakdown
     ref = 200.0 + 2.0 + 150.0
@@ -372,11 +376,29 @@ def _case_units_and_scopes(method: ImpactMethod, diag: ProjectDiagram) -> Crossc
     return CrosscheckRow("units_scopes", "5. SI units & Scope 1+2+3 sum", res.solution.total_impact, ref, bw_val, note, err, 1e-6, err < 1e-6, "kg CO2e")
 
 
-def _case_montecarlo_statistics(method: ImpactMethod) -> CrosscheckRow:
-    """Case 6: Lognormal Monte Carlo mean/variance convergence (N=1500, sd=20%)."""
+def _with_mc_limit(n_iter: int, fn):
+    prev = os.environ.get("ECOLENS_MC_MAX_ITERATIONS")
+    os.environ["ECOLENS_MC_MAX_ITERATIONS"] = str(max(n_iter, 2000))
+    try:
+        return fn()
+    finally:
+        if prev is None:
+            os.environ.pop("ECOLENS_MC_MAX_ITERATIONS", None)
+        else:
+            os.environ["ECOLENS_MC_MAX_ITERATIONS"] = prev
+
+
+def _case_montecarlo_single_moments(method: ImpactMethod, n_iter: int = 20000, seed: int = 202612) -> CrosscheckRow:
+    """Case 6a: N=20,000 lognormal validation against closed-form moments & 2.5/50/97.5 percentiles.
+
+    Standard error formulas:
+    - Mean tolerance:     4 * sigma / sqrt(N)
+    - Std tolerance:      5 * sigma * sqrt((kurtosis - 1) / (4 * N))
+    - Quantile Q_p tol:   5 * sqrt(p * (1 - p)) / (f_LN(Q_p) * sqrt(N))
+    """
     diag = ProjectDiagram.model_validate(
         {
-            "project": {"name": "Monte Carlo Ref", "functional_unit": {"node": "prod", "amount": 1.0, "unit": "kg"}, "method": method.id},
+            "project": {"name": "Monte Carlo Analytical", "functional_unit": {"node": "prod", "amount": 1.0, "unit": "kg"}, "method": method.id},
             "nodes": [
                 {"id": "step", "type": "process", "name": "Single Step"},
                 {"id": "prod", "type": "product", "name": "Product"},
@@ -396,77 +418,263 @@ def _case_montecarlo_statistics(method: ImpactMethod) -> CrosscheckRow:
             ],
         }
     )
-    mc = run_montecarlo(diag, method, iterations=1500, default_sd_pct=20.0, seed=1234)
-    ref_mean = 100.0
-    rel = abs(mc.mean - ref_mean) / ref_mean
-    stats_ok = mc.successful_runs == 1500 and mc.p5 < mc.p50 < mc.p95 and abs(mc.cv_pct - 20.0) < 2.5
+    t0 = time.perf_counter()
+    mc1 = _with_mc_limit(n_iter, lambda: run_montecarlo(diag, method, iterations=n_iter, default_sd_pct=20.0, seed=seed))
+    eco_t = time.perf_counter() - t0
+    mc2 = _with_mc_limit(n_iter, lambda: run_montecarlo(diag, method, iterations=n_iter, default_sd_pct=20.0, seed=seed))
+
+    det_exact = (mc1.mean == mc2.mean) and (mc1.std == mc2.std) and (mc1.p50 == mc2.p50)
+
+    cv = 0.20
+    mu_theo = 100.0
+    sigma_theo = mu_theo * cv
+    sigma_ln = math.sqrt(math.log(1.0 + cv * cv))
+    mu_ln = math.log(mu_theo) - 0.5 * sigma_ln * sigma_ln
+
+    se_mean = sigma_theo / math.sqrt(n_iter)
+    tol_mean_rel = (4.0 * se_mean) / mu_theo
+
+    # Lognormal kurtosis kappa = exp(4 s^2) + 2 exp(3 s^2) + 3 exp(2 s^2) - 3
+    s2 = sigma_ln * sigma_ln
+    kappa = math.exp(4 * s2) + 2 * math.exp(3 * s2) + 3 * math.exp(2 * s2) - 3.0
+    se_std = sigma_theo * math.sqrt(max(kappa - 1.0, 1.0) / (4.0 * n_iter))
+
+    # Closed-form quantiles and PDF densities
+    z_map = {0.025: -1.959963984540054, 0.50: 0.0, 0.975: 1.959963984540054}
+
+    def _q_check(p: float, obs: float) -> bool:
+        z = z_map[p]
+        q_theo = math.exp(mu_ln + sigma_ln * z)
+        phi = math.exp(-0.5 * z * z) / math.sqrt(2.0 * math.pi)
+        pdf_ln = phi / (q_theo * sigma_ln)
+        se_q = math.sqrt(p * (1.0 - p)) / (pdf_ln * math.sqrt(n_iter))
+        return abs(obs - q_theo) <= 5.0 * se_q
+
+    mean_ok = abs(mc1.mean - mu_theo) <= 4.0 * se_mean
+    std_ok = abs(mc1.std - sigma_theo) <= 5.0 * se_std
+    q_ok = _q_check(0.025, mc1.p2_5) and _q_check(0.50, mc1.p50) and _q_check(0.975, mc1.p97_5)
+    rel_err = abs(mc1.mean - mu_theo) / mu_theo
+
     return CrosscheckRow(
-        "montecarlo",
-        "6. Monte Carlo (N=1500, CV=20%)",
-        mc.mean,
-        ref_mean,
+        "montecarlo_moments",
+        f"6a. Monte Carlo moments (N={n_iter}, seed={seed})",
+        mc1.mean,
+        mu_theo,
         None,
         "n/a (no Brightway equivalent)",
-        rel,
-        0.02,
-        rel < 0.02 and stats_ok,
+        rel_err,
+        tol_mean_rel,
+        bool(det_exact and mean_ok and std_ok and q_ok and mc1.successful_runs == n_iter),
         "kg CO2e",
+        timing_note=f"eco={eco_t:.2f}s",
+        mc_note=f"std={mc1.std:.3f}/{sigma_theo:.2f}, p2.5={mc1.p2_5:.2f}, p50={mc1.p50:.2f}, p97.5={mc1.p97_5:.2f}",
     )
 
 
-def run_crosscheck_suite() -> list[CrosscheckRow]:
+def _case_montecarlo_two_exchange_bw(method: ImpactMethod, n_iter: int = 5000, seed: int = 202612) -> CrosscheckRow:
+    """Case 6b: Two-exchange lognormal product system vs bw2calc(use_distributions=True)."""
+    ch4_amt = 40.0 / 29.8  # -> 40.0 kg CO2e mean, + 60.0 kg CO2 = 100.0 kg CO2e
+    diag = ProjectDiagram.model_validate(
+        {
+            "project": {"name": "MC Two-Exchange", "functional_unit": {"node": "prod", "amount": 1.0, "unit": "kg"}, "method": method.id},
+            "nodes": [
+                {"id": "step", "type": "process", "name": "Plant"},
+                {"id": "prod", "type": "product", "name": "Product"},
+                {"id": "env", "type": "environment", "name": "Env"},
+            ],
+            "edges": [
+                {"from": "step", "to": "prod", "flow": "product", "kind": "material", "amount": 1.0, "unit": "kg"},
+                {
+                    "from": "step",
+                    "to": "env",
+                    "flow": "co2_fossil",
+                    "kind": "emission",
+                    "amount": 60.0,
+                    "unit": "kg",
+                    "uncertainty": {"distribution": "lognormal", "sd_pct": 15.0},
+                },
+                {
+                    "from": "step",
+                    "to": "env",
+                    "flow": "ch4_fossil",
+                    "kind": "emission",
+                    "amount": ch4_amt,
+                    "unit": "kg",
+                    "uncertainty": {"distribution": "lognormal", "sd_pct": 25.0},
+                },
+            ],
+        }
+    )
+    t0 = time.perf_counter()
+    mc_eco = _with_mc_limit(n_iter, lambda: run_montecarlo(diag, method, iterations=n_iter, default_sd_pct=10.0, seed=seed))
+    eco_t = time.perf_counter() - t0
+
+    mu_theo = 100.0
+    sigma_theo = math.sqrt((60.0 * 0.15) ** 2 + (40.0 * 0.25) ** 2)
+    se_single = sigma_theo / math.sqrt(n_iter)
+    se_two = sigma_theo * math.sqrt(2.0 / n_iter)
+    tol_rel = (4.0 * se_two) / mu_theo
+
+    bw_mean: Optional[float] = None
+    bw_std: Optional[float] = None
+    bw_t = 0.0
+    if _HAS_BRIGHTWAY:
+        def _ln(m: float, cv: float) -> tuple[float, float]:
+            s = math.sqrt(math.log(1.0 + cv * cv))
+            return math.log(m) - 0.5 * s * s, s
+
+        m1, s1 = _ln(60.0, 0.15)
+        m2, s2 = _ln(ch4_amt, 0.25)
+        dp = bw_processing.create_datapackage(seed=seed)
+        dp.add_persistent_vector(
+            matrix="technosphere_matrix",
+            indices_array=np.array([(0, 0)], dtype=bw_processing.INDICES_DTYPE),
+            data_array=np.array([1.0]),
+            flip_array=np.array([False]),
+        )
+        dist = np.array(
+            [
+                (2, m1, s1, np.nan, np.nan, np.nan, False),
+                (2, m2, s2, np.nan, np.nan, np.nan, False),
+            ],
+            dtype=bw_processing.UNCERTAINTY_DTYPE,
+        )
+        dp.add_persistent_vector(
+            matrix="biosphere_matrix",
+            indices_array=np.array([(10, 0), (11, 0)], dtype=bw_processing.INDICES_DTYPE),
+            data_array=np.array([60.0, ch4_amt]),
+            distributions_array=dist,
+        )
+        dp.add_persistent_vector(
+            matrix="characterization_matrix",
+            indices_array=np.array([(10, 10), (11, 11)], dtype=bw_processing.INDICES_DTYPE),
+            data_array=np.array([1.0, 29.8]),
+        )
+        t1 = time.perf_counter()
+        lca = bw2calc.LCA(demand={0: 1.0}, data_objs=[dp], use_distributions=True, seed_override=seed)
+        lca.lci()
+        lca.lcia()
+        draws = [float(lca.score)]
+        for _ in range(n_iter - 1):
+            next(lca)
+            draws.append(float(lca.score))
+        bw_t = time.perf_counter() - t1
+        arr = np.array(draws, dtype=float)
+        bw_mean = float(np.mean(arr))
+        bw_std = float(np.std(arr, ddof=1))
+
+    mean_vs_theo = abs(mc_eco.mean - mu_theo) <= 4.0 * se_single
+    diff_bw = abs(mc_eco.mean - bw_mean) / mu_theo if bw_mean is not None else abs(mc_eco.mean - mu_theo) / mu_theo
+    bw_ok = True
+    if bw_mean is not None and bw_std is not None:
+        std_se_two = sigma_theo * math.sqrt(2.0 / (2.0 * n_iter))
+        bw_ok = (abs(mc_eco.mean - bw_mean) <= 4.0 * se_two) and (abs(mc_eco.std - bw_std) <= 5.0 * std_se_two)
+
+    note = "bw2calc.LCA(use_distributions=True)" if bw_mean is not None else "(not installed)"
+    mc_note = f"std={mc_eco.std:.3f}" + (f" vs bw={bw_std:.3f}" if bw_std is not None else f" (theo={sigma_theo:.3f})")
+    return CrosscheckRow(
+        "montecarlo_two_exchange",
+        f"6b. 2-exchange MC vs Brightway (N={n_iter}, seed={seed})",
+        mc_eco.mean,
+        mu_theo,
+        bw_mean,
+        note,
+        diff_bw,
+        tol_rel,
+        bool(mean_vs_theo and bw_ok),
+        "kg CO2e",
+        timing_note=f"eco={eco_t:.2f}s" + (f", bw={bw_t:.2f}s" if bw_mean is not None else ""),
+        mc_note=mc_note,
+    )
+
+
+def run_crosscheck_suite(include_large: bool = False) -> list[CrosscheckRow]:
     method = gwp_method()
     diags = build_reference_diagrams(method)
-    return [
+    rows: list[CrosscheckRow] = [
         _case_urea_chain(method, diags["urea_chain"]),
         _case_recycle_loop(method, diags["carbamate_loop"]),
-        _case_refinery_allocation(method, diags["refinery_mass"], "refinery_mass", "mass", "3a. Refinery mass allocation", 200.0, 100.0 / 150.0, 300.0, 100.0, 50.0),
-        _case_refinery_allocation(method, diags["refinery_energy"], "refinery_energy", "energy", "3b. Refinery energy allocation", 215.0, 4300.0 / 6500.0, 325.0, 4300.0, 2200.0),
-        _case_refinery_allocation(method, diags["refinery_economic"], "refinery_economic", "economic", "3c. Refinery economic alloc.", 240.0, 200.0 / 250.0, 300.0, 100.0, 50.0),
+        _case_refinery_allocation(method, diags["refinery_mass"], "refinery_mass", "3a. Refinery mass allocation", 200.0, 100.0 / 150.0, 300.0, 100.0, 50.0),
+        _case_refinery_allocation(method, diags["refinery_energy"], "refinery_energy", "3b. Refinery energy allocation", 215.0, 4300.0 / 6500.0, 325.0, 4300.0, 2200.0),
+        _case_refinery_allocation(method, diags["refinery_economic"], "refinery_economic", "3c. Refinery economic alloc.", 240.0, 200.0 / 250.0, 300.0, 100.0, 50.0),
         _case_avoided_credit(method, diags["avoided_credit"]),
         _case_units_and_scopes(method, diags["units_scopes"]),
-        _case_montecarlo_statistics(method),
+        _case_montecarlo_single_moments(method),
+        _case_montecarlo_two_exchange_bw(method),
     ]
+
+    for tr in run_template_crosschecks():
+        rows.append(
+            CrosscheckRow(
+                f"tmpl_{tr.template_id}",
+                f"Template: {tr.template_id} ({tr.methods_checked} LCIA)",
+                tr.ecolens_value,
+                tr.brightway_value if tr.brightway_value is not None else tr.ecolens_value,
+                tr.brightway_value,
+                f"bw2calc ({tr.method_id} + {tr.methods_checked - 1} others)",
+                tr.max_rel_diff,
+                tr.tolerance,
+                tr.passed,
+                tr.unit,
+                timing_note=f"eco={tr.ecolens_s:.3f}s, bw={tr.bw2calc_s:.3f}s",
+            )
+        )
+
+    sizes = (50, 200, 1000) if include_large else (50, 200)
+    for rr in run_large_random_benchmarks(sizes):
+        rows.append(
+            CrosscheckRow(
+                f"rand_{rr.n_processes}",
+                f"Random sparse N={rr.n_processes} (seed={rr.seed})",
+                rr.ecolens_value,
+                rr.numpy_value,
+                rr.bw2calc_value,
+                "bw2calc.LCA + NumPy",
+                rr.rel_diff,
+                rr.tolerance,
+                rr.passed,
+                "kg CO2e",
+                timing_note=f"eco={rr.ecolens_s:.3f}s, np={rr.numpy_s:.4f}s, bw={rr.bw2calc_s:.3f}s",
+            )
+        )
+
+    return rows
 
 
 def format_markdown_table(rows: list[CrosscheckRow]) -> str:
-    """Format cross-check verification rows as a Markdown table."""
+    """Format cross-check verification rows + installed tool versions as Markdown."""
+    vers = _bw_pkg_versions()
+    ver_line = "Tested dependency versions: " + ", ".join(f"`{k}=={v}`" for k, v in vers.items()) + "."
     lines = [
-        "| Case | EcoLens | Reference | Brightway | Brightway Method / Status | RelDiff | Tol | Status | Unit |",
-        "|---|---:|---:|---:|---|---:|---:|---|---|",
+        ver_line,
+        "",
+        "| Case | EcoLens | Reference | Brightway | Method / Notes | RelDiff | Tol | Wall-Clock Timing | Status | Unit |",
+        "|---|---:|---:|---:|---|---:|---:|---|---|---|",
     ]
     for r in rows:
         bw_str = f"{r.bw2calc_value:.6g}" if r.bw2calc_value is not None else "n/a"
+        note_parts = [r.bw2calc_note]
+        if r.mc_note:
+            note_parts.append(r.mc_note)
+        notes = "; ".join(note_parts)
         lines.append(
-            f"| {r.case} | {r.ecolens_value:.6g} | {r.reference_value:.6g} | {bw_str} | {r.bw2calc_note} | {r.rel_diff:.2e} | {r.tolerance:.1e} | {'PASS' if r.passed else 'FAIL'} | {r.unit} |"
+            f"| {r.case} | {r.ecolens_value:.6g} | {r.reference_value:.6g} | {bw_str} | {notes} | {r.rel_diff:.2e} | {r.tolerance:.2e} | {r.timing_note or '-'} | {'PASS' if r.passed else 'FAIL'} | {r.unit} |"
         )
     return "\n".join(lines) + "\n"
 
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Cross-check EcoLens solver against reference & bw2calc.")
-    parser.add_argument(
-        "--require-brightway",
-        action="store_true",
-        help="Fail if bw2calc / bw_processing are not installed in the active environment.",
-    )
-    parser.add_argument(
-        "--markdown",
-        action="store_true",
-        help="Print Markdown table format instead of plain terminal columns.",
-    )
-    parser.add_argument(
-        "--write-markdown",
-        type=Path,
-        default=None,
-        help="Write the generated Markdown benchmark table to PATH.",
-    )
+    parser.add_argument("--require-brightway", action="store_true", help="Fail if bw2calc / bw_processing are missing.")
+    parser.add_argument("--include-large", action="store_true", help="Include 1,000-process sparse benchmark.")
+    parser.add_argument("--markdown", action="store_true", help="Print Markdown table format.")
+    parser.add_argument("--write-markdown", type=Path, default=None, help="Write Markdown table to PATH.")
     args = parser.parse_args(argv)
     if args.require_brightway and not _HAS_BRIGHTWAY:
         print("ERROR: --require-brightway passed, but bw2calc / bw_processing are not installed.", file=sys.stderr)
         return 2
 
-    rows = run_crosscheck_suite()
+    rows = run_crosscheck_suite(include_large=args.include_large)
     if args.write_markdown is not None:
         args.write_markdown.parent.mkdir(parents=True, exist_ok=True)
         mode_note = "bw2calc + analytical/NumPy" if _HAS_BRIGHTWAY else "analytical/NumPy reference"
@@ -480,10 +688,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(format_markdown_table(rows), end="")
         return 0 if all(r.passed for r in rows) else 1
 
-    mode = "bw2calc + analytical/NumPy" if _HAS_BRIGHTWAY else "analytical/NumPy reference (bw2calc not installed)"
-    print(f"=== EcoLens Cross-Tool & Reference Verification ({mode}) ===")
-    print(f"{'Case':<32} | {'EcoLens':>10} | {'Reference':>10} | {'Brightway':>27} | {'RelDiff':>9} | {'Tol':>7} | {'Status'}")
-    print("-" * 124)
+    vers = _bw_pkg_versions()
+    print("=== EcoLens Cross-Tool & Reference Verification ===")
+    print("Packages:", ", ".join(f"{k}={v}" for k, v in vers.items()))
+    print(f"{'Case':<44} | {'EcoLens':>11} | {'Reference':>11} | {'Brightway':>27} | {'RelDiff':>9} | {'Tol':>8} | {'Status'}")
+    print("-" * 136)
     all_passed = True
     for r in rows:
         if r.bw2calc_value is not None:
@@ -494,7 +703,9 @@ def main(argv: Optional[list[str]] = None) -> int:
             bw_str = r.bw2calc_note
         status = "PASS" if r.passed else "FAIL"
         all_passed = all_passed and r.passed
-        print(f"{r.case:<32} | {r.ecolens_value:>10.6g} | {r.reference_value:>10.6g} | {bw_str:>27} | {r.rel_diff:>9.2e} | {r.tolerance:>7.1e} | {status}")
+        print(f"{r.case:<44} | {r.ecolens_value:>11.6g} | {r.reference_value:>11.6g} | {bw_str:>27} | {r.rel_diff:>9.2e} | {r.tolerance:>8.2e} | {status}")
+        if r.timing_note or r.mc_note:
+            print(f"   {r.timing_note} {r.mc_note}".rstrip())
     return 0 if all_passed else 1
 
 

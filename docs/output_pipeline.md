@@ -38,14 +38,14 @@ Flow Diagram JSON (nodes + edges + project metadata)
 ## 2. Backend Calculation (`api/index.py` & `src/ecolens/`)
 
 ### Step 1: Boundary Scope Filtering (`POST /api/check`, `POST /api/calculate`)
-- `_resolve_scoped_diagram` checks `diagram.project.scope` (from [scopes.csv](file:///Users/kanishkgupta/Desktop/Projects%20%E2%9D%A4%EF%B8%8F/LCA/data/starter/scopes.csv)).
+- `_resolve_scoped_diagram` checks `diagram.project.scope` (from [scopes.csv](../data/starter/scopes.csv)).
 - `apply_boundary_scope()` keeps only nodes whose `stage` (explicit or inferred from `node.type`) is in `included_stages` (`cradle`, `gate`, `use`, `grave`) plus `environment` and `boundary` nodes.
 - If upstream stages are cut off (for example in `gate_to_gate`), downstream nodes preserve their reference capacity; if the original functional-unit node is removed (for example in `grave`), demand propagates to the reachable kept downstream step.
 
 ### Step 2: Validation & Mass Balance (`validate_diagram`)
 - Checks unique node IDs, valid edge endpoints, non-negative finite amounts, compatible units per flow ID (using `pint` in `src/ecolens/units/converter.py`), and compatibility between emission edge units and the active `ImpactMethod`'s `factor_units`.
 - `check_mass_balance()` checks material mass balance (`mass_in_kg` vs `mass_out_kg`) per `process` node:
-  - Uses `density_kg_per_m3` from [flows.csv](file:///Users/kanishkgupta/Desktop/Projects%20%E2%9D%A4%EF%B8%8F/LCA/data/starter/flows.csv) to convert volumetric feedstocks (`Nm3`, `m3`, `L`) to `kg`.
+  - Uses `density_kg_per_m3` from [flows.csv](../data/starter/flows.csv) to convert volumetric feedstocks (`Nm3`, `m3`, `L`) to `kg`.
   - Excludes non-reactive once-through cooling utilities (e.g., `ocean_cooling_water`) and separates combustion flue-gas emissions (which include ambient atmospheric $O_2$/$N_2$).
 
 ### Step 3: Matrix Construction (`build_matrices`)
@@ -59,7 +59,7 @@ Flow Diagram JSON (nodes + edges + project metadata)
 - **Demand vector `f` (`n`):**
   - Built by `_build_demand_vector()` from `project.functional_unit` (`node`, `amount`, `unit`), splitting across multiple suppliers proportionally and propagating downstream via `_add_downstream_demand()` to `use` steps.
 - **Auto-calculated background LCI + Biosphere matrix `B` (`m × n`):**
-  - `_generate_background_emissions()` checks every `source` node. If the user did not draw explicit emission edges from that source, the engine calculates upstream emissions automatically using outgoing flow amounts × per-unit factors in [background_lci.csv](file:///Users/kanishkgupta/Desktop/Projects%20%E2%9D%A4%EF%B8%8F/LCA/data/starter/background_lci.csv).
+  - `_generate_background_emissions()` checks every `source` node. If the user did not draw explicit emission edges from that source, the engine calculates upstream emissions automatically using outgoing flow amounts × per-unit factors in [background_lci.csv](../data/starter/background_lci.csv).
   - Explicit emission edges drawn on the canvas always take precedence over background defaults to avoid double-counting.
   - All direct and calculated biosphere exchanges are accumulated into `B` in each method's factor unit.
 - **Characterization vector `C` (`m`):**
@@ -67,7 +67,7 @@ Flow Diagram JSON (nodes + edges + project metadata)
 
 ### Step 4: Linear Solver (`solve_lca`)
 - Column-normalizes `A` (`a_norm = A / diag(A)`) for numerical stability across mixed magnitudes (grams to millions of tonnes).
-- Verifies non-zero diagonals, finite condition number (`cond <= 1e12`), and non-negative scaling factors (`s >= -1e-9`).
+- Verifies non-zero diagonals and a finite condition number (`cond <= 1e12`); negative scaling factors (`s < -1e-9`) are allowed by design for avoided/substitution credits and are reported in `credited_steps`.
 - Solves:
   $$s = A^{-1} f, \qquad g = B s, \qquad h = C g$$
 - Computes `residual_error = max(|A s - f|)` and lists any non-zero biosphere flows with factor `0` in `uncharacterized_flows`.
@@ -100,7 +100,7 @@ Flow Diagram JSON (nodes + edges + project metadata)
 3. **Results Overlay (`renderResultsView` in `main.js`):**
    - **Header & 4 KPI Cards:** Total Result, Intensity per FU unit, Top Hotspot, and Site-Specific Share (plus data notice and uncharacterized flow notice if any).
    - **Scope 1 / Scope 2 / Scope 3 Card:** Stacked bar, Operational Total (`Scope 1 + 2`), individual Scope 1, Scope 2, and Scope 3 cards (with Upstream vs. Downstream split), and active Scope categories.
-   - **Multi-Category Impact Profile:** Grid of total scores across all 6 loaded LCIA methods.
+   - **Multi-Category Impact Profile:** Grid of total scores across all 24 loaded LCIA categories (10 methods).
    - **Hotspot Ranking (`hotspots.js`):** Interactive Bars / Waterfall toggle sorted by contribution, tagged with `Scope 1/2/3`. Clicking a row focuses that node on the canvas.
    - **Scaled Flows Table:** Every scaled material, energy, emission, and `environment (auto LCI)` exchange with its scaled quantity and impact.
 4. **Sankey Diagram (`sankey.js`):**

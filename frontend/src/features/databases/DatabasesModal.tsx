@@ -11,7 +11,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { requestJson } from "../../api/client";
+import { fetchAppConfig, requestJson } from "../../api/client";
 import type { ProjectDiagram } from "../../api/types";
 import { Badge, Button, Modal } from "../../design-system";
 import type {
@@ -57,7 +57,17 @@ function notifyToast(msg: string) {
 
 export function DatabasesModal() {
   const [open, setOpen] = useState(false);
+  const [configDefaultMethod, setConfigDefaultMethod] = useState("gwp100_ar6");
   const optionsRef = useRef<DatabasesModalOpenOptions | null>(null);
+
+  useEffect(() => {
+    void fetchAppConfig()
+      .then((cfg) => {
+        if (cfg?.default_method) setConfigDefaultMethod(cfg.default_method);
+      })
+      .catch(() => {});
+  }, []);
+
 
   const [databases, setDatabases] = useState<DbSourceMeta[]>([]);
   const [methods, setMethods] = useState<DbMethodMeta[]>([]);
@@ -394,7 +404,7 @@ export function DatabasesModal() {
           process_id: selectedDetail.process_id,
           amount: amt,
           upstream_depth: Number(importDepth) || 1,
-          method: optionsRef.current?.fallbackMethod || "gwp100_ar6",
+          method: optionsRef.current?.fallbackMethod || configDefaultMethod,
         }),
       });
       optionsRef.current?.onImportDiagram(diagram);

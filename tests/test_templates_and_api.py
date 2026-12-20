@@ -82,10 +82,10 @@ def test_api_endpoints_end_to_end() -> None:
     ammonia_co2 = next(
         e for e in alt["edges"] if e["from"] == "ammonia" and e["flow"] == "co2_fossil"
     )
-    ammonia_co2["amount"] = 490.0  # 50% CCS on ammonia CO2
+    ammonia_co2["amount"] = 304.5  # 50% CCS on 609.0 kg ammonia CO2
     cmp_resp = client.post("/api/compare", json={"baseline": base, "alternative": alt})
     assert cmp_resp.status_code == 200
-    assert cmp_resp.json()["delta_impact"] == pytest.approx(-490.0)
+    assert cmp_resp.json()["delta_impact"] == pytest.approx(-304.5)
 
 
 def test_universal_blueprints_and_generic_library() -> None:

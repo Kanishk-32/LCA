@@ -7,6 +7,7 @@ from typing import Optional
 from ecolens.agent.calc import convert_agent_unit
 from ecolens.agent.schemas import StepLog
 from ecolens.api.services import resolve_method_and_region
+from ecolens.config import default_method_id, default_scope_id
 from ecolens.data_io import get_scope, load_flows, load_methods
 from ecolens.engine import MatrixBuildError, SolverError, run_lca
 from ecolens.graph import ValidationReport, validate_diagram
@@ -363,7 +364,11 @@ def repair_diagram(
             current = current.model_copy(
                 update={
                     "project": current.project.model_copy(
-                        update={"method": "gwp100_ar6", "scope": "cradle_to_gate", "grid_region": "global_average"}
+                        update={
+                            "method": default_method_id(),
+                            "scope": default_scope_id(),
+                            "grid_region": "global_average",
+                        }
                     )
                 }
             )

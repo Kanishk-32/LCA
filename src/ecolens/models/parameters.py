@@ -21,7 +21,13 @@ class ParameterDef(BaseModel):
 
 
 class EdgeUncertainty(BaseModel):
-    """Probability distribution parameters for Monte Carlo flow sampling."""
+    """Probability distribution parameters for Monte Carlo flow sampling.
+
+    ``sd_pct`` is the relative standard deviation (coefficient of variation) in
+    percent, not a 95th-percentile GSD factor: a lognormal sample uses
+    ``sigma_ln = sqrt(ln(1 + (sd_pct/100)^2))`` with the mean kept at the flow
+    amount.
+    """
 
     distribution: DistributionKind = "lognormal"
     sd_pct: Optional[float] = Field(

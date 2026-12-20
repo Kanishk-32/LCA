@@ -71,7 +71,7 @@ export function WhyEcoLensPage() {
                 Why EcoLens
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-                A visual flow-graph LCA workspace with an inspectable Leontief matrix solver (B · A⁻¹ f), 11 ISO-aligned quality checks, live/custom grid factors, and an offline planning Agent.
+                A visual flow-graph LCA workspace with an inspectable Leontief matrix solver (B · A⁻¹ f), 11 automated QA gates, live/custom grid factors, and an offline planning Agent.
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <a href="/app.html">

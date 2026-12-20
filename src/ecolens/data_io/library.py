@@ -48,6 +48,8 @@ def load_flows(data_dir: Optional[Path] = None) -> list[FlowDefinition]:
         item = dict(row)
         if item.get("density_kg_per_m3", "") == "":
             item["density_kg_per_m3"] = None
+        if item.get("areal_density_kg_per_m2", "") == "":
+            item["areal_density_kg_per_m2"] = None
         if item.get("ghg_category", "") == "":
             item["ghg_category"] = None
         if item.get("balance_role", "") == "":
@@ -84,6 +86,19 @@ def load_flow_densities(data_dir: Optional[Path] = None) -> dict[str, float]:
         f.id: f.density_kg_per_m3
         for f in flows
         if f.density_kg_per_m3 is not None and f.density_kg_per_m3 > 0
+    }
+
+
+def load_flow_areal_densities(data_dir: Optional[Path] = None) -> dict[str, float]:
+    """Load area-to-mass densities (kg/m2) defined in data/starter/flows.csv."""
+    try:
+        flows = load_flows(data_dir)
+    except FileNotFoundError:
+        return {}
+    return {
+        f.id: f.areal_density_kg_per_m2
+        for f in flows
+        if f.areal_density_kg_per_m2 is not None and f.areal_density_kg_per_m2 > 0
     }
 
 
@@ -137,6 +152,7 @@ def load_scopes(data_dir: Optional[Path] = None) -> list[ScopeItem]:
                     "id": row["id"],
                     "name": row["name"],
                     "included_stages": stages,
+                    "loop_closure": (row.get("loop_closure") or "open").strip().lower(),
                     "description": row.get("description") or None,
                 }
             )

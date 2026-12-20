@@ -2,13 +2,15 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ecolens.config import (
     default_mc_iterations,
     default_sensitivity_steps,
     default_unit,
     default_uncertainty_sd_pct,
+    max_mc_iterations,
+    min_mc_iterations,
 )
 from ecolens.engine import CalculationResult
 from ecolens.graph import ValidationReport
@@ -42,12 +44,28 @@ class SensitivityRequest(BaseModel):
 
 
 class MonteCarloRequest(BaseModel):
+    """Request body for POST /api/monte-carlo.
+
+    The iteration bounds follow ``ECOLENS_MC_MIN_ITERATIONS`` /
+    ``ECOLENS_MC_MAX_ITERATIONS`` so an operator who raises the cap does not
+    have to edit the schema.
+    """
+
     diagram: ProjectDiagram
-    iterations: int = Field(default_factory=default_mc_iterations, ge=10, le=2000)
+    iterations: int = Field(default_factory=default_mc_iterations)
     default_sd_pct: float = Field(
         default_factory=default_uncertainty_sd_pct, ge=0.0, le=200.0
     )
     seed: Optional[int] = None
+
+    @field_validator("iterations")
+    @classmethod
+    def _validate_iterations(cls, value: int) -> int:
+        lo = min_mc_iterations()
+        hi = max_mc_iterations()
+        if not (lo <= value <= hi):
+            raise ValueError(f"iterations must be between {lo} and {hi}")
+        return value
 
 
 class TabularImportRequest(BaseModel):

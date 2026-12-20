@@ -45,7 +45,7 @@ and the agent:
 4. **Builds and renders the live generic `ProjectDiagram`** on the SVG canvas so **the user can inspect and modify the structure at any moment** — either conversationally (*"add a recycling step"*, *"split heating and assembly"*, *"remove packaging"*) or directly on the visual canvas.
 5. **Resolves quantities respecting `data_mode`:**
    - In **`no_database`** mode (or when not found in DB): resolves strictly from `user answers` → `parametric formulas / stoichiometry` → `starter fuels/electricity/transport physics` (`background_lci.csv` & `grid_factors.csv`) → `clearly-tagged generic assumptions or user gaps`. **Zero database answers are inserted.**
-   - In **`hybrid`** mode (default when user permits): can optionally link matching background processes from the 25,434 indexed DB processes when confirmed/high-confidence, still falling back seamlessly to the planned pipeline if missing.
+   - In **`hybrid`** mode (default when user permits): can optionally link matching background processes from locally indexed SQLite databases (`26,134` semantic metadata entries across `36` DBs in `data/agent/semantic_meta.json` when corresponding local archives are mounted), still falling back seamlessly to the planned pipeline if missing.
 6. **Validates, auto-repairs, and calculates** via the existing engine loop until `validation.valid == true`.
 7. **Returns a transparent result** with confidence grade (**A / B / C / Blocked**), factor coverage, top hotspots, sensitivity/what-ifs, and ISO 14040/44 metadata.
 
@@ -117,10 +117,10 @@ src/ecolens/
   provenance/                 ResultStamp
   api/                        routes_calculation, routes_analysis, routes_library, routes_databases, services, schemas
 data/
-  starter/                    flows.csv (66), processes.csv (26), background_lci.csv (52), grid_factors.csv (17),
-                              units.csv (22), scopes.csv (6), pedigree_matrix.csv (25), methods/*.csv (8), blueprints/*.json (5)
-  templates/                  5 worked example JSON projects
-  packs/ecolens_pack.sqlite.gz   25,434 unit processes, 1,205,822+ exchanges, 13 LCIA methods across 22 process DBs
+  starter/                    flows.csv (66) + flows_agent.csv (37), processes.csv (26), background_lci.csv (52) + background_lci_agent.csv (22), grid_factors.csv (25),
+                              units.csv (22), scopes.csv (6), pedigree_matrix.csv (25), methods/*.csv (8 files / 24 LCIA categories), blueprints/*.json (5)
+  templates/                  6 derived literature case-study JSON projects
+  databases/ & packs/         gitignored optional local SQLite DB indexes / packs (not bundled in Git)
 desktop/                      Electron desktop wrapper + PyInstaller EcoLensBackend + macOS DMG builder
 ```
 
@@ -229,8 +229,8 @@ The agent outputs standard `ProjectDiagram` JSON compatible with `/api/check`, `
 
 ### 5.1 Entry Points
 
-1. **Workspace ([public/app.html](file:///Users/kanishkgupta/Desktop/Projects%20%E2%9D%A4%EF%B8%8F/LCA/public/app.html)):** Top-bar button **"Ask LCA Agent"** (`Ctrl/Cmd+K`) toggles a collapsible right-hand docked Agent Panel alongside the SVG canvas (keeps [wizard.js](file:///Users/kanishkgupta/Desktop/Projects%20%E2%9D%A4%EF%B8%8F/LCA/public/js/wizard.js) intact).
-2. **Landing page ([public/index.html](file:///Users/kanishkgupta/Desktop/Projects%20%E2%9D%A4%EF%B8%8F/LCA/public/index.html)):** Hero CTA / quick prompt bar ("Describe any product or process to model...") opens `/app.html?agent=1&prompt=...` and boots directly into the Agent session.
+1. **Workspace ([public/app.html](../public/app.html)):** Top-bar button **"Ask LCA Agent"** (`Ctrl/Cmd+K`) toggles a collapsible right-hand docked Agent Panel alongside the SVG canvas (keeps [wizard.js](../public/js/wizard.js) intact).
+2. **Landing page ([public/index.html](../public/index.html)):** Hero CTA / quick prompt bar ("Describe any product or process to model...") opens `/app.html?agent=1&prompt=...` and boots directly into the Agent session.
 
 ### 5.2 Panel Workflow
 
@@ -262,7 +262,7 @@ src/ecolens/agent/
   bom.py              # [DONE] Product BOM / sectoral route library
   multihop.py         # [DONE] Multi-hop DB exchange planner
   semantic.py         # [DONE] Lightweight semantic/token retrieval over indexed processes
-  dbmatch.py          # [DONE] Ranked search over indexed DB processes (skipped when data_mode == "no_database")
+  dbmatch.py          # [DONE] Ranked search over locally indexed DB processes (skipped when data_mode == "no_database")
   resolver.py         # [DONE] Provenance ladder respecting data_mode (never uses origin="database" when no_database)
   calc.py             # [DONE] Deterministic calculators (Pint units, stoichiometry CO2 helper, mining/process scaling)
   builder.py          # [DONE] Validated ProjectDiagram assembly + deterministic fallback coordinates
@@ -292,10 +292,14 @@ data/agent/
   playbooks/
     combustion_polyethylene.json     # Specialized engineering playbook (gross anchor ~3.03 kg CO2e/kg)
     gold_mining.json                 # Specialized engineering playbook (anchor ~13,212 kg CO2e/kg)
+    crystalline_silicon_pv.json      # Specialized PV playbook (module/cell per m2, India benchmark)
   prompts/
     system.md
   strings/
     en.json
+  taxonomy.json                      # BOM routes and query synonyms used by bom.py
+  sector_priors.json                 # Local-index candidate anchors per sector
+  semantic_meta.json / semantic_index.npz   # Semantic process metadata index (26,134 entries)
 data/starter/
   flows_agent.csv                    # Additive flow catalog supplement (merged by library.py)
   background_lci_agent.csv           # Additive cited utility/fuel LCI supplement (merged by library.py)
@@ -315,7 +319,7 @@ AgentSession {
   "playbook_id": null,
   "plan": { "stages": [ ... ], "approved": false },
   "functional_unit": { "amount": 1, "unit": "kg", "product": "..." },
-  "boundary": { "scope": "cradle_to_gate", "region": "global_fossil", "method": "gwp100_ar6", "headline_category": "climate_change" },
+  "boundary": { "scope": "cradle_to_gate", "region": "global_average", "method": "gwp100_ar6", "headline_category": "climate_change" },
   "answers": [ ... ],
   "assumptions": [ ... ],
   "resolved": [ ... ],
@@ -456,7 +460,7 @@ Handles **all 23 verified issue codes** in `src/ecolens/graph/validation.py` (ma
 
 ### 11.2 Configuration & Security
 
-- Env vars in `src/ecolens/config.py`: `ECOLENS_AGENT_PROVIDER` (`none | anthropic | openai | gemini`, default `none`), `ECOLENS_AGENT_MODEL`, `ECOLENS_AGENT_API_KEY` (server-side only), `ECOLENS_AGENT_MAX_TURN_TOKENS`, `ECOLENS_AGENT_RATE_LIMIT_PER_MIN`, `ECOLENS_AGENT_TOOL_TIMEOUT_SECONDS`.
+- Env vars in `src/ecolens/config.py`: `ECOLENS_AGENT_PROVIDER` (`none | ollama | openrouter | groq | anthropic | openai | gemini`, default `none`), `ECOLENS_AGENT_MODEL`, `ECOLENS_AGENT_API_KEY` (server-side only), `ECOLENS_OLLAMA_BASE_URL` (provider `ollama`, default `http://127.0.0.1:11434`), `ECOLENS_AGENT_MAX_TURN_TOKENS`, `ECOLENS_AGENT_TOOL_TIMEOUT_SECONDS`, `ECOLENS_ALLOW_ONLINE_GROUNDING` (opt-in Wikipedia grounding, off by default).
 - Prompt-injection hygiene: strip control characters, cap input lengths, treat DB text and uploaded files as untrusted data, evaluate formulas strictly through `engine/parameters.py`, escape all UI strings with `escapeHtml`, and require explicit opt-in before sending uploaded private data to any LLM provider.
 
 ### 11.3 Why **No Custom ML Model** Is Needed
@@ -465,7 +469,7 @@ Handles **all 23 verified issue codes** in `src/ecolens/graph/validation.py` (ma
 2. **Pipeline planning & questioning work without custom ML training:**
    - **Offline / `provider=none`:** Prompt keyword/operation parsing + the 8 lifecycle archetypes + parameter formulas decompose any product into a tailored, modifiable multi-stage pipeline and question sequence deterministically.
    - **Optional hosted LLM API (`gemini` / `openai` / `anthropic`):** Supplies deep open-world industrial process decomposition for niche products via strict Pydantic JSON schemas—no GPU, no PyTorch/ONNX, and full compatibility with Vercel's serverless bundle and Electron `.dmg`.
-3. **DB search (when `hybrid` enabled):** Pure-Python tokenized/BM25 + unit + geography ranking over 25,434 SQLite records runs in milliseconds without ML weights.
+3. **DB search (when `hybrid` enabled):** Pure-Python tokenized/BM25 + unit + geography ranking over locally mounted SQLite records (and 26,134 catalogued metadata entries in `semantic_meta.json`) runs in milliseconds without ML weights.
 
 ---
 
@@ -480,7 +484,7 @@ public/js/agent/
 ```
 *(Legacy multi-file split draft `agent-api.js`, `agent-state.js`, `question-card.js`, `ledger.js`, `result-card.js`, `public/css/agent.css` was superseded by `frontend/src/features/agent/AgentDock.tsx` + Vite styles.)*
 
-- **Canvas sync:** Push generated/updated diagrams only via `store.setDiagram(diagram, { recordHistory: true })` followed by `autoLayoutDiagram(diagram)` from [layout.js](file:///Users/kanishkgupta/Desktop/Projects%20%E2%9D%A4%EF%B8%8F/LCA/public/js/editor/layout.js).
+- **Canvas sync:** Push generated/updated diagrams only via `store.setDiagram(diagram, { recordHistory: true })` followed by `autoLayoutDiagram(diagram)` from [layout.js](../public/js/editor/layout.js).
 - **Offline graceful mode:** If `/api/agent/status` is unavailable, surface a clear prompt and keep manual modeling + starter templates working unchanged.
 
 ---

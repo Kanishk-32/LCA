@@ -10,6 +10,7 @@ url: "https://lca-gilt.vercel.app/"
 license: Apache-2.0
 version: "2.0.2"
 date-released: "2026-12-18"
+# TODO: add Zenodo DOI (`doi: ...` and `identifiers:`) after enabling GitHub-Zenodo archival on a release tag.
 keywords:
   - life cycle assessment
   - lca

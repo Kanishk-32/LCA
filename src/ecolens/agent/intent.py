@@ -6,6 +6,7 @@ from typing import Optional
 from pydantic import BaseModel, Field
 
 from ecolens.agent.bom import match_bom_recipe
+from ecolens.config import default_scope_id
 from ecolens.agent.loader import load_archetypes, load_playbooks
 from ecolens.agent.schemas import ArchetypeSpec, DataMode, FunctionalUnitDraft, PlaybookSpec
 
@@ -87,7 +88,7 @@ class IntentResult(BaseModel):
     playbook_id: Optional[str] = None
     product_name: str = "product"
     functional_unit: FunctionalUnitDraft = Field(default_factory=FunctionalUnitDraft)
-    scope: str = "cradle_to_gate"
+    scope: str = Field(default_factory=default_scope_id)
     grid_region: str = "global_average"
     keywords: list[str] = Field(default_factory=list)
     operations: list[str] = Field(default_factory=list)

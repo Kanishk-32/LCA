@@ -31,6 +31,7 @@ class ResolutionOutcome(BaseModel):
     resolved_flows: list[ResolvedFlow] = Field(default_factory=list)
     boundary_region: str = "global_average"
     boundary_scope: str = "cradle_to_gate"
+    emission_flows: dict[str, str] = Field(default_factory=dict)
     selected_db_ref: Optional[DbCandidate] = None
     db_candidates: list[DbCandidate] = Field(default_factory=list)
 
@@ -74,12 +75,24 @@ def _infer_choice_from_prompt(qid: str, prompt: str) -> Optional[str]:
             return "mono_si"
     elif qid == "treatment_method":
         if "landfill" in low:
-            return "landfill"
-        if "compost" in low or "anaerobic" in low:
+            return "sanitary_landfill"
+        if "compost" in low or "anaerobic" in low or "digest" in low:
             return "composting_anaerobic"
-        if "recycling" in low or "mrf" in low:
-            return "recycling_mrf"
+        if "recycling" in low or "mrf" in low or "sorting" in low:
+            return "mechanical_recycling"
+        if "incineration" in low or "waste-to-energy" in low or "wte" in low or "burn" in low:
+            return "incineration_wte"
     return None
+
+
+# Choice ids must match the ids declared on the waste_and_combustion archetype's
+# treatment_method question; these aliases keep sessions saved before the ids were
+# unified working. The route values themselves live in data/starter/agent_defaults.csv.
+_TREATMENT_ROUTE_ALIASES: dict[str, str] = {
+    "wte_incineration": "incineration_wte",
+    "recycling_mrf": "mechanical_recycling",
+    "landfill": "sanitary_landfill",
+}
 
 
 def _answer_map(answers: list[Answer]) -> dict[str, Answer]:
@@ -96,124 +109,44 @@ def _effect_for_question(q: Optional[Question]) -> EffectLevel:
     return "low"
 
 
-def _apply_choice_rule(qid: str, choice_val: str, params: dict[str, float], sources: dict[str, tuple[str, str]]) -> None:
-    """Apply well-defined engineering route choices onto parametric model drivers."""
+def _apply_choice_rule(
+    qid: str,
+    choice_val: str,
+    params: dict[str, float],
+    sources: dict[str, tuple[str, str]],
+    emission_flows: Optional[dict[str, str]] = None,
+) -> None:
+    """Apply route-question presets loaded from data/starter/agent_defaults.csv.
+
+    Choice ids must match the ids declared on the archetype / playbook question,
+    or a UI answer silently changes nothing. Legacy choice aliases are accepted
+    for sessions saved before the ids were unified.
+    """
+    from ecolens.agent.loader import load_agent_defaults
+
     src_tag = (f"user answer {qid}={choice_val}", "measured")
-    if qid == "burning_route":
-        if choice_val == "open_burning":
-            params["EL_EFFICIENCY"] = 0.0
-            params["OXIDATION_FRACTION"] = 0.95
-            sources["EL_EFFICIENCY"] = src_tag
-            sources["OXIDATION_FRACTION"] = ("open-burning oxidation screening factor", "estimated")
-        elif choice_val == "boiler":
-            params["EL_EFFICIENCY"] = 0.0
-            sources["EL_EFFICIENCY"] = src_tag
-        elif choice_val in {"wte_incinerator", "cement_kiln"}:
-            params["OXIDATION_FRACTION"] = 0.99
-            sources["OXIDATION_FRACTION"] = src_tag
-    elif qid == "polymer_grade":
-        if choice_val == "mixed_pe_film":
-            params["DRY_SHARE"] = 0.95
-            sources["DRY_SHARE"] = (f"user answer {qid}=mixed_pe_film (5% dirt/moisture)", "estimated")
-    elif qid == "mine_type":
-        if choice_val == "underground":
-            params["STRIP_RATIO"] = 0.2
-            params["DIESEL_L_PER_T_MOVED"] = 0.5
-            params["ELEC_KWH_PER_T_ORE"] = 48.0
-            sources["STRIP_RATIO"] = src_tag
-            sources["DIESEL_L_PER_T_MOVED"] = ("underground haulage screening factor", "estimated")
-            sources["ELEC_KWH_PER_T_ORE"] = ("underground hoisting/ventilation screening factor", "estimated")
-        elif choice_val == "placer":
-            params["STRIP_RATIO"] = 1.0
-            params["DIESEL_L_PER_T_MOVED"] = 0.6
-            params["ELEC_KWH_PER_T_ORE"] = 10.0
-            sources["STRIP_RATIO"] = src_tag
-    elif qid == "production_system":
-        if choice_val == "controlled_env":
-            params["FEEDSTOCK_KG_PER_KG"] = 1.08
-            params["PROCESS_ELECTRICITY"] = 9.5
-            params["THERMAL_ENERGY_MJ_PER_KG"] = 2.0
-            params["DIRECT_CO2_KG"] = 0.12
-            sources["FEEDSTOCK_KG_PER_KG"] = src_tag
-            sources["PROCESS_ELECTRICITY"] = ("indoor/vertical climate & lighting electricity", "estimated")
-            sources["DIRECT_CO2_KG"] = ("controlled environment direct scope-1 emissions", "estimated")
-        elif choice_val == "open_field":
-            params["PROCESS_ELECTRICITY"] = 0.6
-            params["THERMAL_ENERGY_MJ_PER_KG"] = 1.8
-            params["DIRECT_CO2_KG"] = 0.45
-            sources["DIRECT_CO2_KG"] = ("open-field diesel & N2O screening emissions", "estimated")
-        elif choice_val == "livestock_dairy":
-            params["FEEDSTOCK_KG_PER_KG"] = 3.2
-            params["PROCESS_ELECTRICITY"] = 1.8
-            params["DIRECT_CO2_KG"] = 2.8
-            sources["FEEDSTOCK_KG_PER_KG"] = ("feed conversion screening ratio", "estimated")
-            sources["DIRECT_CO2_KG"] = ("enteric & manure CH4/N2O screening CO2e", "estimated")
-    elif qid == "energy_carrier":
-        if choice_val in {"solar_wind", "hydro_nuclear"}:
-            params["CONVERSION_EFFICIENCY"] = 1.0
-            params["THERMAL_ENERGY_MJ_PER_KG"] = 0.0
-            params["DIRECT_CO2_KG"] = 0.015
-            sources["DIRECT_CO2_KG"] = ("renewable O&M and embodied balance-of-plant", "estimated")
-        elif choice_val == "coal":
-            params["FUEL_CO2_PER_MJ"] = 0.0946
-            sources["FUEL_CO2_PER_MJ"] = ("IPCC coal combustion factor", "generic")
-        elif choice_val == "natural_gas":
-            params["FUEL_CO2_PER_MJ"] = 0.0561
-            sources["FUEL_CO2_PER_MJ"] = ("IPCC natural gas combustion factor", "generic")
-        elif choice_val == "biomass":
-            params["FUEL_CO2_PER_MJ"] = 0.008
-            sources["FUEL_CO2_PER_MJ"] = ("biomass supply & ash handling screening", "estimated")
-    elif qid == "mining_route":
-        if choice_val == "open_pit":
-            params["ORE_TONNES_PER_KG"] = 0.15
-            params["PROCESS_ELECTRICITY"] = 12.0
-            params["DIRECT_CO2_KG"] = 8.0
-        elif choice_val == "underground":
-            params["ORE_TONNES_PER_KG"] = 0.05
-            params["PROCESS_ELECTRICITY"] = 18.0
-            params["DIRECT_CO2_KG"] = 4.5
-        elif choice_val == "recycled_scrap":
-            params["ORE_TONNES_PER_KG"] = 0.0
-            params["FEEDSTOCK_KG_PER_KG"] = 1.05
-            params["PROCESS_ELECTRICITY"] = 3.2
-            params["DIRECT_CO2_KG"] = 0.8
-        sources["ORE_TONNES_PER_KG"] = src_tag
-    elif qid == "transport_mode":
-        mode_ef = {"road_diesel": 0.095, "rail_electric": 0.028, "ocean_freight": 0.015, "air_freight": 0.602}
-        if choice_val in mode_ef:
-            params["FREIGHT_EF_PER_TKM"] = mode_ef[choice_val]
-            sources["FREIGHT_EF_PER_TKM"] = src_tag
-    elif qid == "pv_technology":
-        pv_map = {
-            "mono_si": (0.195, 1.0),
-            "poly_si": (0.180, 0.85),
-            "perc": (0.190, 0.95),
-            "cigs": (0.160, 0.51),
-            "cdte": (0.180, 0.16),
-        }
-        if choice_val in pv_map:
-            eff, mult = pv_map[choice_val]
-            params["EFFICIENCY"] = eff
-            params["TECH_CELL_MULT"] = mult
-            sources["EFFICIENCY"] = src_tag
-            sources["TECH_CELL_MULT"] = (
-                f"Singh et al. (2024) Table 3/9 benchmark for {choice_val}",
-                "calculated",
-            )
-    elif qid == "treatment_method":
-        if choice_val == "wte_incineration":
-            params["FOSSIL_CARBON_FRACTION"] = 0.45
-            params["ENERGY_RECOVERY"] = 0.25
-        elif choice_val == "landfill":
-            params["FOSSIL_CARBON_FRACTION"] = 0.12
-            params["ENERGY_RECOVERY"] = 0.05
-        elif choice_val == "composting_anaerobic":
-            params["FOSSIL_CARBON_FRACTION"] = 0.03
-            params["ENERGY_RECOVERY"] = 0.10
-        elif choice_val == "recycling_mrf":
-            params["FOSSIL_CARBON_FRACTION"] = 0.01
-            params["ENERGY_RECOVERY"] = 0.50
-        sources["FOSSIL_CARBON_FRACTION"] = src_tag
+    candidate_keys = [choice_val]
+    if qid == "treatment_method":
+        route = _TREATMENT_ROUTE_ALIASES.get(choice_val, choice_val)
+        if route != choice_val:
+            candidate_keys.append(route)
+    rows: list[dict[str, Any]] = []
+    defaults = load_agent_defaults()
+    for key in candidate_keys:
+        rows = defaults.get((qid, key)) or []
+        if rows:
+            break
+    for row in rows:
+        name = str(row["param"])
+        params[name] = float(row["value"])
+        source_text = str(row.get("source") or "").strip()
+        if source_text:
+            sources[name] = (source_text, str(row.get("data_type") or "estimated"))
+        else:
+            sources[name] = src_tag
+        flow = str(row.get("flow") or "").strip()
+        if flow and emission_flows is not None:
+            emission_flows[name] = flow
 
 
 def _apply_numeric_answer(
@@ -332,6 +265,7 @@ def resolve_session_parameters(
 
     boundary_region = session.boundary.region
     boundary_scope = session.boundary.scope
+    emission_flows: dict[str, str] = {}
     assumptions: list[Assumption] = []
     resolved_flows: list[ResolvedFlow] = []
     answered_params: set[str] = set()
@@ -396,7 +330,7 @@ def resolve_session_parameters(
             elif q.id == "boundary_scope":
                 boundary_scope = str(val)
             else:
-                _apply_choice_rule(q.id, str(val), params, sources)
+                _apply_choice_rule(q.id, str(val), params, sources, emission_flows)
         elif q.type in {"number", "range"}:
             _apply_numeric_answer(q, synth, params, param_defs, sources)
 
@@ -410,7 +344,7 @@ def resolve_session_parameters(
         elif q.id == "boundary_scope":
             boundary_scope = str(ans.value)
         else:
-            _apply_choice_rule(q.id, str(ans.value), params, sources)
+            _apply_choice_rule(q.id, str(ans.value), params, sources, emission_flows)
 
     # 1c. Apply explicit user numeric answers last so specific site measurements override route presets
     for q in questions:
@@ -509,6 +443,7 @@ def resolve_session_parameters(
         resolved_flows=resolved_flows,
         boundary_region=boundary_region,
         boundary_scope=boundary_scope,
+        emission_flows=emission_flows,
         selected_db_ref=selected_db,
         db_candidates=candidates,
     )

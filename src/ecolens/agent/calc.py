@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from typing import Mapping
+from typing import Mapping, Optional
 
+from ecolens.agent.loader import agent_default_value
 from ecolens.engine.parameters import safe_eval_formula
 from ecolens.units.converter import UnitError, convert
 
@@ -72,13 +73,25 @@ def evaluate_formula(expr: str, env: Mapping[str, float]) -> float:
 def gold_ore_metrics(
     *,
     grade_g_per_t: float,
-    recovery: float = 0.90,
-    strip_ratio: float = 3.0,
-    diesel_l_per_t_moved: float = 1.1,
-    elec_kwh_per_t_ore: float = 28.0,
+    recovery: Optional[float] = None,
+    strip_ratio: Optional[float] = None,
+    diesel_l_per_t_moved: Optional[float] = None,
+    elec_kwh_per_t_ore: Optional[float] = None,
     gold_output_kg: float = 1.0,
 ) -> dict[str, float]:
-    """Compute mass-balance and utility demands for primary gold mining per target Au mass."""
+    """Compute mass-balance and utility demands for primary gold mining per target Au mass.
+
+    Screening defaults live in ``data/starter/agent_defaults.csv`` so each one
+    keeps a source and data type instead of being a literal in this module.
+    """
+    if recovery is None:
+        recovery = agent_default_value("gold_default", "GOLD_RECOVERY", 0.90)
+    if strip_ratio is None:
+        strip_ratio = agent_default_value("gold_default", "GOLD_STRIP_RATIO", 3.0)
+    if diesel_l_per_t_moved is None:
+        diesel_l_per_t_moved = agent_default_value("gold_default", "GOLD_DIESEL_L_PER_T_MOVED", 1.1)
+    if elec_kwh_per_t_ore is None:
+        elec_kwh_per_t_ore = agent_default_value("gold_default", "GOLD_ELEC_KWH_PER_T_ORE", 28.0)
     if grade_g_per_t <= 0 or recovery <= 0:
         raise ValueError("Ore grade and recovery must be positive.")
     ore_t = (float(gold_output_kg) * 1000.0) / (float(grade_g_per_t) * float(recovery))
@@ -89,8 +102,10 @@ def gold_ore_metrics(
         "waste_rock_t": ore_t * max(0.0, float(strip_ratio)),
         "total_rock_t": total_rock_t,
         "diesel_l": diesel_l,
-        "diesel_co2_kg": diesel_l * 2.68,
+        "diesel_co2_kg": diesel_l
+        * agent_default_value("gold_default", "DIESEL_CO2_KG_PER_L", 2.68),
         "electricity_mwh": (ore_t * max(0.0, float(elec_kwh_per_t_ore))) / 1000.0,
-        "sodium_cyanide_kg": ore_t * 0.5,
-        "quicklime_kg": ore_t * 1.2,
+        "sodium_cyanide_kg": ore_t
+        * agent_default_value("gold_default", "GOLD_NACN_KG_PER_T_ORE", 0.5),
+        "quicklime_kg": ore_t * agent_default_value("gold_default", "GOLD_CAO_KG_PER_T_ORE", 1.2),
     }

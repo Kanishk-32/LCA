@@ -49,6 +49,15 @@
       "data_quality": "generic"
     },
     {
+      "id": "gas_supply",
+      "type": "source",
+      "name": "Natural gas supply (burner fuel)",
+      "x": 80,
+      "y": 100,
+      "stage": "cradle",
+      "data_quality": "generic"
+    },
+    {
       "id": "delivery",
       "type": "transport",
       "name": "Regional road freight delivery",
@@ -74,6 +83,15 @@
       "x": 460,
       "y": 340,
       "stage": "gate",
+      "data_quality": "generic"
+    },
+    {
+      "id": "air_supply",
+      "type": "source",
+      "name": "Combustion air / atmospheric gases",
+      "x": 80,
+      "y": 420,
+      "stage": "cradle",
       "data_quality": "generic"
     }
   ],
@@ -161,6 +179,104 @@
       "reference_year": "2022",
       "basis": "per 1 t boxes",
       "source": "FEFCO & Cepi ContainerBoard (2022) / GLEC Freight Factor"
+    },
+    {
+      "from": "gas_supply",
+      "to": "corrugating",
+      "flow": "natural_gas",
+      "kind": "material",
+      "amount": 47.96,
+      "unit": "m3",
+      "data_type": "estimated",
+      "geography": "RER",
+      "technology": "Corrugator steam boiler fuel",
+      "reference_year": "2022",
+      "basis": "Combustion fuel for the 95 kg CO2 of the corrugator: 34.5 kg CH4 = 48.0 m3",
+      "source": "Stoichiometric carbon balance on the reported boiler CO2"
+    },
+    {
+      "from": "air_supply",
+      "to": "corrugating",
+      "flow": "air_o2",
+      "kind": "material",
+      "amount": 138.1,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Stoichiometric boiler oxygen demand",
+      "reference_year": "2022",
+      "basis": "CH4 + 2 O2 -> CO2 + 2 H2O: 4.31 kmol O2 = 138.1 kg",
+      "source": "Stoichiometric methane combustion balance"
+    },
+    {
+      "from": "corrugating",
+      "to": "env",
+      "flow": "water_vapour",
+      "kind": "emission",
+      "amount": 77.7,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Boiler flue-gas water vapour",
+      "reference_year": "2022",
+      "basis": "2 H2O per CH4: 4.31 kmol H2O = 77.7 kg",
+      "source": "Stoichiometric methane combustion balance"
+    },
+    {
+      "from": "corrugating",
+      "to": "env",
+      "flow": "solid_waste",
+      "kind": "emission",
+      "amount": 40.0,
+      "unit": "kg",
+      "data_type": "estimated",
+      "geography": "RER",
+      "technology": "Corrugator trim and splice waste",
+      "reference_year": "2022",
+      "basis": "4% trim loss on 1,040 kg board input (industry corrugator yield 96-97%)",
+      "source": "FEFCO / Cepi ContainerBoard (2022) corrugator trim allowance"
+    },
+    {
+      "from": "gas_supply",
+      "to": "delivery",
+      "flow": "natural_gas",
+      "kind": "material",
+      "amount": 32.8,
+      "unit": "m3",
+      "data_type": "estimated",
+      "geography": "RER",
+      "technology": "Delivery vehicle fuel",
+      "reference_year": "2022",
+      "basis": "Combustion fuel for the 65 kg CO2 of delivery: 23.6 kg CH4 = 32.8 m3",
+      "source": "Stoichiometric carbon balance on the reported delivery CO2"
+    },
+    {
+      "from": "air_supply",
+      "to": "delivery",
+      "flow": "air_o2",
+      "kind": "material",
+      "amount": 94.5,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Stoichiometric engine oxygen demand",
+      "reference_year": "2022",
+      "basis": "CH4 + 2 O2 -> CO2 + 2 H2O: 2.95 kmol O2 = 94.5 kg",
+      "source": "Stoichiometric methane combustion balance"
+    },
+    {
+      "from": "delivery",
+      "to": "env",
+      "flow": "water_vapour",
+      "kind": "emission",
+      "amount": 53.2,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Engine exhaust water vapour",
+      "reference_year": "2022",
+      "basis": "2 H2O per CH4: 2.95 kmol H2O = 53.2 kg",
+      "source": "Stoichiometric methane combustion balance"
     }
   ]
 }

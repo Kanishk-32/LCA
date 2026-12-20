@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel
 
@@ -23,11 +23,16 @@ class LibraryProcessItem(BaseModel):
 
 
 class ScopeItem(BaseModel):
-    """System boundary scope definition loaded from scopes.csv."""
+    """System boundary scope definition loaded from scopes.csv.
+
+    ``loop_closure`` distinguishes a linear boundary from a closed-loop one that
+    keeps end-of-life recovery steps but drops final disposal.
+    """
 
     id: str
     name: str
     included_stages: list[LifecycleStage]
+    loop_closure: Literal["open", "closed"] = "open"
     description: Optional[str] = None
 
 

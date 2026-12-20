@@ -8,6 +8,10 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        bw2calc_version: ["3.1.0", "4.2.0"]
     steps:
       - uses: actions/checkout@v4
 
@@ -16,22 +20,28 @@ jobs:
           python-version: "3.11"
           cache: pip
 
-      - name: Install dependencies
+      - name: Install dependencies (bw2calc ${{ matrix.bw2calc_version }})
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,verify]"
+          python -m pip install -e ".[dev,verify]" "bw2calc==${{ matrix.bw2calc_version }}"
 
-      - name: Compile Python sources
-        run: python -m compileall -q src/ecolens api scripts
+      - name: Compile Python sources & verify version consistency
+        run: |
+          python -m compileall -q src/ecolens api scripts
+          python scripts/check_versions.py
 
-      - name: Run unit & API tests with coverage
-        run: python -m pytest -q --ignore=tests/test_ui_browser.py --cov=ecolens --cov-report=term-missing
+      - name: Verify literature DOIs against Crossref (non-blocking on network errors)
+        continue-on-error: true
+        run: python scripts/verify_dois.py
+
+      - name: Run unit & API tests (fast CI) with coverage
+        run: python -m pytest -q --ignore=tests/test_ui_browser.py -m "not slow" --cov=ecolens --cov-report=term-missing
 
       - name: Run internal consistency benchmark
         run: python scripts/benchmark_openlca.py
 
-      - name: Run live Brightway (bw2calc) & reference cross-check suite
-        run: python scripts/crosscheck_brightway.py --require-brightway
+      - name: Run live Brightway (bw2calc ${{ matrix.bw2calc_version }}) & reference cross-check suite
+        run: python scripts/crosscheck_brightway.py --require-brightway --include-large
 
   frontend-ui:
     runs-on: ubuntu-latest

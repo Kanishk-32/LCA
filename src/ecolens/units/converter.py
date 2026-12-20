@@ -3,10 +3,17 @@ from __future__ import annotations
 import pint
 from pint.errors import DimensionalityError, UndefinedUnitError
 
+# Normal conditions used for Nm3 <-> actual m3 conversions (DIN 1343 / ISO 13443).
+NORMAL_TEMPERATURE_K = 273.15
+NORMAL_PRESSURE_PA = 101325.0
+
 _UNIT_ALIASES: dict[str, str] = {
     "m3": "m**3",
     "m^3": "m**3",
-    "nm3": "m**3",
+    "nm3": "normal_m3",
+    "normal m3": "normal_m3",
+    "n m3": "normal_m3",
+    "scm": "normal_m3",
     "cm3": "cm**3",
     "cm^3": "cm**3",
     "kwh": "kWh",
@@ -38,6 +45,11 @@ _UNIT_ALIASES: dict[str, str] = {
     "gal": "gallon",
     "sh tn": "short_ton",
     "ton (short)": "short_ton",
+    "short ton": "short_ton",
+    "shortton": "short_ton",
+    "us ton": "short_ton",
+    "long ton": "long_ton",
+    "ton (long)": "long_ton",
     "item(s)": "item",
     "usd": "USD",
     "btu": "Btu",
@@ -58,6 +70,11 @@ _UNIT_ALIASES: dict[str, str] = {
 _DIMENSION_LABELS: dict[str, str] = {
     "[mass]": "mass",
     "[length] ** 3": "volume",
+    "[currency]": "currency",
+    "[person]": "persons",
+    "[person] * [length]": "person-distance",
+    "[mass] * [length] ** 2 / [time] ** 3": "power",
+    "[substance]": "amount of substance",
     "[mass] * [length] ** 2 / [time] ** 2": "energy",
     "[length]": "distance",
     "[length] * [mass]": "transport",
@@ -87,6 +104,10 @@ def _build_registry() -> pint.UnitRegistry:
     registry.define("person = [person]")
     registry.define("personkm = person * kilometer")
     registry.define("USD = [currency]")
+    # A normal cubic metre is one cubic metre of gas at 0 C and 101.325 kPa. It is
+    # registered as its own unit so a normal-volume exchange can be told apart from
+    # an actual-volume one; convert_gas_volume() applies the ideal-gas correction.
+    registry.define("normal_m3 = meter ** 3 = Nm3 = nm3")
     return registry
 
 
@@ -124,6 +145,39 @@ def are_compatible(unit_a: str, unit_b: str) -> bool:
     parsed_a = parse_unit(unit_a)
     parsed_b = parse_unit(unit_b)
     return parsed_a.is_compatible_with(parsed_b)
+
+
+def is_normal_volume(unit: str) -> bool:
+    """Return True when the unit denotes gas volume at normal conditions (0 C, 101.325 kPa)."""
+    return normalize_unit(unit) == "normal_m3"
+
+
+def convert_gas_volume(
+    amount: float,
+    from_unit: str,
+    to_unit: str,
+    *,
+    temperature_c: float = 20.0,
+    pressure_pa: float = NORMAL_PRESSURE_PA,
+) -> float:
+    """Convert between normal cubic metres and actual cubic metres at a stated state.
+
+    ``convert`` treats Nm3 and m3 as the same dimension, which is right at normal
+    conditions but wrong for a gas metered hot or compressed: 1 Nm3 occupies
+    ``T/273.15 * 101325/P`` actual cubic metres. Use this helper whenever a
+    stream's temperature or pressure is known.
+    """
+    if pressure_pa <= 0:
+        raise UnitError("Gas pressure must be positive.")
+    if temperature_c <= -273.15:
+        raise UnitError("Gas temperature must be above absolute zero.")
+    base = convert(amount, from_unit, "m3")
+    state_factor = (temperature_c + 273.15) / NORMAL_TEMPERATURE_K * NORMAL_PRESSURE_PA / pressure_pa
+    if is_normal_volume(from_unit) and not is_normal_volume(to_unit):
+        return base * state_factor
+    if is_normal_volume(to_unit) and not is_normal_volume(from_unit):
+        return base / state_factor
+    return base
 
 
 def convert(amount: float, from_unit: str, to_unit: str) -> float:

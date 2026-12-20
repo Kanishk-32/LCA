@@ -31,7 +31,7 @@ Repeat Steps 1–6 inside a clean **empty database** (create a new blank databas
 2. Import one package via **`File -> Import -> JSON-LD`**, browse to `paper/openlca_exports/<case_id>.jsonld.zip`, and finish the import.
 3. Under **`Product systems`**, open the imported product system (for example `Bench 1 - Urea Chain`). If linking is not automatic, right-click the reference process (`Granular Urea` / `Diesel` / `Recycled Ingot`) -> **`Create product system`** -> **`Auto-link processes`** -> **`Finish`**.
    - **Allocation cases (`refinery_mass`, `refinery_energy`, `refinery_economic`):** Confirm the **`Refinery`** process allocation tab matches `Physical (Mass)`, `Physical (Energy)`, or `Economic`, and select **`As defined in processes`** in the openLCA calculation wizard.
-   - **Avoided credit case (`avoided_credit`):** Confirm the `raw_metal` flow (`0.85 kg`) is marked as **Avoided product (`isAvoidedProduct` / avoided supply)** or negative upstream substitution on `Secondary Recovery -> Virgin Metal`.
+   - **Avoided credit case (`avoided_credit`):** The exporter now marks the `raw_metal` exchange (`0.85 kg` on `Secondary Recovery`) with `isAvoidedProduct: true`; confirm the imported exchange keeps that flag (openLCA 2.x JSON-LD import) instead of having to set it by hand.
 4. Click **`Calculate`** -> select **`EF v3.1 Climate Change`** -> choose **`Direct calculation`** (exact sparse matrix solve, not Monte Carlo) -> click **`Finish`**.
 5. Record the total `EF v3.1 Climate Change` score (`kg CO2e`) to at least 6 significant digits into the `openlca_value` column of `paper/openlca_exports/expected_results.csv`.
 6. Run the automated pass/fail checker:

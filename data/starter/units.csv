@@ -3,8 +3,8 @@ kg,Kilogram,mass,kg
 g,Gram,mass,kg
 mg,Milligram,mass,kg
 ug,Microgram,mass,kg
-t,Tonne,mass,kg
-ton,Metric ton,mass,kg
+t,Tonne (metric, 1 000 kg),mass,kg
+ton,Metric ton (1 000 kg),mass,kg
 kWh,Kilowatt-hour,energy,kWh
 Wh,Watt-hour,energy,kWh
 MWh,Megawatt-hour,energy,kWh
@@ -12,7 +12,7 @@ kJ,Kilojoule,energy,kWh
 MJ,Megajoule,energy,kWh
 GJ,Gigajoule,energy,kWh
 m3,Cubic meter,volume,m3
-Nm3,Normal cubic meter,volume,m3
+Nm3,Normal cubic meter (0 C, 101.325 kPa),volume,m3
 L,Liter,volume,m3
 mL,Milliliter,volume,m3
 km,Kilometer,distance,km
@@ -21,3 +21,4 @@ h,Hour,time,h
 min,Minute,time,h
 s,Second,time,h
 item,Item / unit,count,item
+sh tn,US short ton (907.1847 kg),mass,kg

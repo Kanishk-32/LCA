@@ -26,7 +26,9 @@ def resolve_scoped_diagram(diagram: ProjectDiagram) -> ProjectDiagram:
     if not diagram.project.scope:
         return diagram
     scope = get_scope(diagram.project.scope)
-    return apply_boundary_scope(diagram, set(scope.included_stages))
+    return apply_boundary_scope(
+        diagram, set(scope.included_stages), loop_closure=scope.loop_closure
+    )
 
 
 def resolve_method_and_region(

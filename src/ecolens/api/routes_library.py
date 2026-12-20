@@ -92,6 +92,7 @@ def read_library(kind: str) -> Any:
             {
                 "region": g.region,
                 "co2_per_mwh": g.co2_per_mwh,
+                "boundary": g.boundary,
                 "source": g.source,
                 "data_type": g.data_type,
                 "license": g.license,

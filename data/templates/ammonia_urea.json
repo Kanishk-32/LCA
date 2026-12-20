@@ -15,7 +15,7 @@
     "reasons_for_study": "Separate direct reforming emissions from urea plant venting and illustrate CCS sensitivity modeling.",
     "intended_audience": "Process engineers, sustainability analysts, and LCA students",
     "cut_off_criteria": "Cradle-to-gate boundary; omits agricultural field hydrolysis and bag EoL (modeled in urea_cradle_to_grave).",
-    "assumptions_limitations": "Natural gas feedstock/fuel (680 m3) and CO2 vents (980 + 220 kg) are adapted from EC LVIC-AAF BREF and Brentrup et al. (2016) European SMR averages rather than copied from a single verbatim table (see docs/citation_audit.md). Atmospheric N2 and process steam reactants are omitted in the compact flow view, requiring 50% mass-balance tolerance or full stoichiometric expansion."
+    "assumptions_limitations": "Natural gas feedstock/fuel (680 m3) is adapted from EC LVIC-AAF BREF and Brentrup et al. (2016) European SMR averages. Gross SMR CO2 is derived from the carbon content of that gas (680 m3 x 0.72 kg/m3 = 489.6 kg CH4 = 30.5 kmol C -> 1,342 kg CO2), cross-checked against the IPCC default 56.1 kg CO2/GJ x 24.5 GJ = 1,375 kg (2.4% difference). Of that, 733 kg is captured and chemically bound in urea (0.2 t C/t urea x 44/12, IPCC 2006/2019 Vol. 4 Eq. 11.13), leaving 609 kg vented at the ammonia plant plus 220 kg from urea-plant steam raising and stripping. Atmospheric N2 and process steam reactants are shown as explicit air_n2/water inputs sized from the ammonia stoichiometry (0.5 kmol N2 per kmol NH3) and the mass closure of this compact flow view; replace with an air-separation-unit and steam-balance model for a plant-level study. The 0.30 t water co-product of urea synthesis is modelled explicitly."
   },
   "nodes": [
     {
@@ -75,6 +75,15 @@
       "y": 340,
       "stage": "gate",
       "data_quality": "generic"
+    },
+    {
+      "id": "air_supply",
+      "type": "source",
+      "name": "Combustion air / atmospheric gases",
+      "x": 80,
+      "y": 400,
+      "stage": "cradle",
+      "data_quality": "generic"
     }
   ],
   "edges": [
@@ -91,6 +100,62 @@
       "reference_year": "2016",
       "basis": "per 1 t granular urea (~24.5 GJ LHV)",
       "source": "EC LVIC-AAF BREF / Brentrup, Hoxha & Christensen (2016)"
+    },
+    {
+      "from": "air_supply",
+      "to": "ammonia",
+      "flow": "air_n2",
+      "kind": "material",
+      "amount": 466.9,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Cryogenic/membrane air separation (N2 feed to Haber-Bosch)",
+      "reference_year": "2016",
+      "basis": "0.5 kmol N2 per kmol NH3: 567 kg NH3 = 33.35 kmol NH3 -> 16.68 kmol N2 = 466.9 kg",
+      "source": "Stoichiometric nitrogen balance (Haber-Bosch)"
+    },
+    {
+      "from": "gas_supply",
+      "to": "ammonia",
+      "flow": "water",
+      "kind": "material",
+      "amount": 952.5,
+      "unit": "kg",
+      "data_type": "estimated",
+      "geography": "RER",
+      "technology": "Demineralised boiler feed water / process steam",
+      "reference_year": "2016",
+      "basis": "Mass closure of the compact view (4,342 kg - 489.6 kg gas - 466.9 kg N2); process condensate is recycled in a real plant",
+      "source": "Stoichiometric closure (see assumptions_limitations)"
+    },
+    {
+      "from": "ammonia",
+      "to": "urea",
+      "flow": "co2_captured",
+      "kind": "material",
+      "amount": 0.733,
+      "unit": "t",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Benfield/MDEA CO2 recovery from synthesis gas",
+      "reference_year": "2016",
+      "basis": "2 NH3 + CO2 -> CO(NH2)2 + H2O: 0.7333 t CO2 per t urea (0.2 t C x 44/12)",
+      "source": "IPCC (2006/2019) Vol. 4 Ch. 11 Eq. 11.13 / stoichiometric carbon balance"
+    },
+    {
+      "from": "ammonia",
+      "to": "urea",
+      "flow": "ammonia",
+      "kind": "material",
+      "amount": 0.567,
+      "unit": "t",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Liquid anhydrous ammonia feedstock",
+      "reference_year": "2016",
+      "basis": "2 NH3 + CO2 -> CO(NH2)2 + H2O stoichiometry (0.5667 t/t, rounded to 0.567)",
+      "source": "Stoichiometric molar balance (EC LVIC-AAF BREF)"
     },
     {
       "from": "grid",
@@ -121,34 +186,6 @@
       "source": "EC LVIC-AAF BREF (2007)"
     },
     {
-      "from": "ammonia",
-      "to": "urea",
-      "flow": "ammonia",
-      "kind": "material",
-      "amount": 0.57,
-      "unit": "t",
-      "data_type": "calculated",
-      "geography": "RER",
-      "technology": "Liquid anhydrous ammonia feedstock",
-      "reference_year": "2016",
-      "basis": "2 NH3 + CO2 -> CO(NH2)2 + H2O stoichiometry (0.567 t/t)",
-      "source": "Stoichiometric molar balance (EC LVIC-AAF BREF)"
-    },
-    {
-      "from": "ammonia",
-      "to": "env",
-      "flow": "co2_fossil",
-      "kind": "emission",
-      "amount": 980.0,
-      "unit": "kg",
-      "data_type": "calculated",
-      "geography": "RER",
-      "technology": "SMR furnace flue gas + uncaptured process CO2",
-      "reference_year": "2016",
-      "basis": "per 1 t urea (net of CO2 transferred to urea synthesis)",
-      "source": "EC LVIC-AAF BREF / Brentrup et al. (2016)"
-    },
-    {
       "from": "urea",
       "to": "urea_product",
       "flow": "urea",
@@ -175,6 +212,77 @@
       "reference_year": "2016",
       "basis": "per 1 t urea",
       "source": "EC LVIC-AAF BREF / Brentrup et al. (2016)"
+    },
+    {
+      "from": "urea",
+      "to": "env",
+      "flow": "water",
+      "kind": "emission",
+      "amount": 300.0,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Reaction water co-product from carbamate dehydration",
+      "reference_year": "2016",
+      "basis": "18 kg H2O per 60 kg urea -> 0.30 t water per t urea",
+      "source": "Stoichiometric water balance"
+    },
+    {
+      "from": "ammonia",
+      "to": "env",
+      "flow": "co2_fossil",
+      "kind": "emission",
+      "amount": 609.0,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "SMR furnace flue gas + uncaptured process CO2",
+      "reference_year": "2016",
+      "basis": "per 1 t urea: 1,342 kg gross SMR CO2 - 733 kg captured for urea synthesis",
+      "notes": "Gross plant CO2 derived from the carbon content of the 680 m3 natural gas input.",
+      "source": "EC LVIC-AAF BREF / Brentrup et al. (2016)"
+    },
+    {
+      "from": "gas_supply",
+      "to": "urea",
+      "flow": "natural_gas",
+      "kind": "material",
+      "amount": 111.1,
+      "unit": "m3",
+      "data_type": "estimated",
+      "geography": "RER",
+      "technology": "Auxiliary boiler for steam raising, stripping and granulation",
+      "reference_year": "2016",
+      "basis": "Steam/auxiliary fuel for the 220 kg CO2 vented by the urea plant: 5.0 kmol CH4 = 111 m3",
+      "source": "Stoichiometric carbon balance on the EC LVIC-AAF BREF steam demand"
+    },
+    {
+      "from": "air_supply",
+      "to": "urea",
+      "flow": "air_o2",
+      "kind": "material",
+      "amount": 320.0,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Stoichiometric oxygen demand of the auxiliary fuel",
+      "reference_year": "2016",
+      "basis": "CH4 + 2 O2 -> CO2 + 2 H2O: 10.0 kmol O2 = 320 kg",
+      "source": "Stoichiometric methane combustion balance"
+    },
+    {
+      "from": "urea",
+      "to": "env",
+      "flow": "water_vapour",
+      "kind": "emission",
+      "amount": 180.0,
+      "unit": "kg",
+      "data_type": "calculated",
+      "geography": "RER",
+      "technology": "Auxiliary boiler flue gas water vapour",
+      "reference_year": "2016",
+      "basis": "2 H2O per CH4: 10.0 kmol H2O = 180 kg",
+      "source": "Stoichiometric methane combustion balance"
     }
   ]
 }
