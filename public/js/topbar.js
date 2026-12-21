@@ -1,6 +1,6 @@
 import { toggleAgentPanel } from "./agent/agent-panel.js?v=20261214";
 import { api } from "./api.js?v=20261206";
-import { autoLayoutDiagram } from "./editor/layout.js?v=20261206";
+import { autoLayoutDiagram } from "./editor/layout.js?v=20261221";
 import { setLibraryTab } from "./editor/library-panel.js?v=20261206";
 import { openGlossaryModal } from "./provenance.js?v=20261206";
 import { store } from "./state.js?v=20261206";
@@ -78,12 +78,22 @@ export function syncTopbar() {
   }
   if (emissionsBtn) {
     emissionsBtn.classList.toggle("is-active", store.showEmissions);
-    emissionsBtn.textContent = store.showEmissions ? "Emissions: On" : "Emissions: Off";
+    emissionsBtn.textContent = store.showEmissions ? "Emis." : "Emis: Off";
+    emissionsBtn.title = store.showEmissions ? "Hide emission arrows on canvas" : "Show emission arrows on canvas";
   }
   if (labelsBtn) {
-    const labelMap = { clean: "Clean", full: "Full", minimal: "Minimal" };
-    labelsBtn.textContent = `Labels: ${labelMap[store.labelMode] || "Clean"}`;
+    const labelMap = { clean: "Clean", full: "Full", minimal: "Min" };
+    labelsBtn.textContent = labelMap[store.labelMode] || "Clean";
+    labelsBtn.title = `Edge labels: ${labelMap[store.labelMode] || "Clean"} (click to cycle)`;
   }
+
+  const modeSankeyBtn = document.getElementById("btn-mode-sankey");
+  const modeProcessBtn = document.getElementById("btn-mode-process");
+  const inSankey = store.viewMode === "results" && store.resultsTab === "sankey";
+  modeSankeyBtn?.classList.toggle("is-active", inSankey);
+  modeSankeyBtn?.setAttribute("aria-selected", String(inSankey));
+  modeProcessBtn?.classList.toggle("is-active", !inSankey);
+  modeProcessBtn?.setAttribute("aria-selected", String(!inSankey));
 
   const subBar = document.getElementById("subdiagram-breadcrumb");
   const subText = document.getElementById("subdiagram-path-text");
@@ -143,6 +153,23 @@ export function bindTopbarAndShortcuts(canvas, actions, onLibraryFilter) {
 
   document.getElementById("btn-toggle-emissions")?.addEventListener("click", () => {
     store.toggleEmissions();
+  });
+
+  document.getElementById("btn-mode-process")?.addEventListener("click", () => {
+    store.setViewMode("editor");
+  });
+
+  document.getElementById("btn-mode-sankey")?.addEventListener("click", async () => {
+    store.resultsTab = "sankey";
+    if (store.calculation) {
+      store.setViewMode("results");
+    } else if (typeof actions.runCalculateAction === "function") {
+      await actions.runCalculateAction();
+      if (store.calculation) {
+        store.resultsTab = "sankey";
+        store.setViewMode("results");
+      }
+    }
   });
 
   document.getElementById("total-result-pill")?.addEventListener("click", () => {

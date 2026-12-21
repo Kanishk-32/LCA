@@ -78,6 +78,8 @@ export interface WorkspaceSnapshot {
   library: WorkspaceLibraryData;
   apiOnline: boolean;
   runtimeDefaults: Record<string, unknown>;
+  calculation?: Record<string, unknown> | null;
+  validation?: Record<string, unknown> | null;
 }
 
 export interface LibraryHandlersBridge {
@@ -113,6 +115,8 @@ interface WorkspaceStoreState {
   library: WorkspaceLibraryData;
   apiOnline: boolean;
   runtimeDefaults: Record<string, unknown>;
+  calculation: Record<string, unknown> | null;
+  validation: Record<string, unknown> | null;
   syncSeq: number;
 
   libraryTab: LibraryTabId;
@@ -146,6 +150,8 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set) => ({
   library: EMPTY_LIB,
   apiOnline: true,
   runtimeDefaults: {},
+  calculation: null,
+  validation: null,
   syncSeq: 0,
 
   libraryTab: "steps",
@@ -161,6 +167,8 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set) => ({
       library: snap.library || EMPTY_LIB,
       apiOnline: snap.apiOnline,
       runtimeDefaults: snap.runtimeDefaults || {},
+      calculation: snap.calculation !== undefined ? snap.calculation : prev.calculation,
+      validation: snap.validation !== undefined ? snap.validation : prev.validation,
       syncSeq: prev.syncSeq + 1,
     }));
   },

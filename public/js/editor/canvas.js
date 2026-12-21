@@ -1,6 +1,6 @@
 import { store } from "../state.js?v=20261206";
-import { renderEdges } from "./edges.js?v=20261206";
-import { NODE_HEIGHT, NODE_WIDTH, renderNodes } from "./nodes.js?v=20261208";
+import { renderEdges } from "./edges.js?v=20261221";
+import { NODE_HEIGHT, NODE_WIDTH, renderNodes } from "./nodes.js?v=20261221";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -108,10 +108,11 @@ export class FlowCanvas {
     );
 
     const rect = this.viewport.getBoundingClientRect();
-    const pad = 70;
-    const scaleX = (rect.width - pad * 2) / Math.max(200, maxX - minX);
-    const scaleY = (rect.height - pad * 2) / Math.max(200, maxY - minY);
-    this.scale = Math.min(1.15, Math.max(0.45, Math.min(scaleX, scaleY)));
+    const padX = 48;
+    const padY = 44;
+    const scaleX = (rect.width - padX * 2) / Math.max(200, maxX - minX);
+    const scaleY = (rect.height - padY * 2) / Math.max(200, maxY - minY);
+    this.scale = Math.min(1.12, Math.max(0.45, Math.min(scaleX, scaleY)));
     this.panX = (rect.width - (maxX - minX) * this.scale) / 2 - minX * this.scale;
     this.panY = (rect.height - (maxY - minY) * this.scale) / 2 - minY * this.scale;
     this.applyTransform();

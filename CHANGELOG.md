@@ -4,6 +4,13 @@ All notable changes to EcoLens are documented in this file.
 
 ## [Unreleased]
 
+### Added & Improved (Candidate for `v2.1.0` / `v2.0.3` once owner licensing/release gates close)
+- **Workspace Studio Canvas & Redesign (Phase 3a):** Petri-net / Process Model studio canvas with top single-row toolbar, functional `[ Sankey | Process Model ]` switch, orthogonal rounded-elbow connectors (`r = 12px`), concentric ring input/output/waste places, dynamic emission cloud counts, single-row Legend strip, fixed `granular_urea_boundaries` containment + auto-refitting boundaries in `autoLayoutDiagram()`, 4-tab table-based `NodeInspector` (`Spec | I/O | Quality | Balance`), and collapsible 5-tab `BottomWorkbench` with live Process Overview donut chart.
+- **Categorized Flow Library:** Refactored `LibrarySidebar.tsx` with Flow Types legend, compartment-grouped Flow Library (`Materials`, `Energy carriers`, `Emissions to air/water/soil`, `Waste`), and `Process · Flows · Layouts` headers.
+- **Fertilizer Mastery Pipeline (Phases 1–3):** Added pure deterministic `src/ecolens/engine/fertilizer_physics.py` (urea/HNO₃/AN/CAN/DAP/NPK stoichiometry, linear NPK carrier solver, IPCC 2019 Vol. 4 Ch. 11 field emissions, nutrient/ha KPIs), expanded `flows_agent.csv` (+16 flows) and `background_lci.csv` (+12 factors), nutrient FU & 8-route intent classification in `intent.py`, scope/param-conditioned playbook assembly in `schemas.py` & `builder.py`, 3 composable playbooks (`fertilizer_nitrogen`, `fertilizer_phosphate_potash_npk`, `fertilizer_organic_bio`), fertilizer QA checks (`G-FERT-HYDROLYSIS`, `G-FERT-TRADEOFF`), and `tests/test_fertilizer_pipeline.py`.
+- **BAFU Cleanup Plan:** Added non-destructive decision matrix and pre-Zenodo migration plan in `docs/bafu_cleanup_plan.md`.
+- **Data & Security Fixes (`5639b76`):** Carbon-balanced urea templates, `normal_m3` ideal-gas conversion, `cradle_to_cradle` closed-loop handling, `acidification_cml.csv` SOx fix (`1.2 → 1.0`), `agent_defaults.csv`, `url_safety.py` SSRF guard, and `x-goog-api-key` Gemini header.
+
 ## [2.0.2] - 2026-12-18
 
 ### Changed & Added

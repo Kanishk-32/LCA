@@ -1,69 +1,186 @@
 import { getEdgeHeatThickness } from "../results/heatmap.js?v=20261206";
 import { store } from "../state.js?v=20261206";
 import { escapeHtml, formatNumber } from "../utils.js?v=20261206";
-import { NODE_HEIGHT, NODE_WIDTH } from "./nodes.js?v=20261208";
+import { NODE_HEIGHT, NODE_WIDTH } from "./nodes.js?v=20261221";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-function cubicPoint(p0, c1, c2, p3, t) {
-  const mt = 1 - t;
-  const mt2 = mt * mt;
-  const t2 = t * t;
+function anchorPoint(node, side, spread = 0) {
+  const cx = node.x + NODE_WIDTH / 2;
+  const cy = node.y + NODE_HEIGHT / 2;
+  if (node.type === "source" && side === "right") {
+    return { x: node.x + NODE_WIDTH - 4, y: cy + spread * 0.2 };
+  }
+  if (node.type === "product" && side === "left") {
+    return { x: node.x + 4, y: cy + spread * 0.2 };
+  }
+  if (node.type === "waste" && side === "left") {
+    return { x: node.x + 6, y: cy + spread * 0.2 };
+  }
+  if (node.type === "waste" && side === "top") {
+    return { x: node.x + 18 + spread * 0.25, y: node.y + 18 };
+  }
+  if (node.type === "environment" && side === "bottom") {
+    return { x: cx + spread * 0.35, y: node.y + NODE_HEIGHT - 8 };
+  }
+  if (side === "right") return { x: node.x + NODE_WIDTH, y: cy + spread };
+  if (side === "left") return { x: node.x, y: cy + spread };
+  if (side === "bottom") return { x: cx + spread, y: node.y + NODE_HEIGHT };
+  return { x: cx + spread, y: node.y };
+}
+
+function buildRoundedOrthogonalPath(points, radius = 12) {
+  if (points.length < 2) return "";
+  const cleaned = [points[0]];
+  for (let i = 1; i < points.length; i += 1) {
+    const prev = cleaned[cleaned.length - 1];
+    if (Math.hypot(points[i].x - prev.x, points[i].y - prev.y) > 0.5) {
+      cleaned.push(points[i]);
+    }
+  }
+  if (cleaned.length < 2) return "";
+  if (cleaned.length === 2) {
+    return `M ${cleaned[0].x} ${cleaned[0].y} L ${cleaned[1].x} ${cleaned[1].y}`;
+  }
+
+  let d = `M ${cleaned[0].x} ${cleaned[0].y}`;
+  for (let i = 1; i < cleaned.length - 1; i += 1) {
+    const prev = cleaned[i - 1];
+    const curr = cleaned[i];
+    const next = cleaned[i + 1];
+
+    const v1x = curr.x - prev.x;
+    const v1y = curr.y - prev.y;
+    const len1 = Math.hypot(v1x, v1y);
+    const v2x = next.x - curr.x;
+    const v2y = next.y - curr.y;
+    const len2 = Math.hypot(v2x, v2y);
+
+    if (len1 < 1 || len2 < 1) {
+      d += ` L ${curr.x} ${curr.y}`;
+      continue;
+    }
+
+    const r = Math.min(radius, len1 / 2, len2 / 2);
+    const startX = curr.x - (v1x / len1) * r;
+    const startY = curr.y - (v1y / len1) * r;
+    const endX = curr.x + (v2x / len2) * r;
+    const endY = curr.y + (v2y / len2) * r;
+
+    d += ` L ${startX} ${startY} Q ${curr.x} ${curr.y} ${endX} ${endY}`;
+  }
+  const last = cleaned[cleaned.length - 1];
+  d += ` L ${last.x} ${last.y}`;
+  return d;
+}
+
+function edgeGeometry(srcNode, dstNode, offsetIndex = 0, totalParallel = 1, laneHint = 0) {
+  const srcCx = srcNode.x + NODE_WIDTH / 2;
+  const srcCy = srcNode.y + NODE_HEIGHT / 2;
+  const dstCx = dstNode.x + NODE_WIDTH / 2;
+  const dstCy = dstNode.y + NODE_HEIGHT / 2;
+
+  const spread = (offsetIndex - (totalParallel - 1) / 2) * 18;
+  const dx = dstCx - srcCx;
+  const dy = dstCy - srcCy;
+
+  let points;
+  let mid;
+
+  if (dstNode.type === "environment" && dy < -24) {
+    const p0 = anchorPoint(srcNode, "top", spread);
+    const p3 = anchorPoint(dstNode, "bottom", spread);
+    const midY = p0.y + (p3.y - p0.y) * 0.5;
+    points = Math.abs(p0.x - p3.x) < 10
+      ? [p0, p3]
+      : [p0, { x: p0.x, y: midY }, { x: p3.x, y: midY }, p3];
+    mid = { x: (p0.x + p3.x) / 2, y: midY };
+  } else if (dstNode.type === "waste" && dy > 20 && Math.abs(dx) > 40) {
+    const p0 = anchorPoint(srcNode, dx >= 0 ? "bottom" : "bottom", spread * 0.5);
+    const p3 = anchorPoint(dstNode, dx >= 0 ? "left" : "right", spread * 0.5);
+    points = [p0, { x: p0.x, y: p3.y }, p3];
+    mid = { x: (p0.x + p3.x) / 2, y: p3.y };
+  } else if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+    const downward = dy >= 0;
+    const p0 = anchorPoint(srcNode, downward ? "bottom" : "top", spread);
+    const p3 = anchorPoint(dstNode, downward ? "top" : "bottom", spread);
+    const midY = (p0.y + p3.y) / 2;
+    points = Math.abs(p0.x - p3.x) < 8
+      ? [p0, p3]
+      : [p0, { x: p0.x, y: midY }, { x: p3.x, y: midY }, p3];
+    mid = { x: (p0.x + p3.x) / 2, y: midY };
+  } else {
+    const forward = dx >= 0;
+    const p0 = anchorPoint(srcNode, forward ? "right" : "left", spread);
+    const p3 = anchorPoint(dstNode, forward ? "left" : "right", spread);
+    const laneOffset = ((laneHint % 5) - 2) * 10;
+    const midX = (p0.x + p3.x) / 2 + laneOffset;
+    if (Math.abs(p0.y - p3.y) < 8) {
+      points = [p0, p3];
+      mid = { x: (p0.x + p3.x) / 2, y: p0.y };
+    } else {
+      points = [p0, { x: midX, y: p0.y }, { x: midX, y: p3.y }, p3];
+      mid = { x: midX, y: (p0.y + p3.y) / 2 };
+    }
+  }
+
   return {
-    x: mt2 * mt * p0.x + 3 * mt2 * t * c1.x + 3 * mt * t2 * c2.x + t2 * t * p3.x,
-    y: mt2 * mt * p0.y + 3 * mt2 * t * c1.y + 3 * mt * t2 * c2.y + t2 * t * p3.y,
+    path: buildRoundedOrthogonalPath(points, 12),
+    points,
+    midX: mid.x,
+    midY: mid.y,
   };
 }
 
-function edgeEndpoints(srcNode, dstNode, offsetIndex = 0, totalParallel = 1) {
-  const srcCenterX = srcNode.x + NODE_WIDTH / 2;
-  const srcCenterY = srcNode.y + NODE_HEIGHT / 2;
-  const dstCenterX = dstNode.x + NODE_WIDTH / 2;
-  const dstCenterY = dstNode.y + NODE_HEIGHT / 2;
+function edgeVisualKind(edge, srcNode, dstNode) {
+  if (edge.kind === "emission" || dstNode?.type === "environment") return "emission";
+  if (dstNode?.type === "product") return "emission";
+  if (dstNode?.type === "waste") return "intermediate";
+  if (edge.kind === "energy") return "energy";
+  if (srcNode?.type === "process" && dstNode?.type === "process") return "intermediate";
+  return edge.kind || "material";
+}
 
-  const spread = (offsetIndex - (totalParallel - 1) / 2) * 24;
-
-  let p0;
-  let c1;
-  let c2;
-  let p3;
-
-  if (Math.abs(dstCenterY - srcCenterY) > Math.abs(dstCenterX - srcCenterX) * 1.15) {
-    const downward = dstCenterY >= srcCenterY;
-    p0 = { x: srcCenterX + spread, y: downward ? srcNode.y + NODE_HEIGHT : srcNode.y };
-    p3 = { x: dstCenterX + spread, y: downward ? dstNode.y : dstNode.y + NODE_HEIGHT };
-    const dy = Math.max(45, Math.abs(p3.y - p0.y) * 0.48) * (downward ? 1 : -1);
-    c1 = { x: p0.x, y: p0.y + dy };
-    c2 = { x: p3.x, y: p3.y - dy };
-  } else {
-    const forward = dstCenterX >= srcCenterX;
-    p0 = { x: forward ? srcNode.x + NODE_WIDTH : srcNode.x, y: srcCenterY + spread };
-    p3 = { x: forward ? dstNode.x : dstNode.x + NODE_WIDTH, y: dstCenterY + spread };
-    const dx = Math.max(60, Math.abs(p3.x - p0.x) * 0.46) * (forward ? 1 : -1);
-    c1 = { x: p0.x + dx, y: p0.y };
-    c2 = { x: p3.x - dx, y: p3.y };
+function samplePolyline(points, t) {
+  if (!points.length) return { x: 0, y: 0 };
+  if (points.length === 1) return points[0];
+  let total = 0;
+  const segs = [];
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const len = Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y);
+    segs.push(len);
+    total += len;
   }
-
-  const path = `M ${p0.x} ${p0.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${p3.x} ${p3.y}`;
-  const mid = cubicPoint(p0, c1, c2, p3, 0.5);
-  return { path, p0, c1, c2, p3, midX: mid.x, midY: mid.y };
+  if (total < 1) return points[0];
+  let target = total * t;
+  for (let i = 0; i < segs.length; i += 1) {
+    if (target <= segs[i] || i === segs.length - 1) {
+      const local = segs[i] > 0 ? target / segs[i] : 0;
+      return {
+        x: points[i].x + (points[i + 1].x - points[i].x) * local,
+        y: points[i].y + (points[i + 1].y - points[i].y) * local,
+      };
+    }
+    target -= segs[i];
+  }
+  return points[points.length - 1];
 }
 
 function findClearPillCoords(geom, nonBoundaryNodes, placedPills, idxHint) {
-  const tCandidates = [0.5, 0.37, 0.63, 0.27, 0.73];
-  const shift = ((idxHint % 3) - 1) * 0.08;
+  const tCandidates = [0.5, 0.34, 0.66, 0.24, 0.76];
+  const shift = ((idxHint % 3) - 1) * 0.06;
   const orderedTs = tCandidates.map((t) => Math.min(0.82, Math.max(0.18, t + shift)));
 
   for (const t of orderedTs) {
-    const pt = cubicPoint(geom.p0, geom.c1, geom.c2, geom.p3, t);
-    for (const dyOff of [0, -24, 24, -46, 46]) {
+    const pt = samplePolyline(geom.points, t);
+    for (const dyOff of [0, -18, 18, -36, 36]) {
       const cx = pt.x;
       const cy = pt.y + dyOff;
       const hitsNode = nonBoundaryNodes.some(
-        (n) => cx >= n.x - 36 && cx <= n.x + NODE_WIDTH + 36 && cy >= n.y - 14 && cy <= n.y + NODE_HEIGHT + 14
+        (n) => cx >= n.x - 28 && cx <= n.x + NODE_WIDTH + 28 && cy >= n.y - 10 && cy <= n.y + NODE_HEIGHT + 10
       );
       if (hitsNode) continue;
-      const hitsPill = placedPills.some((p) => Math.abs(p.x - cx) < 104 && Math.abs(p.y - cy) < 24);
+      const hitsPill = placedPills.some((p) => Math.abs(p.x - cx) < 92 && Math.abs(p.y - cy) < 22);
       if (!hitsPill) {
         const res = { x: cx, y: cy };
         placedPills.push(res);
@@ -89,7 +206,6 @@ function buildRenderItems(edges, nodesById, labelMode, showEmissions) {
     return visibleEdges.map(({ edge, idx }) => ({ type: "single", edge, idx }));
   }
 
-  // Group parallel edges sharing the exact same (from, to) pair to prevent overlapping ribbons/pills.
   const pairGroups = new Map();
   for (const entry of visibleEdges) {
     const key = `${entry.edge.from}->${entry.edge.to}`;
@@ -151,15 +267,16 @@ export function renderEdges() {
     const key = [from, to].sort().join("::");
     const group = pairGroups.get(key);
     const offsetIndex = group.indexOf(renderIdx);
-    const geom = edgeEndpoints(src, dst, offsetIndex, group.length);
+    const geom = edgeGeometry(src, dst, offsetIndex, group.length, renderIdx);
     const { path } = geom;
 
     if (item.type === "group") {
       const pos = findClearPillCoords(geom, nonBoundaryNodes, placedPills, renderIdx);
       const isSelected = store.selection.type === "edge_group" && store.selection.id === item.key;
-      const firstKind = item.entries[0]?.edge?.kind || "material";
       const allEmission = item.entries.every(({ edge }) => edge.kind === "emission");
-      const groupKind = allEmission ? "emission" : firstKind;
+      const groupKind = allEmission
+        ? "emission"
+        : edgeVisualKind(item.entries[0]?.edge || {}, src, dst);
 
       const pathEl = document.createElementNS(SVG_NS, "path");
       pathEl.dataset.edgeGroup = item.key;
@@ -197,6 +314,7 @@ export function renderEdges() {
 
     const { edge, idx } = item;
     const isSelected = store.selection.type === "edge" && store.selection.id === idx;
+    const vKind = edgeVisualKind(edge, src, dst);
     const heat =
       store.heatmapEnabled && store.calculation
         ? getEdgeHeatThickness(edge, store.calculation)
@@ -205,13 +323,13 @@ export function renderEdges() {
     const pathEl = document.createElementNS(SVG_NS, "path");
     pathEl.dataset.edgeIndex = String(idx);
     pathEl.setAttribute("d", path);
-    pathEl.setAttribute("marker-end", `url(#arrow-${edge.kind})`);
+    pathEl.setAttribute("marker-end", `url(#arrow-${vKind})`);
     if (heat) {
       pathEl.style.strokeWidth = `${heat.strokeWidth}px`;
     }
     pathEl.setAttribute(
       "class",
-      `edge-path kind-${edge.kind}${isSelected ? " is-selected" : ""}`
+      `edge-path kind-${vKind}${isSelected ? " is-selected" : ""}`
     );
     pathEl.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -225,7 +343,7 @@ export function renderEdges() {
     const pill = document.createElement("div");
     pill.dataset.edgeIndex = String(idx);
     const minimalClass = store.labelMode === "clean" && !isSelected ? " is-minimal" : "";
-    pill.className = `edge-pill kind-${escapeHtml(edge.kind)}${minimalClass}${isSelected ? " is-selected" : ""}`;
+    pill.className = `edge-pill kind-${escapeHtml(vKind)}${minimalClass}${isSelected ? " is-selected" : ""}`;
     pill.tabIndex = 0;
     pill.setAttribute("role", "button");
     pill.setAttribute("aria-label", `${edge.flow}: ${edge.amount} ${edge.unit}`);
@@ -238,7 +356,7 @@ export function renderEdges() {
     pill.innerHTML =
       store.labelMode === "clean" && !isSelected
         ? `<span class="mono">${dispAmount}</span>`
-        : `<span>${escapeHtml(edge.flow)}</span><span class="mono" style="color: var(--text-secondary);">${dispAmount}</span>`;
+        : `<span>${escapeHtml(edge.flow)}</span><span class="mono" style="opacity: 0.85;">${dispAmount}</span>`;
 
     pill.addEventListener("keydown", (keyEvent) => {
       if (keyEvent.key === "Enter" || keyEvent.key === " ") {

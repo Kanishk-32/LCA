@@ -36,3 +36,19 @@ backsheet_polymer,Polymer backsheet (PET/PVF),material,kg,,scope_3_cat1,,Multila
 silicon_pv_cell,Crystalline silicon solar cell (processed),material,m2,,scope_3_cat1,,Processed mono/multi-crystalline silicon PV cell area incl. wafer & metallization,agent_supplement_v2
 silver_paste,Silver cell metallisation paste,material,kg,,scope_3_cat1,,Front/rear silver metallisation grid paste for crystalline silicon PV cells,agent_supplement_v2
 junction_box_cables,PV junction box & DC cables,material,kg,,scope_3_cat1,,PPO/HDPE junction box with bypass diodes copper conductors & solar connectors,agent_supplement_v2
+nitric_acid,Nitric acid (100% HNO3),material,kg,,scope_3_cat1,,Concentrated nitric acid intermediate from Ostwald NH3 oxidation,fertilizer_pipeline_v1
+ammonium_nitrate,Ammonium nitrate (AN 34.5% N),material,kg,,scope_3_cat1,,Straight nitrogen fertilizer ammonium nitrate prills/granules,fertilizer_pipeline_v1
+can_fertilizer,Calcium ammonium nitrate (CAN 27% N),material,kg,,scope_3_cat1,,AN blended with dolomite/CaCO3 filler for lower volatility,fertilizer_pipeline_v1
+uan_solution,Urea ammonium nitrate solution (UAN 30% N),material,kg,,scope_3_cat1,,Aqueous liquid blend of urea melt and ammonium nitrate,fertilizer_pipeline_v1
+phosphate_rock,Phosphate rock (beneficiated),material,kg,,scope_3_cat1,,Mined sedimentary/igneous fluorapatite concentrate feedstock,fertilizer_pipeline_v1
+sulfuric_acid,Sulfuric acid (98% H2SO4),material,kg,,scope_3_cat1,,Industrial sulfuric acid for wet-process phosphoric acid digestion,fertilizer_pipeline_v1
+phosphoric_acid,Phosphoric acid (as P2O5),material,kg,,scope_3_cat1,,Merchant-grade wet-process phosphoric acid intermediate,fertilizer_pipeline_v1
+dap_fertilizer,Diammonium phosphate (DAP 18-46-0),material,kg,,scope_3_cat1,,Granular ammonium phosphate compound fertilizer,fertilizer_pipeline_v1
+map_fertilizer,Monoammonium phosphate (MAP 11-52-0),material,kg,,scope_3_cat1,,High-P granular ammonium phosphate fertilizer,fertilizer_pipeline_v1
+potash_kcl,Muriate of potash (MOP / KCl 0-0-60),material,kg,,scope_3_cat1,,Beneficiated potassium chloride potash fertilizer,fertilizer_pipeline_v1
+potassium_sulfate,Sulfate of potash (SOP / K2SO4 0-0-50),material,kg,,scope_3_cat1,,Chloride-free potassium sulfate fertilizer,fertilizer_pipeline_v1
+green_hydrogen,Electrolytic green hydrogen (H2),material,kg,,scope_3_cat1,,Hydrogen produced via water electrolysis,fertilizer_pipeline_v1
+lime_caco3,Calcium carbonate / dolomite filler (CaCO3),material,kg,,scope_3_cat1,,Carbonate neutralizing filler for CAN and NPK granulation,fertilizer_pipeline_v1
+inhibitor_additive,Nitrogen stabilizer additive (NBPT / DCD),material,kg,,scope_3_cat1,,Urease or nitrification inhibitor coating additive,fertilizer_pipeline_v1
+npk_compound,Compound NPK fertilizer,material,kg,,scope_3_cat1,,Granular or blended multi-nutrient N-P2O5-K2O fertilizer,fertilizer_pipeline_v1
+organic_digestate,Organic compost / digestate fertilizer,material,kg,,scope_3_cat1,,Recovered organic nutrient product from AD/composting,fertilizer_pipeline_v1

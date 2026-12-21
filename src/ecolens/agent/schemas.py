@@ -160,6 +160,8 @@ class StructureNodeTemplate(BaseModel):
     allocation_method: Literal["none", "mass", "energy", "economic"] = "none"
     notes: str = ""
     source: str = ""
+    include_if_scopes: list[str] = Field(default_factory=list)
+    include_if_params: dict[str, list[Any]] = Field(default_factory=dict)
 
 
 class StructureEdgeTemplate(BaseModel):
@@ -176,6 +178,8 @@ class StructureEdgeTemplate(BaseModel):
     source: str = ""
     data_type: Literal["measured", "calculated", "estimated", "generic"] = "generic"
     notes: str = ""
+    include_if_scopes: list[str] = Field(default_factory=list)
+    include_if_params: dict[str, list[Any]] = Field(default_factory=dict)
 
     model_config = {"populate_by_name": True}
 

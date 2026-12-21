@@ -110,7 +110,7 @@ export function CanvasHud() {
 
   if (collapsed) {
     return (
-      <div className="pointer-events-auto absolute right-3.5 bottom-3.5 z-[9] hidden sm:block">
+      <div className="pointer-events-auto absolute right-3.5 bottom-3 z-[9] hidden sm:block">
         <button
           type="button"
           onClick={() => setCollapsed(false)}
@@ -125,7 +125,7 @@ export function CanvasHud() {
   }
 
   return (
-    <div className="pointer-events-auto absolute right-3.5 bottom-3.5 z-[9] hidden w-[198px] overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/92 p-2 shadow-xl backdrop-blur-md sm:block">
+    <div className="pointer-events-auto absolute right-3.5 bottom-3 z-[9] hidden w-[198px] overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/92 p-2 shadow-xl backdrop-blur-md sm:block">
       <div className="mb-1.5 flex items-center justify-between px-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
         <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
           <Compass className="h-3 w-3 text-[var(--accent)]" />

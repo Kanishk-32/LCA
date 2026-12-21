@@ -78,6 +78,17 @@ _OPERATION_KEYWORDS = (
 )
 
 
+class FertilizerProfile(BaseModel):
+    """Structured agronomic metadata parsed from fertilizer prompts."""
+
+    route: str = "N1_UREA"
+    h2_feedstock: str = "smr"  # "smr" | "blue_ccs" | "electrolysis" | "coal"
+    npk_grade: Optional[tuple[float, float, float]] = None
+    fu_basis: str = "product_mass"  # "product_mass" | "nutrient_N" | "nutrient_P2O5" | "nutrient_K2O" | "hectare"
+    inhibitor_mode: str = "none"  # "none" | "nbpt_urease" | "dcd_nitrification" | "double_inhibitor"
+    climate_zone: str = "temperate_default"  # "wet" | "dry" | "temperate_default"
+
+
 class IntentResult(BaseModel):
     """Parsed prompt intent selecting archetype/playbook, data_mode, FU, scope, and grid."""
 
@@ -94,6 +105,7 @@ class IntentResult(BaseModel):
     operations: list[str] = Field(default_factory=list)
     archetype_trigger_score: int = 0
     bom_id: Optional[str] = None
+    fertilizer_profile: Optional[FertilizerProfile] = None
 
 
 def sanitize_prompt_text(raw: str, max_len: int = 2000) -> str:
@@ -184,7 +196,27 @@ def _extract_functional_unit(prompt_low: str, default_amt: float, default_unit: 
 
 
 def _detect_scope(prompt_low: str, default_scope: str) -> str:
-    if any(k in prompt_low for k in ("cradle-to-grave", "cradle to grave", "end of life", "end-of-life", "disposal", "incineration", "combustion")):
+    if any(k in prompt_low for k in ("factory gate", "ex-works", "at plant", "cradle-to-gate", "cradle to gate")):
+        return "cradle_to_gate"
+    if any(
+        k in prompt_low
+        for k in (
+            "cradle-to-grave",
+            "cradle to grave",
+            "end of life",
+            "end-of-life",
+            "disposal",
+            "incineration",
+            "combustion",
+            "soil application",
+            "field application",
+            "agronom",
+            "per hectare",
+            "volatilization",
+            "leaching",
+            "spreading",
+        )
+    ):
         return "cradle_to_grave"
     if any(k in prompt_low for k in ("recycling", "circular", "closed loop", "avoided burden")):
         return "circular_recycling"
@@ -193,6 +225,105 @@ def _detect_scope(prompt_low: str, default_scope: str) -> str:
     if any(k in prompt_low for k in ("cloud", "software", "saas", "service", "consulting", "hospitality")):
         return "service_operations"
     return default_scope
+
+
+def _extract_fertilizer_profile(prompt_low: str) -> Optional[FertilizerProfile]:
+    fert_tokens = (
+        "fertilizer",
+        "fertiliser",
+        "urea",
+        "ammonia",
+        "ammonium nitrate",
+        "calcium ammonium nitrate",
+        "uan",
+        "dap",
+        "diammonium phosphate",
+        "map",
+        "monoammonium phosphate",
+        "tsp",
+        "ssp",
+        "superphosphate",
+        "potash",
+        "mop",
+        "kcl",
+        "sop",
+        "potassium sulfate",
+        "npk",
+        "digestate",
+        "struvite",
+        "biofertilizer",
+    )
+    if not any(re.search(rf"\b{re.escape(tok)}\b", prompt_low) for tok in fert_tokens):
+        return None
+
+    npk_grade: Optional[tuple[float, float, float]] = None
+    m_npk = re.search(r"\b(\d{1,2})\s*[-:/]\s*(\d{1,2})\s*[-:/]\s*(\d{1,2})\b", prompt_low)
+    if m_npk:
+        npk_grade = (float(m_npk.group(1)), float(m_npk.group(2)), float(m_npk.group(3)))
+
+    if any(k in prompt_low for k in ("digestate", "compost", "struvite", "biofertilizer", "manure")):
+        route = "BIO_ORGANIC"
+    elif npk_grade is not None or re.search(r"\bnpk\b", prompt_low):
+        route = "NPK_BLEND"
+    elif any(k in prompt_low for k in ("potash", "mop", "kcl", "sop", "potassium sulfate", "muriate of potash")):
+        route = "K_POTASH"
+    elif any(k in prompt_low for k in ("dap", "diammonium phosphate", "monoammonium phosphate", "superphosphate", "tsp", "ssp", "phosphate fertilizer")):
+        route = "P_PHOSPHATE"
+    elif re.search(r"\buan\b", prompt_low):
+        route = "N3_UAN"
+    elif any(k in prompt_low for k in ("ammonium nitrate", "calcium ammonium nitrate", "nitric acid")) or re.search(r"\bcan\b", prompt_low):
+        route = "N2_AN_CAN"
+    elif "ammonia" in prompt_low and "urea" not in prompt_low:
+        route = "N4_AMMONIA"
+    else:
+        route = "N1_UREA"
+
+    if any(k in prompt_low for k in ("green ammonia", "green urea", "electrolytic", "electrolysis", "renewable hydrogen")):
+        h2_feedstock = "electrolysis"
+    elif any(k in prompt_low for k in ("blue ammonia", "blue urea", "ccs", "carbon capture")):
+        h2_feedstock = "blue_ccs"
+    elif any(k in prompt_low for k in ("coal gasification", "coal-based", "coal ammonia")):
+        h2_feedstock = "coal"
+    else:
+        h2_feedstock = "smr"
+
+    if re.search(r"\b(?:per\s+)?(?:\d+(?:[.,]\d+)?\s*)?(?:kg|t|tonne|ton)\s+p2o5\b", prompt_low):
+        fu_basis = "nutrient_P2O5"
+    elif re.search(r"\b(?:per\s+)?(?:\d+(?:[.,]\d+)?\s*)?(?:kg|t|tonne|ton)\s+k2o\b", prompt_low):
+        fu_basis = "nutrient_K2O"
+    elif re.search(r"\b(?:per\s+)?(?:\d+(?:[.,]\d+)?\s*)?(?:kg|t|tonne|ton)\s+n\b", prompt_low):
+        fu_basis = "nutrient_N"
+    elif re.search(r"\b(?:per\s+)?(?:\d+(?:[.,]\d+)?\s*)?(?:ha|hectare|hectares)\b", prompt_low):
+        fu_basis = "hectare"
+    else:
+        fu_basis = "product_mass"
+
+    has_ui = any(k in prompt_low for k in ("nbpt", "urease inhibitor"))
+    has_ni = any(k in prompt_low for k in ("dcd", "nitrification inhibitor"))
+    if has_ui and has_ni:
+        inhibitor_mode = "double_inhibitor"
+    elif has_ui:
+        inhibitor_mode = "nbpt_urease"
+    elif has_ni:
+        inhibitor_mode = "dcd_nitrification"
+    else:
+        inhibitor_mode = "none"
+
+    if any(k in prompt_low for k in ("dry climate", "arid", "semi-arid")):
+        climate_zone = "dry"
+    elif any(k in prompt_low for k in ("wet climate", "humid", "monsoon", "tropical")):
+        climate_zone = "wet"
+    else:
+        climate_zone = "temperate_default"
+
+    return FertilizerProfile(
+        route=route,
+        h2_feedstock=h2_feedstock,
+        npk_grade=npk_grade,
+        fu_basis=fu_basis,
+        inhibitor_mode=inhibitor_mode,
+        climate_zone=climate_zone,
+    )
 
 
 def _detect_grid_region(prompt_low: str, default_region: str) -> str:
@@ -227,6 +358,7 @@ def parse_intent(
     arch_map = archetypes if archetypes is not None else load_archetypes()
     pb_map = playbooks if playbooks is not None else load_playbooks()
 
+    fert_profile = _extract_fertilizer_profile(low)
     matched_playbook: Optional[PlaybookSpec] = None
     best_pb_score = 0
     for pb in pb_map.values():
@@ -234,6 +366,20 @@ def parse_intent(
         if score > best_pb_score:
             best_pb_score = score
             matched_playbook = pb
+
+    if matched_playbook is None and fert_profile is not None:
+        preferred_pb = (
+            "fertilizer_organic_bio"
+            if fert_profile.route == "BIO_ORGANIC"
+            else (
+                "fertilizer_phosphate_potash_npk"
+                if fert_profile.route in {"P_PHOSPHATE", "K_POTASH", "NPK_BLEND"}
+                else "fertilizer_nitrogen"
+            )
+        )
+        if preferred_pb in pb_map:
+            matched_playbook = pb_map[preferred_pb]
+            best_pb_score = 12
 
     best_arch_score = 0
     matched_arch: Optional[ArchetypeSpec] = None
@@ -286,4 +432,5 @@ def parse_intent(
         operations=operations,
         archetype_trigger_score=best_arch_score,
         bom_id=bom_recipe.id if bom_recipe is not None else None,
+        fertilizer_profile=fert_profile,
     )
