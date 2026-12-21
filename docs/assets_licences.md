@@ -14,6 +14,7 @@ Inventory of visual assets, typography, and icon libraries bundled in `public/as
 | `public/assets/logo-192.png` | Navbar 192px EcoLens icon | Same | `unknown, owner must confirm` |
 | `public/assets/logo-512.png` | Desktop app / PWA 512px icon | Same | `unknown, owner must confirm` |
 | `public/assets/hero-aaa-plate.jpg` | Daylight theme landing hero backdrop | Derived/composed from user-supplied UI reference plate | `unknown, owner must confirm` |
+| `public/assets/og-ecolens.jpg` | OpenGraph / Twitter social preview image (`1200×630`) | Cropped from `public/assets/hero-aaa-plate.jpg` | `unknown, owner must confirm` |
 | `public/assets/hero-night-plate.jpg` | Night theme landing hero backdrop | Derived/composed from user-supplied night reference plate | `unknown, owner must confirm` |
 | `public/assets/hero-forest.jpg` | Forest canopy scene (`/examples/`, hero texture) | AI-generated artwork (Nano Banana / `image-generator`) | `unknown, owner must confirm` |
 | `public/assets/hero-renewable.jpg` | Solar & wind energy showcase slide | AI-generated artwork (`image-generator`) | `unknown, owner must confirm` |

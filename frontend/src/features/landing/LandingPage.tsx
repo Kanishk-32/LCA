@@ -327,6 +327,8 @@ export function LandingPage() {
       {/* SECTION 1 — Dual-Theme AAA Game-Menu Horizon Hero (Light: Golden Sunrise / Dark: Starry Midnight Earth) */}
       <section
         id="hero"
+        tabIndex={-1}
+        aria-label="EcoLens overview"
         style={{ colorScheme: "dark" }}
         className="relative overflow-hidden bg-[#040E08] dark:bg-[#030710] transition-colors duration-1000 text-[#F3F5EF] px-4 sm:px-6 min-h-[640px] h-[min(calc(100vh-3.5rem),58vw)] max-h-[880px] flex flex-col items-center justify-start pt-10 sm:pt-14"
       >
@@ -334,6 +336,8 @@ export function LandingPage() {
 
         {/* Centered Emblem, Split Brand, Value Proposition, and Two Clean CTAs */}
         <motion.div
+          id="main-content"
+          tabIndex={-1}
           initial={reduceMotion ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55, ease: CANOPY_EASE }}

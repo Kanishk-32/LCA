@@ -161,7 +161,11 @@ export function SiteNav({
   );
 
   return (
-    <header ref={navRef} className={`sticky top-0 z-40 transition-colors duration-200 ${headerBgClass}`}>
+    <>
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+      <header ref={navRef} className={`sticky top-0 z-40 transition-colors duration-200 ${headerBgClass}`}>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
         <a
           href="/index.html"
@@ -287,5 +291,6 @@ export function SiteNav({
       )}
       <LeafCursor />
     </header>
+    </>
   );
 }

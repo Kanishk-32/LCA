@@ -44,7 +44,7 @@ export function WhyEcoLensPage() {
     <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)]">
       <SiteNav active="why-ecolens" transparentHero />
 
-      <main>
+      <main id="main-content">
         {/* Concise Header */}
         <section className="relative overflow-hidden bg-[var(--bg-app)] border-b border-[var(--border)]">
           <div className="absolute inset-0 pointer-events-none">

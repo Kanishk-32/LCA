@@ -4,7 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EcoLens — Transparent Visual Life Cycle Assessment</title>
-  <meta name="description" content="EcoLens is an interactive visual Life Cycle Assessment platform combining clean editorial modeling, EcoSpold &amp; openLCA integration, transparent matrix math, and Scope 1/2/3 analysis." />
+  <meta name="description" content="Open-source visual Life Cycle Assessment platform with Leontief matrix math, EcoSpold &amp; openLCA support, unit checks, and Scope 1/2/3 analysis." />
+  <link rel="canonical" href="https://lca-gilt.vercel.app/" />
+  <meta property="og:site_name" content="EcoLens" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="EcoLens — Transparent Visual Life Cycle Assessment" />
+  <meta property="og:description" content="Open-source visual Life Cycle Assessment platform with Leontief matrix math, EcoSpold &amp; openLCA support, unit checks, and Scope 1/2/3 analysis." />
+  <meta property="og:url" content="https://lca-gilt.vercel.app/" />
+  <meta property="og:image" content="https://lca-gilt.vercel.app/assets/og-ecolens.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="EcoLens — Transparent Visual Life Cycle Assessment" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="EcoLens — Transparent Visual Life Cycle Assessment" />
+  <meta name="twitter:description" content="Open-source visual Life Cycle Assessment platform with Leontief matrix math, EcoSpold &amp; openLCA support, unit checks, and Scope 1/2/3 analysis." />
+  <meta name="twitter:image" content="https://lca-gilt.vercel.app/assets/og-ecolens.jpg" />
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/logo-192.png" />
   <link rel="icon" type="image/png" sizes="64x64" href="/assets/logo-64.png" />
   <link rel="apple-touch-icon" href="/assets/logo-192.png" />
@@ -12,6 +26,30 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/app-dist/assets/style.css" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "EcoLens",
+  "applicationCategory": "ScienceApplication",
+  "operatingSystem": "Web, macOS, Windows",
+  "url": "https://lca-gilt.vercel.app/",
+  "description": "Open-source visual Life Cycle Assessment platform with Leontief matrix math, Pint unit verification, EcoSpold & openLCA integration, and Scope 1/2/3 analysis.",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "codeRepository": "https://github.com/Kanishk-32/LCA",
+  "softwareVersion": "2.0.2",
+  "image": "https://lca-gilt.vercel.app/assets/og-ecolens.jpg",
+  "author": {
+    "@type": "Person",
+    "name": "Kanishk Gupta"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  }
+}
+  </script>
   <script>
     (function () {
       try {
@@ -23,7 +61,22 @@
   </script>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root">
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <main id="main-content" style="max-width:960px;margin:0 auto;padding:40px 24px;font-family:Inter,system-ui,sans-serif;line-height:1.6;">
+      <img src="/assets/og-ecolens.jpg" alt="EcoLens horizon banner representing transparent visual Life Cycle Assessment" width="1200" height="630" style="max-width:100%;height:auto;border-radius:12px;" />
+      <h1>EcoLens — Transparent Visual Life Cycle Assessment</h1>
+      <h2>Flow-to-Matrix Environmental Modeling for Engineers and Researchers</h2>
+      <p>EcoLens is an Apache-2.0 open-source Life Cycle Assessment (LCA) platform where interactive process-flow diagrams compile directly into Leontief matrices (s = A^-1 f, g = Bs, h = Cg) with Pint dimensional unit checking, mass and energy balance validation, multi-output allocation, Pedigree DQI uncertainty, and Monte Carlo propagation.</p>
+      <section>
+        <article><h3>Visual Petri-Net Process Canvas</h3><p>Model upstream suppliers, plant operations, recycle loops, transport legs, avoided-burden credits, and grouped emission clouds directly on a zoomable flow canvas.</p></article>
+        <article><h3>Verified Matrix Solver &amp; Benchmarks</h3><p>Cross-checked against Brightway (bw2calc) across core matrix fixtures, 6 worked templates, 24 LCIA midpoint categories, and sparse random networks up to N=1,000.</p></article>
+        <article><h3>Offline Confirmation-Gated LCA Agent</h3><p>Scaffold product systems across 54 sector BOM routes, 8 domain archetypes, and 6 specialized playbooks (including nitrogen, phosphate, potash, NPK, and biofertilizer routes) with no external database required.</p></article>
+        <article><h3>Open Data Portability</h3><p>Import EcoSpold v1 XML, openLCA JSON-LD archives, CSV, and Excel workbooks; export JSON-LD, CSV, and ISO 14040/44 Goal &amp; Scope summary reports.</p></article>
+      </section>
+      <nav aria-label="Site navigation" style="margin-top:24px;"><a href="/">Home</a> · <a href="/product/">Product</a> · <a href="/how-it-works/">How It Works</a> · <a href="/use-cases/">Use Cases</a> · <a href="/structures/">Structures</a> · <a href="/examples/">Examples</a> · <a href="/methodology/">Methodology</a> · <a href="/learn/">Learn</a> · <a href="/desktop/">Desktop</a> · <a href="/why-ecolens.html">Why EcoLens</a> · <a href="/app.html">Launch Workspace</a></nav>
+    </main>
+  </div>
   <script type="module" src="/app-dist/assets/landingPage.js"></script>
 </body>
 </html>
