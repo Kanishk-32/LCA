@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://lca-gilt.vercel.app/sitemap.xml

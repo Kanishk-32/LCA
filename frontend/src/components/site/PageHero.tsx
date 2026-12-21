@@ -50,7 +50,7 @@ export function PageHero({
         />
       </div>
 
-      <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20">
+      <div id="main-content" tabIndex={-1} className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 focus:outline-none">
         <motion.div
           initial={reduced ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
