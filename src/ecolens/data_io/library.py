@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import defaultdict
 import csv
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple
 
 from ecolens.data_io.paths import get_data_dir
 from ecolens.data_io.project_schema import (
@@ -15,12 +15,33 @@ from ecolens.data_io.project_schema import (
 )
 from ecolens.models import BackgroundLciFactor, FlowDefinition, ImpactMethod, ProjectDiagram
 
+_CSV_CACHE: dict[Tuple[str, int, int], list[dict[str, str]]] = {}
+_FLOWS_CACHE: dict[Tuple[Tuple[str, int, int], ...], list[FlowDefinition]] = {}
+_FLOW_DENSITIES_CACHE: dict[Tuple[Tuple[str, int, int], ...], dict[str, float]] = {}
+_FLOW_AREAL_DENSITIES_CACHE: dict[Tuple[Tuple[str, int, int], ...], dict[str, float]] = {}
+_FLOW_BALANCE_ROLES_CACHE: dict[Tuple[Tuple[str, int, int], ...], dict[str, str]] = {}
+_FLOW_GHG_CATS_CACHE: dict[Tuple[Tuple[str, int, int], ...], dict[str, str]] = {}
+_BG_LCI_CACHE: dict[Tuple[Tuple[str, int, int], ...], dict[str, list[BackgroundLciFactor]]] = {}
+
+
+def _file_sig(path: Path) -> Tuple[str, int, int]:
+    if not path.exists():
+        return (str(path), -1, -1)
+    st = path.stat()
+    return (str(path), st.st_mtime_ns, st.st_size)
+
 
 def _read_csv_rows(csv_path: Path) -> list[dict[str, str]]:
     if not csv_path.exists():
         raise FileNotFoundError(f"Starter data file not found: {csv_path}")
+    sig = _file_sig(csv_path)
+    cached = _CSV_CACHE.get(sig)
+    if cached is not None:
+        return [dict(row) for row in cached]
     with csv_path.open("r", encoding="utf-8", newline="") as handle:
-        return [dict(row) for row in csv.DictReader(handle)]
+        rows = [dict(row) for row in csv.DictReader(handle)]
+    _CSV_CACHE[sig] = rows
+    return [dict(row) for row in rows]
 
 
 def load_processes(data_dir: Optional[Path] = None) -> list[LibraryProcessItem]:
@@ -30,8 +51,18 @@ def load_processes(data_dir: Optional[Path] = None) -> list[LibraryProcessItem]:
     return [LibraryProcessItem.model_validate(row) for row in rows]
 
 
+def _flows_sig(data_dir: Optional[Path] = None) -> Tuple[Tuple[str, int, int], ...]:
+    root = get_data_dir(data_dir)
+    return (_file_sig(root / "starter" / "flows.csv"), _file_sig(root / "starter" / "flows_agent.csv"))
+
+
 def load_flows(data_dir: Optional[Path] = None) -> list[FlowDefinition]:
     """Load starter flow definitions from data/starter/flows.csv plus optional agent supplements."""
+    sig = _flows_sig(data_dir)
+    cached = _FLOWS_CACHE.get(sig)
+    if cached is not None:
+        return list(cached)
+
     root = get_data_dir(data_dir)
     rows = _read_csv_rows(root / "starter" / "flows.csv")
     seen_ids = {row.get("id", "").strip() for row in rows if row.get("id")}
@@ -55,51 +86,77 @@ def load_flows(data_dir: Optional[Path] = None) -> list[FlowDefinition]:
         if item.get("balance_role", "") == "":
             item["balance_role"] = None
         cleaned_rows.append(item)
-    return [FlowDefinition.model_validate(row) for row in cleaned_rows]
+    parsed = [FlowDefinition.model_validate(row) for row in cleaned_rows]
+    _FLOWS_CACHE[sig] = parsed
+    return list(parsed)
 
 
 def load_flow_balance_roles(data_dir: Optional[Path] = None) -> dict[str, str]:
     """Load mass-balance role annotations (e.g. cooling_utility, combustion_emission) from flows.csv."""
+    sig = _flows_sig(data_dir)
+    cached = _FLOW_BALANCE_ROLES_CACHE.get(sig)
+    if cached is not None:
+        return dict(cached)
     try:
         flows = load_flows(data_dir)
     except FileNotFoundError:
         return {}
-    return {f.id: f.balance_role for f in flows if f.balance_role}
+    roles = {f.id: f.balance_role for f in flows if f.balance_role}
+    _FLOW_BALANCE_ROLES_CACHE[sig] = roles
+    return dict(roles)
 
 
 def load_flow_ghg_categories(data_dir: Optional[Path] = None) -> dict[str, str]:
     """Load default GHG Protocol category hints by flow ID from flows.csv."""
+    sig = _flows_sig(data_dir)
+    cached = _FLOW_GHG_CATS_CACHE.get(sig)
+    if cached is not None:
+        return dict(cached)
     try:
         flows = load_flows(data_dir)
     except FileNotFoundError:
         return {}
-    return {f.id: f.ghg_category for f in flows if f.ghg_category}
+    cats = {f.id: f.ghg_category for f in flows if f.ghg_category}
+    _FLOW_GHG_CATS_CACHE[sig] = cats
+    return dict(cats)
 
 
 def load_flow_densities(data_dir: Optional[Path] = None) -> dict[str, float]:
     """Load volumetric-to-mass densities (kg/m3) defined in data/starter/flows.csv."""
+    sig = _flows_sig(data_dir)
+    cached = _FLOW_DENSITIES_CACHE.get(sig)
+    if cached is not None:
+        return dict(cached)
     try:
         flows = load_flows(data_dir)
     except FileNotFoundError:
         return {}
-    return {
+    dens = {
         f.id: f.density_kg_per_m3
         for f in flows
         if f.density_kg_per_m3 is not None and f.density_kg_per_m3 > 0
     }
+    _FLOW_DENSITIES_CACHE[sig] = dens
+    return dict(dens)
 
 
 def load_flow_areal_densities(data_dir: Optional[Path] = None) -> dict[str, float]:
     """Load area-to-mass densities (kg/m2) defined in data/starter/flows.csv."""
+    sig = _flows_sig(data_dir)
+    cached = _FLOW_AREAL_DENSITIES_CACHE.get(sig)
+    if cached is not None:
+        return dict(cached)
     try:
         flows = load_flows(data_dir)
     except FileNotFoundError:
         return {}
-    return {
+    dens = {
         f.id: f.areal_density_kg_per_m2
         for f in flows
         if f.areal_density_kg_per_m2 is not None and f.areal_density_kg_per_m2 > 0
     }
+    _FLOW_AREAL_DENSITIES_CACHE[sig] = dens
+    return dict(dens)
 
 
 def load_background_lci(data_dir: Optional[Path] = None) -> dict[str, list[BackgroundLciFactor]]:
@@ -108,12 +165,17 @@ def load_background_lci(data_dir: Optional[Path] = None) -> dict[str, list[Backg
     csv_path = root / "starter" / "background_lci.csv"
     if not csv_path.exists():
         return {}
+    supplement_path = root / "starter" / "background_lci_agent.csv"
+    sig = (_file_sig(csv_path), _file_sig(supplement_path))
+    cached = _BG_LCI_CACHE.get(sig)
+    if cached is not None:
+        return {k: list(v) for k, v in cached.items()}
+
     rows = _read_csv_rows(csv_path)
     seen_keys = {
         (row.get("flow_id", "").strip(), row.get("flow_unit", "").strip(), row.get("emission_flow", "").strip())
         for row in rows
     }
-    supplement_path = root / "starter" / "background_lci_agent.csv"
     if supplement_path.exists():
         for extra in _read_csv_rows(supplement_path):
             key = (
@@ -129,7 +191,9 @@ def load_background_lci(data_dir: Optional[Path] = None) -> dict[str, list[Backg
     for row in rows:
         factor = BackgroundLciFactor.model_validate(row)
         grouped[factor.flow_id].append(factor)
-    return dict(grouped)
+    result = dict(grouped)
+    _BG_LCI_CACHE[sig] = result
+    return {k: list(v) for k, v in result.items()}
 
 
 def load_units(data_dir: Optional[Path] = None) -> list[UnitItem]:
