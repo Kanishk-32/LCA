@@ -19,6 +19,8 @@ export function renderPropertiesPanel(handlers = {}) {
     library: store.library,
     apiOnline: store.apiOnline,
     runtimeDefaults: store.runtimeDefaults,
+    calculation: store.calculation || null,
+    validation: store.validation || null,
   };
   if (window.__ECOLENS_SIDEBARS_CTRL__) {
     window.__ECOLENS_SIDEBARS_CTRL__.sync(snap);

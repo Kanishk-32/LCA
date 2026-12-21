@@ -1,5 +1,6 @@
 export function autoLayoutDiagram(diagram) {
   const nodes = diagram.nodes.filter((n) => n.type !== "boundary");
+  const boundaries = diagram.nodes.filter((n) => n.type === "boundary");
   const edges = diagram.edges;
   const sinkNodes = new Set(
     nodes.filter((n) => n.type === "environment" || n.type === "waste").map((n) => n.id)
@@ -58,18 +59,71 @@ export function autoLayoutDiagram(diagram) {
     columns.get(col).push(node);
   }
 
-  let maxY = 120;
-  for (const [col, colNodes] of [...columns.entries()].sort((a, b) => a[0] - b[0])) {
+  const sortedCols = [...columns.entries()].sort((a, b) => a[0] - b[0]);
+  const maxRows = Math.max(1, ...sortedCols.map(([, list]) => list.length));
+  const rowStep = 132;
+  const colStep = 280;
+  const topOffset = 150;
+  const leftOffset = 100;
+
+  let maxY = topOffset;
+  let maxX = leftOffset;
+  for (const [col, colNodes] of sortedCols) {
+    const colHeight = (colNodes.length - 1) * rowStep;
+    const totalHeight = (maxRows - 1) * rowStep;
+    const startY = topOffset + Math.round((totalHeight - colHeight) / 2);
     colNodes.forEach((node, idx) => {
-      node.x = 80 + col * 300;
-      node.y = 80 + idx * 150;
+      node.x = leftOffset + col * colStep;
+      node.y = startY + idx * rowStep;
+      maxX = Math.max(maxX, node.x);
       maxY = Math.max(maxY, node.y);
     });
   }
 
   const sinks = nodes.filter((n) => sinkNodes.has(n.id));
-  sinks.forEach((node, idx) => {
-    node.x = 330 + idx * 270;
-    node.y = maxY + 200;
+  const airSinks = sinks.filter((n) => n.type === "environment");
+  const wasteSinks = sinks.filter((n) => n.type === "waste");
+
+  airSinks.forEach((node, idx) => {
+    node.x = leftOffset + colStep + idx * 240;
+    node.y = 48;
   });
+  wasteSinks.forEach((node, idx) => {
+    node.x = Math.min(maxX, leftOffset + (sortedCols.length - 1) * colStep) - idx * 220;
+    node.y = maxY + 148;
+  });
+
+  // Refit any system boundaries cleanly around their corresponding nodes
+  if (boundaries.length && nodes.length) {
+    const NODE_W = 186;
+    const NODE_H = 76;
+    const padX = 56;
+    const padTop = 58;
+    const padBottom = 48;
+    const boundsFor = (list) => {
+      const minX = Math.min(...list.map((n) => n.x)) - padX;
+      const minY = Math.min(...list.map((n) => n.y)) - padTop;
+      const mx = Math.max(...list.map((n) => n.x + NODE_W)) + padX;
+      const my = Math.max(...list.map((n) => n.y + NODE_H)) + padBottom;
+      return {
+        x: Math.max(10, Math.round(minX / 10) * 10),
+        y: Math.max(10, Math.round(minY / 10) * 10),
+        width: Math.max(260, Math.round((mx - Math.max(10, minX)) / 10) * 10),
+        height: Math.max(180, Math.round((my - Math.max(10, minY)) / 10) * 10),
+      };
+    };
+
+    for (const b of boundaries) {
+      if (/foreground/i.test(b.name || "") || b.id === "fg_boundary") {
+        const fgNodes = nodes.filter(
+          (n) => n.type === "process" || n.type === "transport"
+        );
+        if (fgNodes.length) {
+          Object.assign(b, boundsFor(fgNodes));
+          continue;
+        }
+      }
+      Object.assign(b, boundsFor(nodes));
+    }
+  }
 }

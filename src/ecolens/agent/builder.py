@@ -121,6 +121,23 @@ def build_project_metadata(
     )
 
 
+def _matches_condition(
+    include_if_scopes: list[str],
+    include_if_params: dict[str, list[object]],
+    active_scope: str,
+    param_env: dict[str, float],
+) -> bool:
+    if include_if_scopes and active_scope not in include_if_scopes:
+        return False
+    for param_name, allowed_values in include_if_params.items():
+        cur_val = param_env.get(param_name)
+        if cur_val is None:
+            return False
+        if not any(abs(float(cur_val) - float(a)) < 1e-9 for a in allowed_values):
+            return False
+    return True
+
+
 def assemble_playbook_diagram(
     session: AgentSession,
     archetype: ArchetypeSpec,
@@ -128,6 +145,14 @@ def assemble_playbook_diagram(
     outcome: ResolutionOutcome,
 ) -> ProjectDiagram:
     """Materialize a PlaybookSpec template into a ParameterDef-evaluated ProjectDiagram."""
+    active_scope = outcome.boundary_scope or session.boundary.scope or "cradle_to_gate"
+    param_env = dict(outcome.params)
+
+    kept_templates = [
+        n
+        for n in playbook.structure.nodes
+        if _matches_condition(n.include_if_scopes, n.include_if_params, active_scope, param_env)
+    ]
     nodes = [
         Node(
             id=n.id,
@@ -140,12 +165,16 @@ def assemble_playbook_diagram(
             notes=n.notes or None,
             source=n.source or f"playbook:{playbook.id}@{playbook.version}",
         )
-        for n in playbook.structure.nodes
+        for n in kept_templates
     ]
+    active_node_ids = {n.id for n in nodes}
 
-    param_env = dict(outcome.params)
     edges: list[Edge] = []
     for i, e in enumerate(playbook.structure.edges):
+        if e.from_node not in active_node_ids or e.to_node not in active_node_ids:
+            continue
+        if not _matches_condition(e.include_if_scopes, e.include_if_params, active_scope, param_env):
+            continue
         amt = float(e.amount)
         if e.formula:
             try:

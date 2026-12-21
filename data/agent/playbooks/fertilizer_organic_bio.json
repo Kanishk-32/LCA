@@ -1,0 +1,252 @@
+{
+  "id": "fertilizer_organic_bio",
+  "version": 1,
+  "title": "Organic, Digestate & Biofertilizer Nutrient Recovery",
+  "archetype_id": "agriculture_and_food",
+  "triggers": [
+    "biofertilizer",
+    "biofertiliser",
+    "digestate",
+    "struvite",
+    "manure fertilizer",
+    "organic fertilizer",
+    "compost fertilizer"
+  ],
+  "defaults": {
+    "functional_unit_amount": 1.0,
+    "functional_unit_unit": "t",
+    "functional_unit_product": "stabilized organic digestate fertilizer",
+    "scope": "cradle_to_grave",
+    "method": "gwp100_ar6",
+    "headline_category": "climate_change",
+    "grid_region": "europe"
+  },
+  "default_stages": [
+    {
+      "id": "feedstock_supply",
+      "name": "Organic Feedstock & Utilities",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["organic_feedstock", "electricity_grid"],
+      "notes": "Recovered manure, crop residue, or AD digestate feed"
+    },
+    {
+      "id": "stabilization",
+      "name": "Composting / AD Stabilization & Dewatering",
+      "node_type": "process",
+      "stage": "gate",
+      "ghg_scope": "scope_1",
+      "default_flows": ["organic_digestate"],
+      "notes": "Covered stabilization, dewatering, and pelletizing"
+    },
+    {
+      "id": "field_spreading",
+      "name": "Field Spreading & Soil Release",
+      "node_type": "process",
+      "stage": "grave",
+      "ghg_scope": "scope_1",
+      "default_flows": ["n2o", "nh3_vent", "ch4_fossil"],
+      "notes": "Field nutrient release (optional mineral substitution credit)"
+    },
+    {
+      "id": "product_out",
+      "name": "Organic Fertilizer Output",
+      "node_type": "product",
+      "stage": "gate",
+      "default_flows": ["organic_digestate"],
+      "notes": "1 t stabilized biofertilizer product"
+    },
+    {
+      "id": "env_sink",
+      "name": "Environment",
+      "node_type": "environment",
+      "stage": "gate",
+      "default_flows": ["ch4_fossil", "n2o", "nh3_vent"],
+      "notes": "Fugitive CH4, NH3, and N2O releases"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "PROCESS_KWH_PER_T",
+      "value": 35.0,
+      "min": 5.0,
+      "max": 200.0,
+      "unit": "kWh",
+      "source": "Covered digestate dewatering & screening screening average",
+      "description": "Electricity consumed per tonne stabilized digestate"
+    },
+    {
+      "name": "STORAGE_CH4_KG_PER_T",
+      "value": 1.2,
+      "min": 0.0,
+      "max": 15.0,
+      "unit": "kg",
+      "source": "Covered storage fugitive CH4 screening factor",
+      "description": "Residual methane leakage during stabilization/storage"
+    },
+    {
+      "name": "FIELD_N2O_KG_PER_T",
+      "value": 0.3143,
+      "min": 0.0,
+      "max": 5.0,
+      "unit": "kg",
+      "source": "IPCC (2019) Tier 1: ~20 kg N/t digestate * 0.010 * 44/28",
+      "description": "Direct soil N2O emission per tonne digestate"
+    },
+    {
+      "name": "FIELD_NH3_KG_PER_T",
+      "value": 5.1,
+      "min": 0.0,
+      "max": 25.0,
+      "unit": "kg",
+      "source": "IPCC (2019) FracGASF_organic=0.21: 20 kg N * 0.21 * 17/14",
+      "description": "Soil NH3 volatilization per tonne digestate"
+    }
+  ],
+  "questions": [
+    {
+      "id": "plant_electricity_kwh",
+      "text": "Dewatering and pelletizing electricity per tonne product?",
+      "type": "number",
+      "unit_options": ["kWh", "MWh"],
+      "default": {"value": 35.0, "unit": "kWh", "source": "Covered digestate processing average"},
+      "valid_range": {"min": 5.0, "max": 250.0, "soft": true},
+      "impact_rank": 2,
+      "affects": ["PROCESS_KWH_PER_T"],
+      "unsure_policy": "use_default"
+    }
+  ],
+  "structure": {
+    "nodes": [
+      {
+        "id": "utility_power",
+        "type": "source",
+        "name": "Stabilization & Dewatering Power",
+        "stage": "cradle",
+        "ghg_scope": "scope_2"
+      },
+      {
+        "id": "stabilization",
+        "type": "process",
+        "name": "AD Stabilization & Dewatering",
+        "stage": "gate",
+        "ghg_scope": "scope_1"
+      },
+      {
+        "id": "field_spreading",
+        "type": "process",
+        "name": "Field Spreading & Soil Cycling",
+        "stage": "grave",
+        "ghg_scope": "scope_1",
+        "include_if_scopes": ["cradle_to_grave"]
+      },
+      {
+        "id": "product_out",
+        "type": "product",
+        "name": "Organic Digestate Fertilizer",
+        "stage": "gate"
+      },
+      {
+        "id": "env_sink",
+        "type": "environment",
+        "name": "Environment",
+        "stage": "gate"
+      }
+    ],
+    "edges": [
+      {
+        "from": "utility_power",
+        "to": "stabilization",
+        "flow": "electricity_grid",
+        "kind": "energy",
+        "amount": 35.0,
+        "unit": "kWh",
+        "formula": "PROCESS_KWH_PER_T",
+        "source": "Covered digestate dewatering electricity",
+        "data_type": "estimated"
+      },
+      {
+        "from": "stabilization",
+        "to": "env_sink",
+        "flow": "ch4_fossil",
+        "kind": "emission",
+        "amount": 1.2,
+        "unit": "kg",
+        "formula": "STORAGE_CH4_KG_PER_T",
+        "source": "Residual storage CH4 screening factor",
+        "data_type": "estimated"
+      },
+      {
+        "from": "stabilization",
+        "to": "product_out",
+        "flow": "organic_digestate",
+        "kind": "material",
+        "amount": 1.0,
+        "unit": "t",
+        "source": "Functional unit 1 t digestate",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_gate", "gate_to_gate", "circular_recycling"]
+      },
+      {
+        "from": "stabilization",
+        "to": "field_spreading",
+        "flow": "organic_digestate",
+        "kind": "material",
+        "amount": 1.0,
+        "unit": "t",
+        "source": "Delivered organic fertilizer",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_grave"]
+      },
+      {
+        "from": "field_spreading",
+        "to": "product_out",
+        "flow": "organic_digestate",
+        "kind": "material",
+        "amount": 1.0,
+        "unit": "t",
+        "source": "Applied organic fertilizer functional unit",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_grave"]
+      },
+      {
+        "from": "field_spreading",
+        "to": "env_sink",
+        "flow": "n2o",
+        "kind": "emission",
+        "amount": 0.3143,
+        "unit": "kg",
+        "formula": "FIELD_N2O_KG_PER_T",
+        "source": "IPCC (2019) Tier 1 soil N2O",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_grave"]
+      },
+      {
+        "from": "field_spreading",
+        "to": "env_sink",
+        "flow": "nh3_vent",
+        "kind": "emission",
+        "amount": 5.1,
+        "unit": "kg",
+        "formula": "FIELD_NH3_KG_PER_T",
+        "source": "IPCC (2019) FracGASF=0.21",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_grave"]
+      }
+    ]
+  },
+  "sanity_bands": [
+    {
+      "category": "climate_change",
+      "unit": "kg CO2e/t",
+      "min": -400.0,
+      "max": 1200.0,
+      "basis": "Recovered digestate/compost with optional mineral substitution credit"
+    }
+  ],
+  "advice": [
+    "Covering digestate/compost storage tanks minimizes fugitive CH4 and NH3 losses.",
+    "Only claim avoided synthetic N/P/K substitution credits with explicit plant-available equivalence to avoid double counting."
+  ]
+}

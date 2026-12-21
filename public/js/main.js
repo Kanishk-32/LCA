@@ -2,14 +2,14 @@ import { createWorkspaceActions } from "./actions.js?v=20261206";
 import { initAgentPanel, toggleAgentPanel } from "./agent/agent-panel.js?v=20261214";
 import { initChecksToggle, renderChecksDock, runChecksNow, scheduleLiveCheck } from "./checks.js?v=20261206";
 import { initCursorFlow } from "./cursor-flow.js?v=20261206";
-import { FlowCanvas } from "./editor/canvas.js?v=20261206";
+import { FlowCanvas } from "./editor/canvas.js?v=20261221";
 import { getLibraryTab, renderLibraryPanel } from "./editor/library-panel.js?v=20261206";
-import { renderPropertiesPanel } from "./editor/properties.js?v=20261206";
+import { renderPropertiesPanel } from "./editor/properties.js?v=20261221";
 import { buildOfflineLibrary, createInitialDiagram } from "./offline-library.js?v=20261209b";
 import { renderResultsView } from "./results/results-view.js?v=20261206";
 import { store } from "./state.js?v=20261206";
 import { initThemeToggle } from "./theme.js?v=20261206";
-import { bindTopbarAndShortcuts, syncTopbar } from "./topbar.js?v=20261206";
+import { bindTopbarAndShortcuts, syncTopbar } from "./topbar.js?v=20261221b";
 import { escapeHtml } from "./utils.js?v=20261206";
 
 const canvas = new FlowCanvas();
@@ -62,11 +62,13 @@ function renderAll(reason) {
   if (reason === "validation") {
     canvas.syncValidation();
     renderChecksBar();
+    renderPropertiesPanel({ onEnterSubDiagram: actions.enterSubDiagram });
     return;
   }
 
   if (reason === "calculation") {
     if (store.heatmapEnabled) canvas.render(actions.enterSubDiagram);
+    renderPropertiesPanel({ onEnterSubDiagram: actions.enterSubDiagram });
     if (store.viewMode === "results") renderResultsView(canvas, actions.runCalculateAction);
     return;
   }

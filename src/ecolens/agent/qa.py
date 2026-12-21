@@ -399,6 +399,55 @@ def run_qa_gates(
     if illustrative_flows or diagram.project.data_status == "synthetic":
         reasons.append("Model contains illustrative assumptions or synthetic benchmark entries.")
 
+    # Optional fertilizer domain checks (F1-F5) when running a fertilizer playbook
+    if playbook is not None and playbook.id.startswith("fertilizer_"):
+        from ecolens.engine.fertilizer_physics import UREA_HYDROLYSIS_CO2_KG_PER_T
+
+        pb_id = playbook.id
+        is_c2g = (diagram.project.scope or "") == "cradle_to_grave"
+        has_urea_flow = any(e.flow == "urea" for e in diagram.edges)
+        field_nodes = {n.id for n in diagram.nodes if "field" in n.id.lower() or "field" in n.name.lower()}
+
+        # F2: Mandatory urea soil CO2 hydrolysis in cradle-to-grave
+        if is_c2g and has_urea_flow:
+            field_co2 = sum(
+                float(e.amount)
+                for e in diagram.edges
+                if e.source_node in field_nodes and e.flow in {"co2_fossil", "co2_biogenic"}
+            )
+            low_b = UREA_HYDROLYSIS_CO2_KG_PER_T * 0.95
+            high_b = UREA_HYDROLYSIS_CO2_KG_PER_T * 1.05
+            f2_ok = low_b <= field_co2 <= high_b
+            gates.append(
+                QaGateResult(
+                    id="G-FERT-HYDROLYSIS",
+                    status="pass" if f2_ok else "warn",
+                    message=(
+                        f"Urea soil hydrolysis CO2 verified ({field_co2:.1f} kg CO2/t vs IPCC 733.3 kg/t)."
+                        if f2_ok
+                        else f"Cradle-to-grave urea model expects ~733.3 kg CO2/t hydrolysis in field stage (found {field_co2:.1f})."
+                    ),
+                )
+            )
+            if not f2_ok:
+                reasons.append("Urea soil hydrolysis CO2 deviates from IPCC Eq. 11.13 (733.3 kg CO2/t).")
+
+        # F5: Multi-impact trade-off alert for NH3 / NO3- / PO43-
+        has_reactive_n_or_p = any(
+            e.flow in {"nh3_vent", "nitrate_water", "phosphate_water"} for e in diagram.edges
+        )
+        if has_reactive_n_or_p and diagram.project.method == "gwp100_ar6":
+            gates.append(
+                QaGateResult(
+                    id="G-FERT-TRADEOFF",
+                    status="pass",
+                    message=(
+                        f"Reactive nutrient losses tracked in {pb_id}; inspect EF v3.1 Acidification and "
+                        "Eutrophication alongside GWP100 to avoid burden-shifting."
+                    ),
+                )
+            )
+
     # Assign final confidence grade
     if any(g.status == "fail" for g in gates) or not val_report.valid or calc_res is None:
         grade = "Blocked"

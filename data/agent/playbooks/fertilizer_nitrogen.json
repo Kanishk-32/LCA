@@ -1,0 +1,425 @@
+{
+  "id": "fertilizer_nitrogen",
+  "version": 1,
+  "title": "Nitrogen Fertilizer Synthesis (Urea, AN/CAN, UAN & Ammonia)",
+  "archetype_id": "chemical_and_materials",
+  "triggers": [
+    "urea",
+    "ammonium nitrate",
+    "calcium ammonium nitrate",
+    "uan solution",
+    "green ammonia",
+    "blue ammonia",
+    "nitrogen fertilizer",
+    "nitrogen fertiliser",
+    "granular urea",
+    "prilled urea"
+  ],
+  "defaults": {
+    "functional_unit_amount": 1.0,
+    "functional_unit_unit": "t",
+    "functional_unit_product": "granular urea (46% N)",
+    "scope": "cradle_to_gate",
+    "method": "gwp100_ar6",
+    "headline_category": "climate_change",
+    "grid_region": "europe"
+  },
+  "default_stages": [
+    {
+      "id": "ng_feedstock",
+      "name": "Natural Gas & Energy Supply",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["natural_gas", "electricity_grid"],
+      "notes": "Reforming feedstock, fuel gas, and utility electricity"
+    },
+    {
+      "id": "ammonia_synthesis",
+      "name": "Ammonia Synthesis (SMR + Haber-Bosch)",
+      "node_type": "process",
+      "stage": "gate",
+      "ghg_scope": "scope_1",
+      "default_flows": ["ammonia"],
+      "notes": "NH3 synthesis with CO2 capture stream for urea integration"
+    },
+    {
+      "id": "urea_granulation",
+      "name": "Urea Synthesis & Granulation",
+      "node_type": "process",
+      "stage": "gate",
+      "ghg_scope": "scope_1",
+      "default_flows": ["urea"],
+      "notes": "Carbamate loop synthesis, concentration, and granulation/prilling"
+    },
+    {
+      "id": "field_application",
+      "name": "Agricultural Field Application",
+      "node_type": "process",
+      "stage": "grave",
+      "ghg_scope": "scope_1",
+      "default_flows": ["co2_fossil", "n2o", "nh3_vent", "nitrate_water"],
+      "notes": "IPCC (2019) Vol. 4 Ch. 11 soil emissions and urea CO2 hydrolysis (cradle-to-grave only)"
+    },
+    {
+      "id": "fert_product",
+      "name": "Nitrogen Fertilizer Product",
+      "node_type": "product",
+      "stage": "gate",
+      "default_flows": ["urea"],
+      "notes": "Functional unit 1 t granular urea (46% N)"
+    },
+    {
+      "id": "env_sink",
+      "name": "Environment",
+      "node_type": "environment",
+      "stage": "gate",
+      "default_flows": ["co2_fossil", "n2o", "nh3_vent", "nox"],
+      "notes": "Factory & field biosphere emissions"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "NG_M3_PER_T",
+      "value": 680.0,
+      "min": 0.0,
+      "max": 1200.0,
+      "unit": "m3",
+      "source": "EC LVIC-AAF BREF / Brentrup et al. (2016) European SMR urea average (~24.5 GJ LHV/t urea)",
+      "description": "Natural gas feed + fuel per tonne urea"
+    },
+    {
+      "name": "ELECTRICITY_KWH_PER_T",
+      "value": 200.0,
+      "min": 10.0,
+      "max": 10000.0,
+      "unit": "kWh",
+      "source": "EC LVIC-AAF BREF (2007) SMR ammonia-urea utility average",
+      "description": "Electricity consumed per tonne product (set ~9500 for electrolytic green NH3)"
+    },
+    {
+      "name": "NH3_CO2_VENT_KG_PER_T",
+      "value": 609.0,
+      "min": 0.0,
+      "max": 1800.0,
+      "unit": "kg",
+      "source": "Carbon balance: 680 m3 CH4 -> 1,342 kg CO2 minus 733 kg captured for urea",
+      "description": "Direct CO2 vented at ammonia plant (post-capture)"
+    },
+    {
+      "name": "UREA_STEAM_CO2_KG_PER_T",
+      "value": 220.0,
+      "min": 0.0,
+      "max": 800.0,
+      "unit": "kg",
+      "source": "EC LVIC-AAF BREF urea steam raising and stripping vent",
+      "description": "Direct CO2 from urea plant utilities"
+    },
+    {
+      "name": "UREA_NH3_T_PER_T",
+      "value": 0.58,
+      "min": 0.55,
+      "max": 0.65,
+      "unit": "t",
+      "source": "Stoichiometric NH3 requirement 0.567 t/t at 98% yield",
+      "description": "Ammonia consumed per tonne granular urea"
+    },
+    {
+      "name": "N_CONTENT_FRAC",
+      "value": 0.46,
+      "min": 0.20,
+      "max": 0.82,
+      "unit": "kg",
+      "source": "Granular urea 46% N specification",
+      "description": "Nitrogen mass fraction in product"
+    },
+    {
+      "name": "FIELD_CO2_HYDROLYSIS_KG_PER_T",
+      "value": 733.33,
+      "min": 0.0,
+      "max": 800.0,
+      "unit": "kg",
+      "source": "IPCC (2006/2019) Vol. 4 Eq. 11.13: 0.20 t C/t urea * 44/12",
+      "description": "CO2 released during soil urea hydrolysis"
+    },
+    {
+      "name": "FIELD_DIRECT_N2O_KG_PER_T",
+      "value": 7.2286,
+      "min": 0.0,
+      "max": 25.0,
+      "unit": "kg",
+      "source": "IPCC (2019) Vol. 4 Ch. 11: 460 kg N * EF1(0.010) * 44/28",
+      "description": "Direct soil N2O emission per tonne urea"
+    },
+    {
+      "name": "FIELD_NH3_KG_PER_T",
+      "value": 83.7857,
+      "min": 0.0,
+      "max": 200.0,
+      "unit": "kg",
+      "source": "IPCC (2019) Vol. 4 Ch. 11: 460 kg N * FracGASF(0.15) * 17/14",
+      "description": "Soil NH3 volatilization per tonne urea"
+    },
+    {
+      "name": "FIELD_NITRATE_KG_PER_T",
+      "value": 488.9143,
+      "min": 0.0,
+      "max": 900.0,
+      "unit": "kg",
+      "source": "IPCC (2019) Vol. 4 Ch. 11: 460 kg N * FracLEACH(0.24) * 62/14",
+      "description": "Nitrate (NO3-) leached to water per tonne urea"
+    }
+  ],
+  "questions": [
+    {
+      "id": "h2_feedstock",
+      "text": "Which hydrogen/ammonia feedstock route is used?",
+      "why": "Reforming feedstock vs CCS vs electrolysis dominates factory cradle-to-gate GWP100.",
+      "type": "choice",
+      "default": {"value": "smr", "source": "EC LVIC-AAF BREF European natural gas SMR baseline"},
+      "choices": [
+        {"id": "smr", "label": "Natural gas SMR (Grey)", "hint": "680 m3 gas/t urea"},
+        {"id": "blue_ccs", "label": "SMR + CCS (Blue)", "hint": "60-90% CO2 capture"},
+        {"id": "electrolysis", "label": "Electrolysis H2 (Green)", "hint": "~9.5 MWh/t NH3"}
+      ],
+      "impact_rank": 1,
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "plant_electricity_kwh",
+      "text": "Total plant electricity consumption per tonne product?",
+      "type": "number",
+      "unit_options": ["kWh", "MWh"],
+      "default": {"value": 200.0, "unit": "kWh", "source": "EC LVIC-AAF BREF average"},
+      "valid_range": {"min": 10.0, "max": 12000.0, "soft": true},
+      "impact_rank": 2,
+      "affects": ["ELECTRICITY_KWH_PER_T"],
+      "unsure_policy": "use_default"
+    },
+    {
+      "id": "direct_process_co2",
+      "text": "Direct factory CO2 vented at the ammonia plant (post-capture)?",
+      "type": "number",
+      "unit_options": ["kg"],
+      "default": {"value": 609.0, "unit": "kg", "source": "Stoichiometric C balance post-urea capture"},
+      "valid_range": {"min": 0.0, "max": 2000.0, "soft": true},
+      "impact_rank": 3,
+      "affects": ["NH3_CO2_VENT_KG_PER_T"],
+      "unsure_policy": "use_default"
+    }
+  ],
+  "structure": {
+    "nodes": [
+      {
+        "id": "ng_supply",
+        "type": "source",
+        "name": "Natural Gas Supply (SMR Feed + Fuel)",
+        "stage": "cradle",
+        "ghg_scope": "scope_3"
+      },
+      {
+        "id": "grid_power",
+        "type": "source",
+        "name": "Electricity Grid",
+        "stage": "cradle",
+        "ghg_scope": "scope_2"
+      },
+      {
+        "id": "ammonia_plant",
+        "type": "process",
+        "name": "Ammonia Synthesis (SMR + Haber-Bosch)",
+        "stage": "gate",
+        "ghg_scope": "scope_1"
+      },
+      {
+        "id": "urea_plant",
+        "type": "process",
+        "name": "Urea Synthesis & Granulation",
+        "stage": "gate",
+        "ghg_scope": "scope_1"
+      },
+      {
+        "id": "field_app",
+        "type": "process",
+        "name": "Agricultural Field Application",
+        "stage": "grave",
+        "ghg_scope": "scope_1",
+        "include_if_scopes": ["cradle_to_grave"]
+      },
+      {
+        "id": "product_out",
+        "type": "product",
+        "name": "Granular Urea (46% N)",
+        "stage": "gate"
+      },
+      {
+        "id": "env_sink",
+        "type": "environment",
+        "name": "Environment",
+        "stage": "gate"
+      }
+    ],
+    "edges": [
+      {
+        "from": "ng_supply",
+        "to": "ammonia_plant",
+        "flow": "natural_gas",
+        "kind": "material",
+        "amount": 680.0,
+        "unit": "m3",
+        "formula": "NG_M3_PER_T",
+        "source": "EC LVIC-AAF BREF / Brentrup et al. (2016)",
+        "data_type": "calculated"
+      },
+      {
+        "from": "grid_power",
+        "to": "ammonia_plant",
+        "flow": "electricity_grid",
+        "kind": "energy",
+        "amount": 110.0,
+        "unit": "kWh",
+        "formula": "ELECTRICITY_KWH_PER_T * 0.55",
+        "source": "EC LVIC-AAF BREF (2007)",
+        "data_type": "estimated"
+      },
+      {
+        "from": "grid_power",
+        "to": "urea_plant",
+        "flow": "electricity_grid",
+        "kind": "energy",
+        "amount": 90.0,
+        "unit": "kWh",
+        "formula": "ELECTRICITY_KWH_PER_T * 0.45",
+        "source": "EC LVIC-AAF BREF (2007)",
+        "data_type": "estimated"
+      },
+      {
+        "from": "ammonia_plant",
+        "to": "urea_plant",
+        "flow": "ammonia",
+        "kind": "material",
+        "amount": 0.58,
+        "unit": "t",
+        "formula": "UREA_NH3_T_PER_T",
+        "source": "Haber-Bosch / urea stoichiometry (98% yield)",
+        "data_type": "calculated"
+      },
+      {
+        "from": "ammonia_plant",
+        "to": "env_sink",
+        "flow": "co2_fossil",
+        "kind": "emission",
+        "amount": 609.0,
+        "unit": "kg",
+        "formula": "NH3_CO2_VENT_KG_PER_T",
+        "source": "Carbon balance post-urea capture",
+        "data_type": "calculated"
+      },
+      {
+        "from": "urea_plant",
+        "to": "env_sink",
+        "flow": "co2_fossil",
+        "kind": "emission",
+        "amount": 220.0,
+        "unit": "kg",
+        "formula": "UREA_STEAM_CO2_KG_PER_T",
+        "source": "EC LVIC-AAF BREF urea utilities",
+        "data_type": "estimated"
+      },
+      {
+        "from": "urea_plant",
+        "to": "product_out",
+        "flow": "urea",
+        "kind": "material",
+        "amount": 1.0,
+        "unit": "t",
+        "source": "Functional unit output",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_gate", "gate_to_gate", "circular_recycling"]
+      },
+      {
+        "from": "urea_plant",
+        "to": "field_app",
+        "flow": "urea",
+        "kind": "material",
+        "amount": 1.0,
+        "unit": "t",
+        "source": "Delivered fertilizer to field",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_grave"]
+      },
+      {
+        "from": "field_app",
+        "to": "product_out",
+        "flow": "urea",
+        "kind": "material",
+        "amount": 1.0,
+        "unit": "t",
+        "source": "Applied fertilizer functional unit",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_grave"]
+      },
+      {
+        "from": "field_app",
+        "to": "env_sink",
+        "flow": "co2_fossil",
+        "kind": "emission",
+        "amount": 733.33,
+        "unit": "kg",
+        "formula": "FIELD_CO2_HYDROLYSIS_KG_PER_T",
+        "source": "IPCC (2006/2019) Vol. 4 Eq. 11.13",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_grave"]
+      },
+      {
+        "from": "field_app",
+        "to": "env_sink",
+        "flow": "n2o",
+        "kind": "emission",
+        "amount": 7.2286,
+        "unit": "kg",
+        "formula": "FIELD_DIRECT_N2O_KG_PER_T",
+        "source": "IPCC (2019) Vol. 4 Ch. 11 EF1=0.010",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_grave"]
+      },
+      {
+        "from": "field_app",
+        "to": "env_sink",
+        "flow": "nh3_vent",
+        "kind": "emission",
+        "amount": 83.7857,
+        "unit": "kg",
+        "formula": "FIELD_NH3_KG_PER_T",
+        "source": "IPCC (2019) Vol. 4 Ch. 11 FracGASF=0.15",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_grave"]
+      },
+      {
+        "from": "field_app",
+        "to": "env_sink",
+        "flow": "nitrate_water",
+        "kind": "emission",
+        "amount": 488.9143,
+        "unit": "kg",
+        "formula": "FIELD_NITRATE_KG_PER_T",
+        "source": "IPCC (2019) Vol. 4 Ch. 11 FracLEACH=0.24",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_grave"]
+      }
+    ]
+  },
+  "sanity_bands": [
+    {
+      "category": "climate_change",
+      "unit": "kg CO2e/t",
+      "min": 900.0,
+      "max": 7500.0,
+      "basis": "Cradle-to-gate SMR urea (~1.0-2.9 t) through cradle-to-grave (~3.2-7.5 t CO2e/t)"
+    }
+  ],
+  "advice": [
+    "Switching SMR natural gas to CCS (blue) or renewable electrolytic H2 (green) cuts factory GWP sharply — verify biogenic/DAC CO2 source before crediting green urea.",
+    "For cradle-to-grave field use, urea hydrolysis releases 733.3 kg CO2/t plus NH3 volatilization; NBPT/DCD inhibitors cut NH3 acidification and N2O."
+  ]
+}

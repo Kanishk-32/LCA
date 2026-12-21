@@ -51,3 +51,15 @@ process_heat,MJ,co2_fossil,kg,0.065,Generic natural-gas thermal heat factor
 water,m3,co2_fossil,kg,0.34,Generic municipal/industrial water supply
 wheat_flour,kg,co2_fossil,kg,0.74,Generic milled wheat flour cradle-to-gate
 cardboard_pulp,kg,co2_fossil,kg,0.40,Generic recycled paper pulp cradle-to-gate
+ammonia,kg,co2_fossil,kg,2.05,Generic SMR ammonia cradle-to-gate screening factor (EC LVIC-AAF BREF / Brentrup et al. 2016)
+nitric_acid,kg,co2_fossil,kg,0.75,Generic Ostwald HNO3 excluding N2O stack vent (EC LVIC-AAF BREF screening factor)
+nitric_acid,kg,n2o,kg,0.0025,Modern partial/secondary catalytic abatement screening average (Fertilizers Europe / IPCC)
+phosphate_rock,kg,co2_fossil,kg,0.065,Generic phosphate rock mining & beneficiation screening factor
+sulfuric_acid,kg,co2_fossil,kg,0.095,Generic sulfur burning H2SO4 plant net of steam export screening factor
+phosphoric_acid,kg,co2_fossil,kg,1.15,Generic wet-process H3PO4 per kg P2O5 screening factor
+potash_kcl,kg,co2_fossil,kg,0.28,Generic MOP/KCl mining & flotation screening factor (Fertilizers Europe range)
+lime_caco3,kg,co2_fossil,kg,0.015,Generic crushed limestone/dolomite filler screening factor
+green_hydrogen,kg,co2_fossil,kg,1.2,Low-carbon electrolytic H2 screening factor (replace with PPA electricity source)
+inhibitor_additive,kg,co2_fossil,kg,4.5,Generic specialty organic nitrogen stabilizer screening proxy
+dap_fertilizer,kg,co2_fossil,kg,1.55,Generic granular DAP (18-46-0) cradle-to-gate screening factor
+potassium_sulfate,kg,co2_fossil,kg,0.85,Generic Mannheim/brine SOP (0-0-50) screening factor

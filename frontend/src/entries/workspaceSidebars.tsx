@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { BottomWorkbench } from "../features/workspace/BottomWorkbench";
 import { LibrarySidebar } from "../features/workspace/LibrarySidebar";
 import { PropertiesSidebar } from "../features/workspace/PropertiesSidebar";
 import { type LibraryTabId, useWorkspaceStore } from "../features/workspace/workspaceStore";
@@ -40,6 +41,16 @@ function mountSidebars() {
     createRoot(propHost).render(
       <StrictMode>
         <PropertiesSidebar />
+      </StrictMode>,
+    );
+  }
+
+  const workbenchHost = document.getElementById("bottom-workbench-root");
+  if (workbenchHost && workbenchHost.dataset.reactMounted !== "1") {
+    workbenchHost.dataset.reactMounted = "1";
+    createRoot(workbenchHost).render(
+      <StrictMode>
+        <BottomWorkbench />
       </StrictMode>,
     );
   }

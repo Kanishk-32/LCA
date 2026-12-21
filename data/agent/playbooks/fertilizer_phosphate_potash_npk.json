@@ -1,0 +1,343 @@
+{
+  "id": "fertilizer_phosphate_potash_npk",
+  "version": 1,
+  "title": "Phosphate, Potash & Compound NPK Fertilizer Production",
+  "archetype_id": "chemical_and_materials",
+  "triggers": [
+    "diammonium phosphate",
+    "monoammonium phosphate",
+    "triple superphosphate",
+    "single superphosphate",
+    "phosphate fertilizer",
+    "muriate of potash",
+    "potassium sulfate",
+    "potash fertilizer",
+    "compound npk",
+    "npk blend",
+    "npk 15-15-15"
+  ],
+  "defaults": {
+    "functional_unit_amount": 1.0,
+    "functional_unit_unit": "t",
+    "functional_unit_product": "NPK 15-15-15 compound fertilizer",
+    "scope": "cradle_to_gate",
+    "method": "gwp100_ar6",
+    "headline_category": "climate_change",
+    "grid_region": "europe"
+  },
+  "default_stages": [
+    {
+      "id": "rock_and_acid",
+      "name": "Phosphate Rock, H2SO4 & H3PO4 Supply",
+      "node_type": "source",
+      "stage": "cradle",
+      "ghg_scope": "scope_3",
+      "default_flows": ["phosphoric_acid", "potash_kcl", "ammonia"],
+      "notes": "Carrier intermediates for compound P, K, and NPK formulation"
+    },
+    {
+      "id": "granulation_plant",
+      "name": "Granulation & NPK Blending Plant",
+      "node_type": "process",
+      "stage": "gate",
+      "ghg_scope": "scope_2",
+      "default_flows": ["npk_compound"],
+      "notes": "Steam granulation or dry bulk blending of nutrient carriers"
+    },
+    {
+      "id": "field_app",
+      "name": "Agricultural Field Application",
+      "node_type": "process",
+      "stage": "grave",
+      "ghg_scope": "scope_1",
+      "default_flows": ["n2o", "phosphate_water", "nitrate_water"],
+      "notes": "Optional soil emissions (cradle-to-grave only)"
+    },
+    {
+      "id": "product_out",
+      "name": "Compound Fertilizer Output",
+      "node_type": "product",
+      "stage": "gate",
+      "default_flows": ["npk_compound"],
+      "notes": "1 t formulated P, K, or NPK product"
+    },
+    {
+      "id": "env_sink",
+      "name": "Environment",
+      "node_type": "environment",
+      "stage": "gate",
+      "default_flows": ["co2_fossil", "n2o", "phosphate_water"],
+      "notes": "Biosphere air and water releases"
+    }
+  ],
+  "parameters": [
+    {
+      "name": "DAP_KG_PER_T",
+      "value": 326.087,
+      "min": 0.0,
+      "max": 1000.0,
+      "unit": "kg",
+      "source": "NPK 15-15-15 carrier balance: 150 kg P2O5 / 0.46 = 326.09 kg DAP/t",
+      "description": "DAP (18-46-0) carrier mass per tonne product"
+    },
+    {
+      "name": "MOP_KG_PER_T",
+      "value": 250.0,
+      "min": 0.0,
+      "max": 1000.0,
+      "unit": "kg",
+      "source": "NPK 15-15-15 carrier balance: 150 kg K2O / 0.60 = 250.0 kg MOP/t",
+      "description": "Potash MOP (0-0-60) carrier mass per tonne product"
+    },
+    {
+      "name": "N_CARRIER_KG_PER_T",
+      "value": 198.4877,
+      "min": 0.0,
+      "max": 1000.0,
+      "unit": "kg",
+      "source": "Remaining N after DAP: (150 - 58.70) / 0.46 = 198.49 kg urea/t",
+      "description": "Supplemental N carrier (urea) mass per tonne product"
+    },
+    {
+      "name": "FILLER_KG_PER_T",
+      "value": 225.4253,
+      "min": 0.0,
+      "max": 800.0,
+      "unit": "kg",
+      "source": "Dolomite/CaCO3 filler closing mass to 1,000 kg/t",
+      "description": "Inert limestone/dolomite filler per tonne product"
+    },
+    {
+      "name": "GRANULATION_KWH_PER_T",
+      "value": 45.0,
+      "min": 5.0,
+      "max": 250.0,
+      "unit": "kWh",
+      "source": "Fertilizers Europe compound granulation electricity average",
+      "description": "Granulation and screening electricity per tonne"
+    },
+    {
+      "name": "GRANULATION_HEAT_MJ_PER_T",
+      "value": 380.0,
+      "min": 0.0,
+      "max": 1500.0,
+      "unit": "MJ",
+      "source": "Rotary dryer steam/heat screening average",
+      "description": "Thermal drying energy per tonne"
+    },
+    {
+      "name": "FIELD_P_RUNOFF_KG_PER_T",
+      "value": 1.5053,
+      "min": 0.0,
+      "max": 20.0,
+      "unit": "kg",
+      "source": "150 kg P2O5 * 0.015 runoff * (95/142)",
+      "description": "Phosphate runoff to freshwater per tonne"
+    }
+  ],
+  "questions": [
+    {
+      "id": "plant_electricity_kwh",
+      "text": "Granulation / blending electricity per tonne product?",
+      "type": "number",
+      "unit_options": ["kWh", "MWh"],
+      "default": {"value": 45.0, "unit": "kWh", "source": "Fertilizers Europe compound granulation"},
+      "valid_range": {"min": 5.0, "max": 300.0, "soft": true},
+      "impact_rank": 2,
+      "affects": ["GRANULATION_KWH_PER_T"],
+      "unsure_policy": "use_default"
+    }
+  ],
+  "structure": {
+    "nodes": [
+      {
+        "id": "dap_supply",
+        "type": "source",
+        "name": "Phosphate Carrier (DAP 18-46-0)",
+        "stage": "cradle",
+        "ghg_scope": "scope_3"
+      },
+      {
+        "id": "mop_supply",
+        "type": "source",
+        "name": "Potash Carrier (MOP / KCl 0-0-60)",
+        "stage": "cradle",
+        "ghg_scope": "scope_3"
+      },
+      {
+        "id": "n_supply",
+        "type": "source",
+        "name": "Nitrogen Carrier (Ammonia / Urea)",
+        "stage": "cradle",
+        "ghg_scope": "scope_3"
+      },
+      {
+        "id": "filler_supply",
+        "type": "source",
+        "name": "Dolomite / CaCO3 Filler",
+        "stage": "cradle",
+        "ghg_scope": "scope_3"
+      },
+      {
+        "id": "utility_supply",
+        "type": "source",
+        "name": "Granulation Electricity & Heat",
+        "stage": "cradle",
+        "ghg_scope": "scope_2"
+      },
+      {
+        "id": "granulation_plant",
+        "type": "process",
+        "name": "Granulation & NPK Blending",
+        "stage": "gate",
+        "ghg_scope": "scope_2"
+      },
+      {
+        "id": "field_app",
+        "type": "process",
+        "name": "Agricultural Field Application",
+        "stage": "grave",
+        "ghg_scope": "scope_1",
+        "include_if_scopes": ["cradle_to_grave"]
+      },
+      {
+        "id": "product_out",
+        "type": "product",
+        "name": "Compound NPK Fertilizer",
+        "stage": "gate"
+      },
+      {
+        "id": "env_sink",
+        "type": "environment",
+        "name": "Environment",
+        "stage": "gate"
+      }
+    ],
+    "edges": [
+      {
+        "from": "dap_supply",
+        "to": "granulation_plant",
+        "flow": "dap_fertilizer",
+        "kind": "material",
+        "amount": 326.087,
+        "unit": "kg",
+        "formula": "DAP_KG_PER_T",
+        "source": "NPK 15-15-15 carrier mass balance",
+        "data_type": "calculated"
+      },
+      {
+        "from": "mop_supply",
+        "to": "granulation_plant",
+        "flow": "potash_kcl",
+        "kind": "material",
+        "amount": 250.0,
+        "unit": "kg",
+        "formula": "MOP_KG_PER_T",
+        "source": "NPK 15-15-15 carrier mass balance",
+        "data_type": "calculated"
+      },
+      {
+        "from": "n_supply",
+        "to": "granulation_plant",
+        "flow": "ammonia",
+        "kind": "material",
+        "amount": 115.12,
+        "unit": "kg",
+        "formula": "N_CARRIER_KG_PER_T * 0.58",
+        "source": "NH3 equivalent of supplemental N carrier",
+        "data_type": "calculated"
+      },
+      {
+        "from": "filler_supply",
+        "to": "granulation_plant",
+        "flow": "lime_caco3",
+        "kind": "material",
+        "amount": 225.4253,
+        "unit": "kg",
+        "formula": "FILLER_KG_PER_T",
+        "source": "Mass closure to 1,000 kg/t",
+        "data_type": "calculated"
+      },
+      {
+        "from": "utility_supply",
+        "to": "granulation_plant",
+        "flow": "electricity_grid",
+        "kind": "energy",
+        "amount": 45.0,
+        "unit": "kWh",
+        "formula": "GRANULATION_KWH_PER_T",
+        "source": "Fertilizers Europe granulation average",
+        "data_type": "estimated"
+      },
+      {
+        "from": "utility_supply",
+        "to": "granulation_plant",
+        "flow": "thermal_energy",
+        "kind": "energy",
+        "amount": 380.0,
+        "unit": "MJ",
+        "formula": "GRANULATION_HEAT_MJ_PER_T",
+        "source": "Rotary dryer thermal average",
+        "data_type": "estimated"
+      },
+      {
+        "from": "granulation_plant",
+        "to": "product_out",
+        "flow": "npk_compound",
+        "kind": "material",
+        "amount": 1000.0,
+        "unit": "kg",
+        "source": "Functional unit 1 t compound NPK",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_gate", "gate_to_gate", "circular_recycling"]
+      },
+      {
+        "from": "granulation_plant",
+        "to": "field_app",
+        "flow": "npk_compound",
+        "kind": "material",
+        "amount": 1000.0,
+        "unit": "kg",
+        "source": "Delivered NPK product",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_grave"]
+      },
+      {
+        "from": "field_app",
+        "to": "product_out",
+        "flow": "npk_compound",
+        "kind": "material",
+        "amount": 1000.0,
+        "unit": "kg",
+        "source": "Applied NPK functional unit",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_grave"]
+      },
+      {
+        "from": "field_app",
+        "to": "env_sink",
+        "flow": "phosphate_water",
+        "kind": "emission",
+        "amount": 1.5053,
+        "unit": "kg",
+        "formula": "FIELD_P_RUNOFF_KG_PER_T",
+        "source": "Phosphate soil runoff screening default (1.5%)",
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_grave"]
+      }
+    ]
+  },
+  "sanity_bands": [
+    {
+      "category": "climate_change",
+      "unit": "kg CO2e/t",
+      "min": 250.0,
+      "max": 4600.0,
+      "basis": "MOP (0.25-0.9 t) through DAP/NPK cradle-to-grave (~4.6 t CO2e/t)"
+    }
+  ],
+  "advice": [
+    "Dry bulk blending avoids rotary-dryer steam loads compared to chemical steam granulation.",
+    "Track phosphate_water runoff alongside GWP100 to prevent eutrophication blind spots."
+  ]
+}
