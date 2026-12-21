@@ -134,13 +134,22 @@ def default_grid_factor() -> "GridFactor":
     return factors[_data_default_region(factors)]
 
 
+_GRID_FACTORS_CACHE: dict[tuple[str, int, int], dict[str, "GridFactor"]] = {}
+
+
 def load_grid_factors(data_dir: Optional[Path] = None) -> dict[str, GridFactor]:
     """Load regional grid emission factors from data/starter/grid_factors.csv."""
     root = get_data_dir(data_dir)
     csv_path = root / "starter" / "grid_factors.csv"
-    factors: dict[str, GridFactor] = {}
     if not csv_path.exists():
-        return factors
+        return {}
+    st = csv_path.stat()
+    sig = (str(csv_path), st.st_mtime_ns, st.st_size)
+    cached = _GRID_FACTORS_CACHE.get(sig)
+    if cached is not None:
+        return dict(cached)
+
+    factors: dict[str, GridFactor] = {}
     with csv_path.open("r", encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
             region = row["region"].strip()
@@ -161,7 +170,8 @@ def load_grid_factors(data_dir: Optional[Path] = None) -> dict[str, GridFactor]:
                 emission_factors=emission_factors,
                 boundary=(row.get("boundary") or None),
             )
-    return factors
+    _GRID_FACTORS_CACHE[sig] = factors
+    return dict(factors)
 
 
 def grid_factor_for_region(region: str) -> GridFactor:
