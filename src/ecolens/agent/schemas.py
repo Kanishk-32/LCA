@@ -120,6 +120,7 @@ class PlaybookParameter(BaseModel):
     max: Optional[float] = None
     unit: str = ""
     source: str = Field(..., min_length=1)
+    data_status: Optional[Literal["derived", "assumption", "literature"]] = None
     description: str = ""
 
 

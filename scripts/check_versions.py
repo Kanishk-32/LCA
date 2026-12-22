@@ -1,4 +1,4 @@
-"""Check that declared application versions agree across Python, CFF, npm, and config defaults.
+"""Check that declared application versions agree across Python, CFF, npm, config defaults, and git tag.
 
 Usage:
     python scripts/check_versions.py [--root .]
@@ -10,10 +10,29 @@ import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 from typing import Optional
 
 _ROOT = Path(__file__).resolve().parents[1]
+
+
+def latest_git_tag(root: Path = _ROOT) -> Optional[str]:
+    """Return the newest v* git tag (read-only), or None if git/tags are unavailable."""
+    try:
+        proc = subprocess.run(
+            ["git", "describe", "--tags", "--match", "v*", "--abbrev=0"],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    if proc.returncode != 0:
+        return None
+    tag = proc.stdout.strip()
+    return tag if tag else None
 
 
 def collect_versions(root: Path = _ROOT) -> dict[str, str]:
@@ -51,7 +70,7 @@ def collect_versions(root: Path = _ROOT) -> dict[str, str]:
     return versions
 
 
-def check_versions(root: Path = _ROOT) -> tuple[bool, dict[str, str], str]:
+def check_versions(root: Path = _ROOT, *, check_tag: bool = True) -> tuple[bool, dict[str, str], str]:
     versions = collect_versions(root)
     unique = {v for v in versions.values() if v}
     missing = [k for k, v in versions.items() if not v]
@@ -59,18 +78,31 @@ def check_versions(root: Path = _ROOT) -> tuple[bool, dict[str, str], str]:
         return False, versions, f"Missing version in: {', '.join(missing)}"
     if len(unique) != 1:
         return False, versions, f"Version mismatch detected: {versions}"
-    return True, versions, next(iter(unique))
+    declared = next(iter(unique))
+    if check_tag:
+        tag = latest_git_tag(root)
+        if tag is not None:
+            norm_tag = tag.lstrip("v")
+            if norm_tag != declared:
+                return (
+                    False,
+                    versions,
+                    f"Version mismatch against newest git tag: files declare '{declared}', tag is '{tag}'",
+                )
+    return True, versions, declared
 
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Verify consistent EcoLens versions across repo manifests.")
     parser.add_argument("--root", type=Path, default=_ROOT, help="Repository root path.")
     args = parser.parse_args(argv)
-    ok, versions, msg = check_versions(args.root)
+    ok, versions, msg = check_versions(args.root, check_tag=True)
     if not ok:
         print(f"ERROR: {msg}", file=sys.stderr)
         return 1
-    print(f"OK: all {len(versions)} tracked version declarations match '{msg}'.")
+    tag = latest_git_tag(args.root)
+    tag_note = f" (matches git tag '{tag}')" if tag is not None else " (note: no git tags found; tag check skipped)"
+    print(f"OK: all {len(versions)} tracked version declarations match '{msg}'{tag_note}.")
     return 0
 
 

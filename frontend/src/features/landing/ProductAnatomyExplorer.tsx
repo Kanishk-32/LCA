@@ -629,6 +629,8 @@ export function ProductAnatomyExplorer() {
             <motion.img
               key={domain.image}
               src={domain.image}
+              srcSet={`${domain.image.replace(/\.jpg$/, "-640.jpg")} 640w, ${domain.image} 1280w`}
+              sizes="(max-width: 1024px) 100vw, 60vw"
               alt={domain.imageAlt}
               initial={reduced ? false : { opacity: 0.45, scale: 1.02 }}
               animate={{ opacity: 1, scale: 1 }}

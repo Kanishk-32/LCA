@@ -9,6 +9,7 @@ from ecolens.agent.bom import match_bom_recipe
 from ecolens.config import default_scope_id
 from ecolens.agent.loader import load_archetypes, load_playbooks
 from ecolens.agent.schemas import ArchetypeSpec, DataMode, FunctionalUnitDraft, PlaybookSpec
+from ecolens.engine.fertilizer_physics import resolve_climate_zone, resolve_fertilizer_form
 
 _NO_DB_PATTERNS = (
     "no database",
@@ -87,6 +88,9 @@ class FertilizerProfile(BaseModel):
     fu_basis: str = "product_mass"  # "product_mass" | "nutrient_N" | "nutrient_P2O5" | "nutrient_K2O" | "hectare"
     inhibitor_mode: str = "none"  # "none" | "nbpt_urease" | "dcd_nitrification" | "double_inhibitor"
     climate_zone: str = "temperate_default"  # "wet" | "dry" | "temperate_default"
+    # IPCC (2019) FracGASF form key for field emissions; None when the prompt/route leaves the
+    # applied N form genuinely ambiguous (e.g. compound NPK with a solver-chosen carrier).
+    fertilizer_form: Optional[str] = None  # "urea" | "ammonium_nitrate" | "nitrate" | "ammonium" | "organic"
 
 
 class IntentResult(BaseModel):
@@ -227,6 +231,51 @@ def _detect_scope(prompt_low: str, default_scope: str) -> str:
     return default_scope
 
 
+def fertilizer_profile_from_prompt(prompt: str) -> Optional[FertilizerProfile]:
+    """Parse just the agronomic fertilizer metadata (route, grade, form, climate) from a prompt.
+
+    Exposed so the resolver can rebuild the field-emission context for a stored session without
+    re-running full intent classification.
+    """
+    return _extract_fertilizer_profile(sanitize_prompt_text(prompt).lower())
+
+
+def _detect_fertilizer_form(prompt_low: str, route: str) -> Optional[str]:
+    """Return the canonical IPCC FracGASF form key, or None when the applied N form is ambiguous.
+
+    The form drives the field-emission volatilization fraction (urea 0.15, AN/CAN 0.05,
+    ammonium 0.08, nitrate 0.01, organic 0.21), so it is only asserted when the prompt names it
+    or the route pins a single form; compound NPK and ammonia routes stay unset rather than
+    inheriting "urea" by accident.
+    """
+    has_urea_token = bool(re.search(r"\burea\b", prompt_low))
+    has_an_token = bool(re.search(r"\b(?:ammonium|calcium ammonium) nitrate\b", prompt_low))
+    if route == "N3_UAN" or (has_urea_token and has_an_token):
+        # UAN is a urea/AN blend with no single IPCC FracGASF category; leave it unset instead of
+        # reporting whichever token happened to be listed first.
+        return None
+    token_forms = (
+        (r"\burea\b", "urea"),
+        (r"\bammonium nitrate\b", "ammonium_nitrate"),
+        (r"\bcalcium ammonium nitrate\b", "ammonium_nitrate"),
+        (r"\bammonium\b", "ammonium"),
+        (r"\bnitrate\b", "nitrate"),
+        (r"\bdigestate\b|\bcompost\b|\bmanure\b|\bstruvite\b|\bbiofertilizer\b", "organic"),
+    )
+    for pattern, form in token_forms:
+        if re.search(pattern, prompt_low):
+            return resolve_fertilizer_form(form)
+    # Route fallback only where the route pins one applied-N form; compound NPK stays unset
+    # instead of inheriting a misleading FracGASF.
+    route_forms = {
+        "N1_UREA": "urea",
+        "N2_AN_CAN": "ammonium_nitrate",
+        "BIO_ORGANIC": "organic",
+    }
+    form = route_forms.get(route)
+    return resolve_fertilizer_form(form) if form is not None else None
+
+
 def _extract_fertilizer_profile(prompt_low: str) -> Optional[FertilizerProfile]:
     fert_tokens = (
         "fertilizer",
@@ -322,7 +371,9 @@ def _extract_fertilizer_profile(prompt_low: str) -> Optional[FertilizerProfile]:
         npk_grade=npk_grade,
         fu_basis=fu_basis,
         inhibitor_mode=inhibitor_mode,
-        climate_zone=climate_zone,
+        # Canonical keys only: the strict resolver raises instead of falling back silently.
+        climate_zone=resolve_climate_zone(climate_zone),
+        fertilizer_form=_detect_fertilizer_form(prompt_low, route),
     )
 
 

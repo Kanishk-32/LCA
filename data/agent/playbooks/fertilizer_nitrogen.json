@@ -56,7 +56,7 @@
       "id": "field_application",
       "name": "Agricultural Field Application",
       "node_type": "process",
-      "stage": "grave",
+      "stage": "use",
       "ghg_scope": "scope_1",
       "default_flows": ["co2_fossil", "n2o", "nh3_vent", "nitrate_water"],
       "notes": "IPCC (2019) Vol. 4 Ch. 11 soil emissions and urea CO2 hydrolysis (cradle-to-grave only)"
@@ -86,6 +86,7 @@
       "max": 1200.0,
       "unit": "m3",
       "source": "EC LVIC-AAF BREF / Brentrup et al. (2016) European SMR urea average (~24.5 GJ LHV/t urea)",
+      "data_status": "literature",
       "description": "Natural gas feed + fuel per tonne urea"
     },
     {
@@ -95,6 +96,7 @@
       "max": 10000.0,
       "unit": "kWh",
       "source": "EC LVIC-AAF BREF (2007) SMR ammonia-urea utility average",
+      "data_status": "literature",
       "description": "Electricity consumed per tonne product (set ~9500 for electrolytic green NH3)"
     },
     {
@@ -104,6 +106,7 @@
       "max": 1800.0,
       "unit": "kg",
       "source": "Carbon balance: 680 m3 CH4 -> 1,342 kg CO2 minus 733 kg captured for urea",
+      "data_status": "derived",
       "description": "Direct CO2 vented at ammonia plant (post-capture)"
     },
     {
@@ -113,6 +116,7 @@
       "max": 800.0,
       "unit": "kg",
       "source": "EC LVIC-AAF BREF urea steam raising and stripping vent",
+      "data_status": "literature",
       "description": "Direct CO2 from urea plant utilities"
     },
     {
@@ -121,7 +125,8 @@
       "min": 0.55,
       "max": 0.65,
       "unit": "t",
-      "source": "Stoichiometric NH3 requirement 0.567 t/t at 98% yield",
+      "source": "Stoichiometric NH3 requirement 0.567 t/t (34.062/60.056) at 98.5% urea yield",
+      "data_status": "derived",
       "description": "Ammonia consumed per tonne granular urea"
     },
     {
@@ -130,7 +135,8 @@
       "min": 0.20,
       "max": 0.82,
       "unit": "kg",
-      "source": "Granular urea 46% N specification",
+      "source": "Granular urea 46% N specification (46-0-0)",
+      "data_status": "literature",
       "description": "Nitrogen mass fraction in product"
     },
     {
@@ -140,33 +146,57 @@
       "max": 800.0,
       "unit": "kg",
       "source": "IPCC (2006/2019) Vol. 4 Eq. 11.13: 0.20 t C/t urea * 44/12",
+      "data_status": "derived",
       "description": "CO2 released during soil urea hydrolysis"
     },
     {
       "name": "FIELD_DIRECT_N2O_KG_PER_T",
-      "value": 7.2286,
+      "value": 7.2264,
       "min": 0.0,
       "max": 25.0,
       "unit": "kg",
-      "source": "IPCC (2019) Vol. 4 Ch. 11: 460 kg N * EF1(0.010) * 44/28",
+      "source": "IPCC (2019) Vol. 4 Ch. 11: 460 kg N * EF1(0.010) * 44.009/28.014",
+      "data_status": "derived",
       "description": "Direct soil N2O emission per tonne urea"
     },
     {
+      "name": "FIELD_N2O_INDIRECT_VOL_KG_PER_T",
+      "value": 1.084,
+      "min": 0.0,
+      "max": 10.0,
+      "unit": "kg",
+      "source": "IPCC (2019) Vol. 4 Ch. 11: 460 kg N * FracGASF(0.15) * EF4(0.010) * 44.009/28.014",
+      "data_status": "derived",
+      "description": "Indirect N2O from volatilized NH3-N and NOx-N per tonne urea"
+    },
+    {
+      "name": "FIELD_N2O_INDIRECT_LEACH_KG_PER_T",
+      "value": 1.9078,
+      "min": 0.0,
+      "max": 10.0,
+      "unit": "kg",
+      "source": "IPCC (2019) Vol. 4 Ch. 11: 460 kg N * FracLEACH(0.24) * EF5(0.011) * 44.009/28.014",
+      "data_status": "derived",
+      "description": "Indirect N2O from leached NO3-N per tonne urea"
+    },
+    {
       "name": "FIELD_NH3_KG_PER_T",
-      "value": 83.7857,
+      "value": 83.8966,
       "min": 0.0,
       "max": 200.0,
       "unit": "kg",
-      "source": "IPCC (2019) Vol. 4 Ch. 11: 460 kg N * FracGASF(0.15) * 17/14",
+      "source": "IPCC (2019) Vol. 4 Ch. 11: 460 kg N * FracGASF(0.15) * 17.031/14.007",
+      "data_status": "derived",
       "description": "Soil NH3 volatilization per tonne urea"
     },
     {
       "name": "FIELD_NITRATE_KG_PER_T",
-      "value": 488.9143,
+      "value": 488.7015,
       "min": 0.0,
       "max": 900.0,
       "unit": "kg",
-      "source": "IPCC (2019) Vol. 4 Ch. 11: 460 kg N * FracLEACH(0.24) * 62/14",
+      "source": "IPCC (2019) Vol. 4 Ch. 11: 460 kg N * FracLEACH(0.24) * 62.004/14.007",
+      "data_status": "derived",
       "description": "Nitrate (NO3-) leached to water per tonne urea"
     }
   ],
@@ -242,7 +272,7 @@
         "id": "field_app",
         "type": "process",
         "name": "Agricultural Field Application",
-        "stage": "grave",
+        "stage": "use",
         "ghg_scope": "scope_1",
         "include_if_scopes": ["cradle_to_grave"]
       },
@@ -376,10 +406,10 @@
         "to": "env_sink",
         "flow": "n2o",
         "kind": "emission",
-        "amount": 7.2286,
+        "amount": 10.2182,
         "unit": "kg",
-        "formula": "FIELD_DIRECT_N2O_KG_PER_T",
-        "source": "IPCC (2019) Vol. 4 Ch. 11 EF1=0.010",
+        "formula": "FIELD_DIRECT_N2O_KG_PER_T + FIELD_N2O_INDIRECT_VOL_KG_PER_T + FIELD_N2O_INDIRECT_LEACH_KG_PER_T",
+        "source": "IPCC (2019) Vol. 4 Ch. 11: direct EF1 + indirect EF4 (volatilization) + indirect EF5 (leaching)",
         "data_type": "calculated",
         "include_if_scopes": ["cradle_to_grave"]
       },
@@ -388,7 +418,7 @@
         "to": "env_sink",
         "flow": "nh3_vent",
         "kind": "emission",
-        "amount": 83.7857,
+        "amount": 83.8966,
         "unit": "kg",
         "formula": "FIELD_NH3_KG_PER_T",
         "source": "IPCC (2019) Vol. 4 Ch. 11 FracGASF=0.15",
@@ -400,7 +430,7 @@
         "to": "env_sink",
         "flow": "nitrate_water",
         "kind": "emission",
-        "amount": 488.9143,
+        "amount": 488.7015,
         "unit": "kg",
         "formula": "FIELD_NITRATE_KG_PER_T",
         "source": "IPCC (2019) Vol. 4 Ch. 11 FracLEACH=0.24",

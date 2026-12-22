@@ -42,6 +42,26 @@ export default defineConfig({
         entryFileNames: "assets/[name].js",
         chunkFileNames: "assets/[name]-[hash].js",
         assetFileNames: "assets/[name][extname]",
+        manualChunks(id) {
+          if (id.includes("node_modules")) {
+            if (id.includes("recharts") || id.includes("d3-")) {
+              return "vendor-charts";
+            }
+            if (
+              id.includes("/react/") ||
+              id.includes("/react-dom/") ||
+              id.includes("/scheduler/") ||
+              id.includes("lucide-react") ||
+              id.includes("framer-motion") ||
+              id.includes("/motion/") ||
+              id.includes("motion-dom") ||
+              id.includes("motion-utils")
+            ) {
+              return "vendor-ui";
+            }
+          }
+          return undefined;
+        },
       },
     },
   },

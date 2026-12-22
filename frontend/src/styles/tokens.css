@@ -23,6 +23,37 @@
   outline-offset: 2px;
 }
 
+/* Comfortable mobile tap targets (>= 48px) with clear spacing on narrow touch screens */
+@media (max-width: 640px) {
+  header a,
+  header button,
+  footer a,
+  .skip-link,
+  #workspace-dock button,
+  #workspace-dock a,
+  #use-case-reel button,
+  #use-case-reel a,
+  #product-anatomy button,
+  #product-anatomy [role="tab"],
+  #landing-agent-input,
+  #btn-landing-agent {
+    min-height: 48px;
+    min-width: 48px;
+  }
+
+  header nav a,
+  footer ul {
+    gap: 0.5rem;
+  }
+
+  footer ul li a {
+    display: inline-flex;
+    align-items: center;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+}
+
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, :root:not([data-theme="light"]), :root:not([data-theme="light"]) *));
 
 @theme {
