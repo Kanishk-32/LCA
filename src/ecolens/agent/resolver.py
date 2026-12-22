@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from ecolens.agent.bom import match_bom_recipe
 from ecolens.agent.calc import convert_agent_unit
 from ecolens.agent.dbmatch import rank_db_candidates
+from ecolens.agent.intent import fertilizer_profile_from_prompt
 from ecolens.agent.schemas import (
     AgentSession,
     Answer,
@@ -20,6 +21,23 @@ from ecolens.agent.schemas import (
     ResolvedFlow,
 )
 from ecolens.databases import DatabaseStore
+from ecolens.engine.fertilizer_physics import (
+    UREA_N_FRACTION,
+    field_emission_parameters,
+)
+
+
+# Applied-N form each fertilizer playbook models. The form is pinned per playbook rather than
+# taken from the prompt: `fertilizer_nitrogen` always models a urea product, so an AN prompt that
+# lands on it must not inherit AN's lower FracGASF.
+_FERTILIZER_FIELD_BASIS: dict[str, str] = {
+    "fertilizer_nitrogen": "urea",
+    "fertilizer_phosphate_potash_npk": "npk",
+    "fertilizer_organic_bio": "organic",
+}
+_FERTILIZER_FIELD_SOURCE = (
+    "IPCC (2019) stoichiometry Vol. 4 Ch. 11 via ecolens.engine.fertilizer_physics"
+)
 
 
 class ResolutionOutcome(BaseModel):
@@ -228,6 +246,52 @@ def _apply_numeric_answer(
             sources[target] = src_tag
 
 
+def _apply_fertilizer_field_physics(
+    params: dict[str, float],
+    sources: dict[str, tuple[str, str]],
+    session: AgentSession,
+    playbook: PlaybookSpec,
+    scope: str,
+) -> None:
+    """Overwrite the playbook's declared field-emission parameters with physics-module values.
+
+    The playbook JSON carries documented defaults and the structure of the field stage; the
+    numbers come from the IPCC calculation so a diagram cannot carry hand-copied values that have
+    drifted from ``fertilizer_physics``. Only cradle-to-grave runs have a field stage, and only
+    parameter names the playbook declares are overwritten.
+    """
+    kind = _FERTILIZER_FIELD_BASIS.get(playbook.id)
+    if kind is None or scope != "cradle_to_grave":
+        return
+
+    profile = fertilizer_profile_from_prompt(session.prompt)
+    product_kg = 1000.0
+    n_kg = p_kg = urea_kg = 0.0
+    form = "urea"
+    if kind == "urea":
+        n_kg = float(params.get("N_CONTENT_FRAC", UREA_N_FRACTION)) * product_kg
+        urea_kg = product_kg
+    elif kind == "organic":
+        form = "organic"
+        n_kg = float(params.get("DIGESTATE_N_KG_PER_T", 20.0))
+    else:  # compound NPK: nutrient content of the modelled grade (15-15-15 by default)
+        n_kg = float(params.get("PRODUCT_N_CONTENT_FRAC", 0.15)) * product_kg
+        p_kg = float(params.get("PRODUCT_P2O5_CONTENT_FRAC", 0.15)) * product_kg
+
+    values = field_emission_parameters(
+        n_applied_kg=n_kg,
+        p2o5_applied_kg=p_kg,
+        urea_applied_kg=urea_kg,
+        climate_zone=profile.climate_zone if profile is not None else "temperate_default",
+        fertilizer_form=form,
+        inhibitor_mode=profile.inhibitor_mode if profile is not None else "none",
+    )
+    for name, value in values.items():
+        if name in params:
+            params[name] = round(float(value), 6)
+            sources[name] = (_FERTILIZER_FIELD_SOURCE, "calculated")
+
+
 def resolve_session_parameters(
     session: AgentSession,
     archetype: ArchetypeSpec,
@@ -373,6 +437,11 @@ def resolve_session_parameters(
                 continue
             params[key] = value
             sources[key] = recipe_src
+
+    # 1e. Fertilizer field emissions are recomputed from the physics module, so the playbook's
+    #     static field parameters are templates, not the operative numbers.
+    if playbook is not None:
+        _apply_fertilizer_field_physics(params, sources, session, playbook, boundary_scope)
 
     # 2. Optional Database Candidate lookup (ONLY when data_mode != "no_database")
     selected_db: Optional[DbCandidate] = None

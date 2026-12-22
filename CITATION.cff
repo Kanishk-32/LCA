@@ -8,8 +8,8 @@ authors:
 repository-code: "https://github.com/Kanishk-32/LCA"
 url: "https://lca-gilt.vercel.app/"
 license: Apache-2.0
-version: "2.0.2"
-date-released: "2026-12-18"
+version: "2.1.0"
+date-released: "2026-12-18" # TODO owner: set date-released at release
 # TODO: add Zenodo DOI (`doi: ...` and `identifiers:`) after enabling GitHub-Zenodo archival on a release tag.
 keywords:
   - life cycle assessment

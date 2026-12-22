@@ -44,7 +44,7 @@
       "id": "field_spreading",
       "name": "Field Spreading & Soil Release",
       "node_type": "process",
-      "stage": "grave",
+      "stage": "use",
       "ghg_scope": "scope_1",
       "default_flows": ["n2o", "nh3_vent", "ch4_fossil"],
       "notes": "Field nutrient release (optional mineral substitution credit)"
@@ -73,7 +73,8 @@
       "min": 5.0,
       "max": 200.0,
       "unit": "kWh",
-      "source": "Covered digestate dewatering & screening screening average",
+      "source": "TODO owner: covered digestate dewatering/screening electricity has no published source in docs/citation_audit.md or paper/paper.bib",
+      "data_status": "literature",
       "description": "Electricity consumed per tonne stabilized digestate"
     },
     {
@@ -82,25 +83,58 @@
       "min": 0.0,
       "max": 15.0,
       "unit": "kg",
-      "source": "Covered storage fugitive CH4 screening factor",
+      "source": "TODO owner: covered-storage fugitive CH4 has no published source in docs/citation_audit.md or paper/paper.bib (screening assumption)",
+      "data_status": "assumption",
       "description": "Residual methane leakage during stabilization/storage"
     },
     {
-      "name": "FIELD_N2O_KG_PER_T",
-      "value": 0.3143,
+      "name": "DIGESTATE_N_KG_PER_T",
+      "value": 20.0,
+      "min": 0.0,
+      "max": 100.0,
+      "unit": "kg",
+      "source": "TODO owner: plant-available N per tonne digestate is an assumption; replace with a digestate analysis",
+      "data_status": "assumption",
+      "description": "Applied nitrogen per tonne digestate driving all field emissions"
+    },
+    {
+      "name": "FIELD_DIRECT_N2O_KG_PER_T",
+      "value": 0.3142,
       "min": 0.0,
       "max": 5.0,
       "unit": "kg",
-      "source": "IPCC (2019) Tier 1: ~20 kg N/t digestate * 0.010 * 44/28",
+      "source": "IPCC (2019) Tier 1: DIGESTATE_N_KG_PER_T * EF1(0.010) * 44.009/28.014",
+      "data_status": "derived",
       "description": "Direct soil N2O emission per tonne digestate"
     },
     {
+      "name": "FIELD_N2O_INDIRECT_VOL_KG_PER_T",
+      "value": 0.066,
+      "min": 0.0,
+      "max": 5.0,
+      "unit": "kg",
+      "source": "IPCC (2019): DIGESTATE_N_KG_PER_T * FracGASF(0.21) * EF4(0.010) * 44.009/28.014",
+      "data_status": "derived",
+      "description": "Indirect N2O from volatilized NH3-N per tonne digestate"
+    },
+    {
+      "name": "FIELD_N2O_INDIRECT_LEACH_KG_PER_T",
+      "value": 0.0829,
+      "min": 0.0,
+      "max": 5.0,
+      "unit": "kg",
+      "source": "IPCC (2019): DIGESTATE_N_KG_PER_T * FracLEACH(0.24) * EF5(0.011) * 44.009/28.014",
+      "data_status": "derived",
+      "description": "Indirect N2O from leached NO3-N per tonne digestate"
+    },
+    {
       "name": "FIELD_NH3_KG_PER_T",
-      "value": 5.1,
+      "value": 5.1067,
       "min": 0.0,
       "max": 25.0,
       "unit": "kg",
-      "source": "IPCC (2019) FracGASF_organic=0.21: 20 kg N * 0.21 * 17/14",
+      "source": "IPCC (2019) FracGASF_organic=0.21: DIGESTATE_N_KG_PER_T * 0.21 * 17.031/14.007",
+      "data_status": "derived",
       "description": "Soil NH3 volatilization per tonne digestate"
     }
   ],
@@ -137,7 +171,7 @@
         "id": "field_spreading",
         "type": "process",
         "name": "Field Spreading & Soil Cycling",
-        "stage": "grave",
+        "stage": "use",
         "ghg_scope": "scope_1",
         "include_if_scopes": ["cradle_to_grave"]
       },
@@ -215,10 +249,10 @@
         "to": "env_sink",
         "flow": "n2o",
         "kind": "emission",
-        "amount": 0.3143,
+        "amount": 0.4631,
         "unit": "kg",
-        "formula": "FIELD_N2O_KG_PER_T",
-        "source": "IPCC (2019) Tier 1 soil N2O",
+        "formula": "FIELD_DIRECT_N2O_KG_PER_T + FIELD_N2O_INDIRECT_VOL_KG_PER_T + FIELD_N2O_INDIRECT_LEACH_KG_PER_T",
+        "source": "IPCC (2019) Vol. 4 Ch. 11: direct EF1 + indirect EF4 (volatilization) + indirect EF5 (leaching)",
         "data_type": "calculated",
         "include_if_scopes": ["cradle_to_grave"]
       },
@@ -227,10 +261,10 @@
         "to": "env_sink",
         "flow": "nh3_vent",
         "kind": "emission",
-        "amount": 5.1,
+        "amount": 5.1067,
         "unit": "kg",
         "formula": "FIELD_NH3_KG_PER_T",
-        "source": "IPCC (2019) FracGASF=0.21",
+        "source": "IPCC (2019) FracGASF=0.21 x 17.031/14.007",
         "data_type": "calculated",
         "include_if_scopes": ["cradle_to_grave"]
       }

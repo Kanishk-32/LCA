@@ -48,7 +48,7 @@
       "id": "field_app",
       "name": "Agricultural Field Application",
       "node_type": "process",
-      "stage": "grave",
+      "stage": "use",
       "ghg_scope": "scope_1",
       "default_flows": ["n2o", "phosphate_water", "nitrate_water"],
       "notes": "Optional soil emissions (cradle-to-grave only)"
@@ -78,6 +78,7 @@
       "max": 1000.0,
       "unit": "kg",
       "source": "NPK 15-15-15 carrier balance: 150 kg P2O5 / 0.46 = 326.09 kg DAP/t",
+      "data_status": "derived",
       "description": "DAP (18-46-0) carrier mass per tonne product"
     },
     {
@@ -87,6 +88,7 @@
       "max": 1000.0,
       "unit": "kg",
       "source": "NPK 15-15-15 carrier balance: 150 kg K2O / 0.60 = 250.0 kg MOP/t",
+      "data_status": "derived",
       "description": "Potash MOP (0-0-60) carrier mass per tonne product"
     },
     {
@@ -96,6 +98,7 @@
       "max": 1000.0,
       "unit": "kg",
       "source": "Remaining N after DAP: (150 - 58.70) / 0.46 = 198.49 kg urea/t",
+      "data_status": "derived",
       "description": "Supplemental N carrier (urea) mass per tonne product"
     },
     {
@@ -105,6 +108,7 @@
       "max": 800.0,
       "unit": "kg",
       "source": "Dolomite/CaCO3 filler closing mass to 1,000 kg/t",
+      "data_status": "derived",
       "description": "Inert limestone/dolomite filler per tonne product"
     },
     {
@@ -114,6 +118,7 @@
       "max": 250.0,
       "unit": "kWh",
       "source": "Fertilizers Europe compound granulation electricity average",
+      "data_status": "literature",
       "description": "Granulation and screening electricity per tonne"
     },
     {
@@ -122,17 +127,39 @@
       "min": 0.0,
       "max": 1500.0,
       "unit": "MJ",
-      "source": "Rotary dryer steam/heat screening average",
+      "source": "TODO owner: rotary dryer thermal demand has no published source in docs/citation_audit.md or paper/paper.bib (screening assumption)",
+      "data_status": "assumption",
       "description": "Thermal drying energy per tonne"
     },
     {
+      "name": "PRODUCT_N_CONTENT_FRAC",
+      "value": 0.15,
+      "min": 0.0,
+      "max": 1.0,
+      "unit": "kg",
+      "source": "NPK 15-15-15 grade: 15% N (150 kg N/t product)",
+      "data_status": "derived",
+      "description": "Nitrogen mass fraction of the modelled compound grade"
+    },
+    {
+      "name": "PRODUCT_P2O5_CONTENT_FRAC",
+      "value": 0.15,
+      "min": 0.0,
+      "max": 1.0,
+      "unit": "kg",
+      "source": "NPK 15-15-15 grade: 15% P2O5 (150 kg P2O5/t product)",
+      "data_status": "derived",
+      "description": "Phosphate mass fraction of the modelled compound grade"
+    },
+    {
       "name": "FIELD_P_RUNOFF_KG_PER_T",
-      "value": 1.5053,
+      "value": 3.0108,
       "min": 0.0,
       "max": 20.0,
       "unit": "kg",
-      "source": "150 kg P2O5 * 0.015 runoff * (95/142)",
-      "description": "Phosphate runoff to freshwater per tonne"
+      "source": "150 kg P2O5 * 0.015 runoff placeholder * (2 * 94.971 / 141.944 = 1.3381 kg PO4/kg P2O5)",
+      "data_status": "derived",
+      "description": "Phosphate (PO4) runoff to freshwater per tonne product"
     }
   ],
   "questions": [
@@ -196,7 +223,7 @@
         "id": "field_app",
         "type": "process",
         "name": "Agricultural Field Application",
-        "stage": "grave",
+        "stage": "use",
         "ghg_scope": "scope_1",
         "include_if_scopes": ["cradle_to_grave"]
       },
@@ -318,10 +345,10 @@
         "to": "env_sink",
         "flow": "phosphate_water",
         "kind": "emission",
-        "amount": 1.5053,
+        "amount": 3.0108,
         "unit": "kg",
         "formula": "FIELD_P_RUNOFF_KG_PER_T",
-        "source": "Phosphate soil runoff screening default (1.5%)",
+        "source": "Phosphate soil runoff: 1.5% placeholder fraction x PO4/P2O5 stoichiometry",
         "data_type": "calculated",
         "include_if_scopes": ["cradle_to_grave"]
       }

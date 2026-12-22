@@ -328,7 +328,7 @@ def test_landing_page_loads_structures_and_templates_in_browser(
     browser.wait_for("Boolean(document.querySelector('.site-brand-mark img')?.complete)")
     assert browser.eval_js("document.querySelector('.site-brand-mark img')?.naturalWidth > 0") is True
     assert browser.eval_js("Boolean(document.querySelector('#btn-download-dmg') && document.querySelector('#btn-download-win'))") is True
-    browser.wait_for("(document.querySelector('#btn-download-win')?.getAttribute('href') || '').includes('EcoLens-2.0.2-win-x64.exe')")
+    browser.wait_for("(document.querySelector('#btn-download-win')?.getAttribute('href') || '').includes('EcoLens-2.1.0-win-x64.exe')")
     assert browser.eval_js("document.querySelector('#btn-download-win')?.getAttribute('aria-disabled')") is None
     browser.click("#tab-install-win")
     assert browser.eval_js("!document.querySelector('#install-steps-win').classList.contains('hidden')") is True

@@ -3,11 +3,13 @@ from __future__ import annotations
 from pathlib import Path
 import shutil
 
-from scripts.check_versions import check_versions, main as check_versions_main
+import pytest
+
+from scripts import check_versions as cv
 
 
 def test_repo_versions_agree() -> None:
-    ok, versions, msg = check_versions()
+    ok, versions, msg = cv.check_versions()
     assert ok, f"Version mismatch: {msg} ({versions})"
     assert len(versions) >= 8
 
@@ -29,11 +31,25 @@ def test_version_check_fails_when_one_file_diverges(tmp_path: Path) -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(root / rel, dest)
 
-    assert check_versions_main(["--root", str(repo)]) == 0
+    assert cv.main(["--root", str(repo)]) == 0
 
     # Deliberately mutate one version in the temporary copy
     fp = repo / "frontend" / "package.json"
-    fp.write_text(fp.read_text(encoding="utf-8").replace('"2.0.2"', '"9.9.9"'), encoding="utf-8")
-    ok, _versions, _msg = check_versions(repo)
+    fp.write_text(fp.read_text(encoding="utf-8").replace('"2.1.0"', '"9.9.9"'), encoding="utf-8")
+    ok, _versions, _msg = cv.check_versions(repo)
     assert ok is False
-    assert check_versions_main(["--root", str(repo)]) == 1
+    assert cv.main(["--root", str(repo)]) == 1
+
+
+def test_version_check_fails_when_git_tag_diverges(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cv, "latest_git_tag", lambda _root=None: "v9.9.9")
+    ok, _versions, msg = cv.check_versions()
+    assert ok is False
+    assert "v9.9.9" in msg
+    assert cv.main([]) == 1
+
+
+def test_version_check_skips_cleanly_when_no_tags(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(cv, "latest_git_tag", lambda _root=None: None)
+    assert cv.main([]) == 0
+    assert "tag check skipped" in capsys.readouterr().out

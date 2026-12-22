@@ -37,7 +37,7 @@ def _package_version() -> str:
     try:
         return importlib.metadata.version("ecolens")
     except importlib.metadata.PackageNotFoundError:
-        return "2.0.2"
+        return "2.1.0"
 
 
 def _find_starter_data_dir() -> Optional[Path]:

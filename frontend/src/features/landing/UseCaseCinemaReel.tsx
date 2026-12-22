@@ -149,6 +149,8 @@ export function UseCaseCinemaReel() {
             <motion.img
               key={current.id}
               src={current.image}
+              srcSet={`${current.image.replace(/\.jpg$/, "-640.jpg")} 640w, ${current.image} 1280w`}
+              sizes="(max-width: 1024px) 100vw, 1200px"
               alt={current.imageAlt}
               initial={reduced ? false : { opacity: 0, scale: 1.02 }}
               animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1.06 }}

@@ -172,7 +172,7 @@ export function SiteNav({
           className="flex items-center gap-2.5 font-[var(--font-display)] text-sm font-bold tracking-tight"
         >
           <span className="site-brand-mark inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[rgba(190,215,190,0.22)] bg-[#101A14] p-1">
-            <img src="/assets/logo-192.png" alt="EcoLens logo" className="h-full w-full object-contain" />
+            <img src="/assets/logo-64.png" alt="EcoLens logo" width="24" height="24" className="h-full w-full object-contain" />
           </span>
           <span>EcoLens</span>
         </a>

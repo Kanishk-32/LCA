@@ -738,7 +738,12 @@ export function CinematicHorizonEarth() {
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden bg-[#030710]">
         <img
           src="/assets/hero-aaa-plate.jpg"
+          srcSet="/assets/hero-aaa-plate-640.jpg 640w, /assets/hero-aaa-plate.jpg 1600w"
+          sizes="100vw"
+          width={1600}
+          height={900}
           alt=""
+          loading={isNight ? "lazy" : "eager"}
           decoding="async"
           className={`absolute inset-0 h-full w-full object-cover object-bottom select-none transition-opacity duration-1000 ease-in-out ${
             isNight ? "opacity-0" : "opacity-100"
@@ -746,7 +751,12 @@ export function CinematicHorizonEarth() {
         />
         <img
           src="/assets/hero-night-plate.jpg"
+          srcSet="/assets/hero-night-plate-640.jpg 640w, /assets/hero-night-plate.jpg 1600w"
+          sizes="100vw"
+          width={1600}
+          height={900}
           alt=""
+          loading={isNight ? "eager" : "lazy"}
           decoding="async"
           className={`absolute inset-0 h-full w-full object-cover object-bottom select-none transition-opacity duration-1000 ease-in-out ${
             isNight ? "opacity-100" : "opacity-0"

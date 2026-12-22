@@ -131,6 +131,10 @@ function BlueprintArtwork({ id, label = "" }: { id: string; label?: string }) {
   return (
     <img
       src={src}
+      srcSet={`${src.replace(/\.jpg$/, "-640.jpg")} 640w, ${src} 1280w`}
+      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 360px"
+      width={640}
+      height={360}
       alt={alt}
       loading="lazy"
       decoding="async"
@@ -165,6 +169,10 @@ function TemplateArtwork({ id, label = "" }: { id: string; label?: string }) {
   return (
     <img
       src={src}
+      srcSet={`${src.replace(/\.jpg$/, "-640.jpg")} 640w, ${src} 960w`}
+      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 360px"
+      width={640}
+      height={360}
       alt={label || `${id} worked example photograph`}
       loading="lazy"
       decoding="async"
@@ -287,8 +295,8 @@ export function LandingPage() {
 
   const dmgUrl = config?.desktop_dmg_url || "";
   const winUrl = config?.desktop_win_url || "";
-  const dmgFile = config?.desktop_dmg_filename || "EcoLens-2.0.2-arm64.dmg";
-  const winFile = config?.desktop_win_filename || "EcoLens-2.0.2-win-x64.exe";
+  const dmgFile = config?.desktop_dmg_filename || "EcoLens-2.1.0-arm64.dmg";
+  const winFile = config?.desktop_win_filename || "EcoLens-2.1.0-win-x64.exe";
 
   return (
     <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)] overflow-x-clip">
