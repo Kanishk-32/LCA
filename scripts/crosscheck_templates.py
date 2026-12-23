@@ -471,7 +471,7 @@ def run_template_crosschecks(tol: float = 1e-9) -> list[TemplateCheckRow]:
 
         # Also check every LCIA category returned by EcoLens (all 24 methods)
         max_rel = 0.0
-        for mid, mobj in methods.items():
+        for mobj in methods.values():
             eco_m = run_lca(diag, mobj).solution.total_impact
             m_arrs = diagram_to_brightway_arrays(diag, mobj)
             bw_m = solve_arrays_with_brightway(m_arrs)

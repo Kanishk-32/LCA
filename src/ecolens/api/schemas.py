@@ -10,6 +10,7 @@ from ecolens.config import (
     default_unit,
     default_uncertainty_sd_pct,
     max_mc_iterations,
+    max_sensitivity_steps,
     min_mc_iterations,
 )
 from ecolens.engine import CalculationResult
@@ -41,6 +42,14 @@ class SensitivityRequest(BaseModel):
     diagram: ProjectDiagram
     param_names: Optional[list[str]] = None
     steps: int = Field(default_factory=default_sensitivity_steps, ge=2, le=25)
+
+    @field_validator("steps")
+    @classmethod
+    def _validate_steps(cls, value: int) -> int:
+        ceiling = max_sensitivity_steps()
+        if value > ceiling:
+            raise ValueError(f"steps must be {ceiling} or fewer (ECOLENS_SENSITIVITY_MAX_STEPS)")
+        return value
 
 
 class MonteCarloRequest(BaseModel):

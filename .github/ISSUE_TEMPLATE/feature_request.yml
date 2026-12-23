@@ -1,0 +1,36 @@
+name: Feature or data request
+description: Suggest a capability, a dataset, or a factor correction
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What can you not do today, and what does it cost you?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of request
+      options:
+        - Feature (UI or API)
+        - Calculation or method
+        - Factor or dataset correction
+        - Documentation
+        - Packaging or install
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source, if this is a data or factor request
+      description: |
+        A peer-reviewed value, an official database entry, or a standard. Requests
+        without a source are recorded as assumptions, not as data.

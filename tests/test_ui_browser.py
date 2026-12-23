@@ -255,7 +255,11 @@ def live_server_url() -> Iterator[str]:
     synth_tmp = None if _has_local_database_bundle(active_data_dir) else _create_ci_synth_data_dir()
     if synth_tmp is not None:
         env["ECOLENS_DATA_DIR"] = synth_tmp.name
+    env.setdefault("ECOLENS_LOG_LEVEL", "WARNING")
 
+    # Write stderr to a temp file rather than an unread PIPE: Round 4's JSON access
+    # logger writes to stderr, which fills a 64 KB pipe buffer and deadlocks uvicorn.
+    stderr_log = tempfile.TemporaryFile(mode="w+b")
     proc = subprocess.Popen(
         [
             sys.executable,
@@ -271,8 +275,8 @@ def live_server_url() -> Iterator[str]:
         ],
         cwd=str(_ROOT_DIR),
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=stderr_log,
     )
     base_url = f"http://127.0.0.1:{port}"
     try:
@@ -284,7 +288,8 @@ def live_server_url() -> Iterator[str]:
                     break
             except Exception:
                 if proc.poll() is not None:
-                    out = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
+                    stderr_log.seek(0)
+                    out = stderr_log.read().decode("utf-8", errors="replace")
                     raise RuntimeError(f"Live server failed to start: {out}")
                 time.sleep(0.1)
         else:
@@ -297,6 +302,7 @@ def live_server_url() -> Iterator[str]:
                 proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 proc.kill()
+        stderr_log.close()
         if synth_tmp is not None:
             synth_tmp.cleanup()
 

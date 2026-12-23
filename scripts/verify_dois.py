@@ -279,7 +279,7 @@ def format_doi_check_markdown(records: list[DoiRecord]) -> str:
         lines.append("None — all repository DOIs resolved and matched Crossref metadata cleanly.")
     else:
         for r in issues:
-            lines.append(f"- `{r.doi}` (`{r.status}`): {r.notes} — cited in {', '.join(f'`{l}`' for l in r.locations)}")
+            lines.append(f"- `{r.doi}` (`{r.status}`): {r.notes} — cited in {', '.join(f'`{loc}`' for loc in r.locations)}")
 
     lines.extend(
         [

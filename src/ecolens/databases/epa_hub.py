@@ -120,7 +120,6 @@ def convert_epa_hub_xlsx_to_jsonld_zip(xlsx_bytes: bytes, out_zip: Path, year: s
             vals = [str(c or "").strip() for c in row if str(c or "").strip()]
             if not vals:
                 continue
-            line = " ".join(vals)
 
             if vals[0] == "Table 1":
                 section = "T1"

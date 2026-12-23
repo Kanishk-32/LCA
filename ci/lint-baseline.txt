@@ -1,0 +1,24 @@
+# Recorded ruff findings at the time the gate was introduced (Round 4).
+# Format: count path rule. New findings fail CI; see scripts/check_quality.py.
+
+2 scripts/crosscheck_templates.py SIM211
+1 scripts/db_status.py RUF010
+1 src/ecolens/agent/grounding.py PIE810
+2 src/ecolens/agent/grounding.py SIM114
+1 src/ecolens/agent/qa.py SIM105
+2 src/ecolens/agent/questions.py SIM102
+2 src/ecolens/agent/repair.py SIM102
+1 src/ecolens/agent/resolver.py SIM105
+1 src/ecolens/agent/structure.py SIM114
+1 src/ecolens/api/routes_library.py PIE810
+1 src/ecolens/data_io/__init__.py RUF022
+2 src/ecolens/data_io/grid.py B904
+1 src/ecolens/data_io/importers.py SIM114
+1 src/ecolens/data_io/parameters.py SIM114
+1 src/ecolens/data_io/printed_electronics.py SIM102
+1 src/ecolens/databases/base_carbone.py SIM300
+1 src/ecolens/databases/epa_hub.py SIM102
+1 src/ecolens/databases/pack_builder.py SIM102
+2 src/ecolens/databases/product_system.py PIE810
+1 src/ecolens/graph/audits.py PIE810
+1 src/ecolens/graph/validation.py RUF005

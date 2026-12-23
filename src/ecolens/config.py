@@ -461,3 +461,157 @@ def agent_max_turn_tokens() -> int:
 def agent_tool_timeout_seconds() -> int:
     """Per-tool wall-clock budget keeping serverless turns well under 30s."""
     return _env_int("ECOLENS_AGENT_TOOL_TIMEOUT_SECONDS", 8, minimum=1, maximum=25)
+
+
+# --- Deployment mode, abuse protection and observability -------------------
+
+
+def env_name() -> str:
+    """Deployment environment name: ``production`` (default) or ``development``.
+
+    ``ECOLENS_ENV=development`` relaxes CORS to ``*`` so the Vite dev server on
+    port 5173 can call the API. Any other value is treated as production.
+    """
+    raw = (_env("ECOLENS_ENV") or "production").strip().lower()
+    return raw or "production"
+
+
+def _env_flag(name: str, default: bool) -> bool:
+    """Read a boolean environment flag (1/true/yes/on or 0/false/no/off)."""
+    raw = _env(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+#: Set by managed platforms when the application runs as a hosted service.
+_HOSTED_PLATFORM_VARS = ("VERCEL", "K_SERVICE", "FLY_APP_NAME", "RENDER", "DYNO")
+
+
+def platform_hosts_publicly() -> bool:
+    """True when the process looks like it runs on a shared hosting platform."""
+    return any(_env(name) for name in _HOSTED_PLATFORM_VARS)
+
+
+def hosted_mode() -> bool:
+    """True when the API runs as a public hosted service.
+
+    Hosted mode disables every route that mutates the shared database store
+    (upload, remote download, custom process create/delete) because those write
+    to a singleton store that all visitors share.
+
+    ``ECOLENS_HOSTED_MODE`` wins when set; unset, a deployment on a known hosting
+    platform (Vercel, Cloud Run, Fly, Render, Heroku) is treated as hosted, so a
+    forgotten variable cannot leave a public deployment open. A laptop and the
+    desktop app are never hosted.
+    """
+    raw = _env("ECOLENS_HOSTED_MODE")
+    if raw is not None:
+        return raw.strip().lower() in {"1", "true", "yes", "on"}
+    return platform_hosts_publicly()
+
+
+def cors_origins() -> list[str]:
+    """Browser origins allowed to call the API.
+
+    Explicit list from ``ECOLENS_CORS_ORIGINS``; ``*`` only when
+    ``ECOLENS_ENV=development`` and no list is configured. An empty list means
+    same-origin only, which is what the bundled frontend needs.
+    """
+    raw = _env("ECOLENS_CORS_ORIGINS")
+    if raw:
+        return [origin.strip() for origin in raw.split(",") if origin.strip()]
+    if env_name() == "development":
+        return ["*"]
+    return []
+
+
+def max_request_body_mb() -> int:
+    """Maximum accepted HTTP request body size in MB (all routes)."""
+    return _env_int("ECOLENS_MAX_REQUEST_BODY_MB", 5, minimum=1, maximum=512)
+
+
+def max_diagram_nodes() -> int:
+    """Maximum nodes accepted in a single project diagram.
+
+    A secondary bound behind the 5 MB request cap: a 5,000-node diagram is
+    already several MB, so raising this only makes sense with
+    ``ECOLENS_MAX_REQUEST_BODY_MB`` raised too.
+    """
+    return _env_int("ECOLENS_MAX_DIAGRAM_NODES", 5000, minimum=1, maximum=100000)
+
+
+def max_diagram_edges() -> int:
+    """Maximum edges accepted in a single project diagram."""
+    return _env_int("ECOLENS_MAX_DIAGRAM_EDGES", 25000, minimum=1, maximum=200000)
+
+
+def max_sensitivity_steps() -> int:
+    """Hard ceiling for sensitivity sweep steps (overrides the 25 default cap)."""
+    return _env_int("ECOLENS_SENSITIVITY_MAX_STEPS", 25, minimum=2, maximum=25)
+
+
+def rate_limit_window_seconds() -> int:
+    """Window length for per-client API rate limiting."""
+    return _env_int("ECOLENS_RATE_LIMIT_WINDOW_SECONDS", 60, minimum=1, maximum=3600)
+
+
+def rate_limit_requests() -> int:
+    """Requests allowed per window per client on calculation routes."""
+    return _env_int("ECOLENS_RATE_LIMIT_REQUESTS", 120, minimum=1)
+
+
+def agent_rate_limit_requests() -> int:
+    """Requests allowed per window per client on agent routes."""
+    return _env_int("ECOLENS_AGENT_RATE_LIMIT_REQUESTS", 30, minimum=1)
+
+
+def rate_limit_enabled() -> bool:
+    """Enable the per-client rate limiter (in-memory per instance by default).
+
+    On by default in hosted mode, where an anonymous client can otherwise hammer
+    the calculation routes; off locally so a laptop or the desktop app behind a
+    shared NAT address is never throttled. ``ECOLENS_RATE_LIMIT_ENABLED``
+    overrides either way.
+    """
+    return _env_flag("ECOLENS_RATE_LIMIT_ENABLED", hosted_mode())
+
+
+def trust_proxy_headers() -> bool:
+    """Trust ``X-Forwarded-For`` when deriving a client key for rate limiting.
+
+    Off by default: trusting the header without a proxy in front lets a caller
+    pick its own rate-limit bucket. Enable it on hosts that rewrite the header.
+    """
+    return _env_flag("ECOLENS_TRUST_PROXY", False)
+
+
+def agent_enabled() -> bool:
+    """Kill switch for every ``/api/agent/*`` route."""
+    return _env_flag("ECOLENS_AGENT_ENABLED", True)
+
+
+def agent_daily_limit() -> int:
+    """Agent requests allowed per UTC day; 0 means unlimited.
+
+    A hosted deployment defaults to a finite budget so a runaway client cannot
+    spend the operator's LLM quota; local runs default to unlimited.
+    """
+    default = 500 if hosted_mode() else 0
+    return _env_int("ECOLENS_AGENT_DAILY_LIMIT", default, minimum=0)
+
+
+def log_level() -> str:
+    """Root log level for the API (DEBUG, INFO, WARNING, ERROR)."""
+    raw = (_env("ECOLENS_LOG_LEVEL") or "INFO").strip().upper()
+    return raw if raw in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"} else "INFO"
+
+
+def log_json() -> bool:
+    """Emit one-line JSON access logs (default) instead of plain text."""
+    return _env_flag("ECOLENS_LOG_JSON", True)
+
+
+def sentry_dsn() -> Optional[str]:
+    """Optional Sentry DSN; error reporting stays off when unset."""
+    return _env("SENTRY_DSN")

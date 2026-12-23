@@ -57,6 +57,8 @@ export interface ProjectDiagram {
   nodes: ProjectNode[];
   edges: ProjectEdge[];
   parameters?: Array<Record<string, unknown>>;
+  /** Project-file schema version; older files are upgraded on load. */
+  schema_version?: number;
 }
 
 export interface DbCandidate {

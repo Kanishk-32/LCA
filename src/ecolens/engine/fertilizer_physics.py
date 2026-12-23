@@ -23,6 +23,7 @@ The public names below are what that package must keep re-exporting.
 from __future__ import annotations
 
 import warnings
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Literal, Optional
 
@@ -222,7 +223,7 @@ class FertilizerAliasWarning(UserWarning):
     """A legacy or free-text fertilizer key was normalized to its canonical form."""
 
 
-def _normalize_key(raw: str, aliases: dict[str, str], field: str, canonical: dict[str, object]) -> str:
+def _normalize_key(raw: str, aliases: Mapping[str, str], field: str, canonical: Iterable[str]) -> str:
     """Map a free-text/legacy key onto its canonical form, warning on aliases and raising if unknown."""
     if not isinstance(raw, str):
         raise ValueError(f"{field} must be a string, got {type(raw).__name__}.")

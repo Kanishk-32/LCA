@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import math
 import time
-from typing import Optional
 
 from ecolens.agent.calc import convert_agent_unit
 from ecolens.agent.schemas import StepLog

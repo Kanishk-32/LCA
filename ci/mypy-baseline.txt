@@ -1,0 +1,3 @@
+# Recorded mypy findings at the time the gate was introduced (Round 4).
+# Format: count path error-code. New findings fail CI; see scripts/check_quality.py.
+

@@ -57,7 +57,7 @@ class TemplateEntry(BaseModel):
 
 
 def load_project_json(path: Path) -> ProjectDiagram:
-    """Load and validate a ProjectDiagram from a JSON file."""
+    """Load, upgrade and validate a ProjectDiagram from a JSON file."""
     raw = json.loads(path.read_text(encoding="utf-8"))
     return ProjectDiagram.model_validate(raw)
 

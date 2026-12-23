@@ -6,6 +6,7 @@ zero PyTorch dependency) and optionally upgrades to an int8 ONNX MiniLM encoder 
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -97,10 +98,9 @@ def _try_onnx_encode(text: str) -> Optional[np.ndarray]:
     model_path = (os.environ.get("ECOLENS_EMBED_MODEL") or "").strip()
     if not model_path or not Path(model_path).exists():
         return None
+    if importlib.util.find_spec("onnxruntime") is None or importlib.util.find_spec("tokenizers") is None:
+        return None
     try:
-        import onnxruntime as ort  # type: ignore[import-not-found]
-        from tokenizers import Tokenizer  # type: ignore[import-not-found]
-
         tok_path = Path(model_path).with_name("tokenizer.json")
         if not tok_path.exists():
             return None

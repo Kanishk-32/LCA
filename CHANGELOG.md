@@ -4,7 +4,45 @@ All notable changes to EcoLens are documented in this file.
 
 ## [Unreleased]
 
-### Added & Improved (Candidate for `v2.1.0` / `v2.0.3` once owner licensing/release gates close)
+### Production hardening (Round 4) — see `docs/fix_report_round4.md`
+
+**Security and abuse protection**
+- **Hosted mode (`ECOLENS_HOSTED_MODE=1`)** — a public deployment now refuses database upload, remote download and custom process create/delete with `403`, because those write to a process-wide store every visitor shares. Local and desktop runs keep the full feature set. Read and calculate routes are unaffected.
+- **Redirect-safe, DNS-pinned downloads** — `url_safety.download_public_archive()` follows redirects by hand (max 3 hops), re-validates every hop, and connects to the exact IP that passed validation, so a redirect or a rebinding DNS answer cannot reach loopback, a private address, or `169.254.169.254`. The deployment-pack loader uses the same path.
+- **Request bounds** — 5 MB body cap (`ECOLENS_MAX_REQUEST_BODY_MB`, HTTP 413), diagram caps (5,000 nodes / 25,000 edges, 422), Monte Carlo and sensitivity ceilings enforced with clear messages.
+- **CORS** — same-origin by default; `*` only with `ECOLENS_ENV=development`; explicit list through `ECOLENS_CORS_ORIGINS`.
+- **Security headers** — CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options` on every response.
+- **Rate limiting** — per-client limits on calculation and agent routes, on by default in hosted mode. The in-memory counter is per instance; `ecolens.api.limits.set_rate_limiter()` is the hook for a shared store.
+- **Agent budget and kill switch** — `ECOLENS_AGENT_ENABLED=0` disables `/api/agent/*`; `ECOLENS_AGENT_DAILY_LIMIT` caps requests per UTC day (finite by default when hosted). The hosted default remains no-LLM.
+
+**Operations**
+- `Dockerfile` (multi-stage, non-root, health check) and `docker-compose.yml`; a CI job builds the image and smoke-tests `/api/health`, `/api/ready`, the hosted-mode `403`, and the security headers.
+- `/api/ready` (data directory, templates, methods) alongside `/api/health`.
+- One JSON access-log line per request with `X-Request-ID`, status and duration; optional Sentry via `SENTRY_DSN`.
+- `docs/configuration.md` lists all 73 `ECOLENS_*` variables, checked against the code by `scripts/check_config_docs.py`; `docs/RUNBOOK.md` covers deploy, rollback, logs, key rotation, disabling the agent and abuse response.
+
+**Engineering quality**
+- `ruff` and `mypy` (clean on `ecolens.engine` + `ecolens.api`) with `scripts/check_quality.py`, which fails only on findings beyond the recorded baseline in `ci/`; `pre-commit`, Dependabot for pip/npm/actions, `pip-audit` and `npm audit` in CI, and a coverage floor of 80%.
+- `SECURITY.md`, `CODE_OF_CONDUCT.md`, issue and pull-request templates.
+- Vitest unit tests (store, formatting, data status) and a Playwright end-to-end test (template → calculate → result → export → re-import), both wired into CI.
+
+**Scientific and data**
+- **Compound NPK now carries its field N pathway.** The playbook gained direct + indirect N₂O, NH₃ and nitrate edges driven by the grade's 15% N through `field_emission_parameters`. NPK 15-15-15 cradle-to-grave moves from **851.9 to 1,761.5 kg CO2e/t** (+909.7, i.e. 3.332 kg N₂O/t × 273). Cradle-to-gate is unchanged at 851.9.
+- **Data-status badges** — the edge inspector and the results header now label `assumption`/`placeholder` values "Screening-grade", and the results panel counts how many exchanges rest on them.
+- The stale website string "8 archetypes, 3 playbooks" is corrected to **6 playbooks** and `public/app-dist/` is rebuilt.
+
+**Performance measurement (solver untouched)**
+- `scripts/benchmark_scale.py` measures seeded systems at 1,000 / 5,000 / 10,000 / 50,000 processes against SciPy sparse, NumPy dense and `bw2calc`; results in `paper/results/scale_table.md`. All engines agree to 1e-15, but EcoLens takes **12.4 s at 5,000 processes where the sparse solve takes 0.004 s**, and the dense matrix needs 20 GB at 50,000. `docs/perf_proposal.md` proposes a sparse solve; `solver.py` and `matrices.py` are unchanged pending the owner's decision.
+
+**Project files**
+- Saved projects now carry `schema_version` (1) with a migration registry; older files upgrade on load, and a file from a newer release fails with an explanation instead of silently dropping fields.
+
+**Round 3 number changes (recorded here as promised in the Round 3 report)**
+- Urea cradle-to-grave **3,523 → 4,509 kg CO2e/t** (the field stage was `"grave"` and was being classified as waste treatment, so the factory burden dropped to scaling 0; it is now `"use"`).
+- NPK **0.0 → 851.9 kg CO2e/t** (the same stage fix; the NPK cradle-to-grave path had been solving at zero).
+- Organic biofertilizer **126.4 → 169.8 kg CO2e/t**.
+
+### Added & Improved (previous rounds; awaiting the owner's release gates)
 - **Workspace Studio Canvas & Redesign (Phase 3a):** Petri-net / Process Model studio canvas with top single-row toolbar, functional `[ Sankey | Process Model ]` switch, orthogonal rounded-elbow connectors (`r = 12px`), concentric ring input/output/waste places, dynamic emission cloud counts, single-row Legend strip, fixed `granular_urea_boundaries` containment + auto-refitting boundaries in `autoLayoutDiagram()`, 4-tab table-based `NodeInspector` (`Spec | I/O | Quality | Balance`), and collapsible 5-tab `BottomWorkbench` with live Process Overview donut chart.
 - **Categorized Flow Library:** Refactored `LibrarySidebar.tsx` with Flow Types legend, compartment-grouped Flow Library (`Materials`, `Energy carriers`, `Emissions to air/water/soil`, `Waste`), and `Process · Flows · Layouts` headers.
 - **Fertilizer Mastery Pipeline (Phases 1–3):** Added pure deterministic `src/ecolens/engine/fertilizer_physics.py` (urea/HNO₃/AN/CAN/DAP/NPK stoichiometry, linear NPK carrier solver, IPCC 2019 Vol. 4 Ch. 11 field emissions, nutrient/ha KPIs), expanded `flows_agent.csv` (+16 flows) and `background_lci.csv` (+12 factors), nutrient FU & 8-route intent classification in `intent.py`, scope/param-conditioned playbook assembly in `schemas.py` & `builder.py`, 3 composable playbooks (`fertilizer_nitrogen`, `fertilizer_phosphate_potash_npk`, `fertilizer_organic_bio`), fertilizer QA checks (`G-FERT-HYDROLYSIS`, `G-FERT-TRADEOFF`), and `tests/test_fertilizer_pipeline.py`.

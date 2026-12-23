@@ -1,0 +1,35 @@
+# Full-stack EcoLens in one command:  docker compose up --build
+#
+# The engine API serves the built frontend from ./public, so this single service
+# is the whole app. Mount a host directory at /app/data/databases to keep
+# imported databases across restarts.
+
+services:
+  api:
+    build:
+      context: .
+      args:
+        INSTALL_SENTRY: "0"
+    image: ecolens:local
+    ports:
+      - "8000:8000"
+    environment:
+      ECOLENS_ENV: development
+      ECOLENS_HOSTED_MODE: "0"
+      ECOLENS_DATA_DIR: /app/data
+      ECOLENS_CORS_ORIGINS: "http://localhost:8000,http://127.0.0.1:8000"
+      ECOLENS_LOG_LEVEL: INFO
+      # Agent settings are read from .env when present; the default is no LLM.
+      ECOLENS_AGENT_PROVIDER: ${ECOLENS_AGENT_PROVIDER:-none}
+      ECOLENS_AGENT_MODEL: ${ECOLENS_AGENT_MODEL:-}
+      ECOLENS_AGENT_API_KEY: ${ECOLENS_AGENT_API_KEY:-}
+    volumes:
+      - ./data/databases:/app/data/databases
+      - ./data/packs:/app/data/packs
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from ecolens.config import (
     default_energy_balance_tolerance_pct,
     default_mass_balance_tolerance_pct,
+    max_diagram_edges,
+    max_diagram_nodes,
 )
 from ecolens.models.edge import Edge
 from ecolens.models.node import Node
@@ -58,6 +60,13 @@ class ProjectMetadata(BaseModel):
     grouping_labels: dict[str, str] = Field(default_factory=dict)
 
 
+def _current_schema_version() -> int:
+    """Read the project schema version without importing ``data_io`` at module load."""
+    from ecolens.data_io.migrations import CURRENT_SCHEMA_VERSION
+
+    return CURRENT_SCHEMA_VERSION
+
+
 class ProjectDiagram(BaseModel):
     """Complete JSON representation of a flow diagram and study settings."""
 
@@ -65,3 +74,36 @@ class ProjectDiagram(BaseModel):
     nodes: list[Node] = Field(default_factory=list)
     edges: list[Edge] = Field(default_factory=list)
     parameters: list[ParameterDef] = Field(default_factory=list)
+    schema_version: int = Field(default_factory=_current_schema_version)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _apply_schema_migrations(cls, value: Any) -> Any:
+        """Upgrade a saved project written by an older EcoLens release."""
+        if isinstance(value, dict):
+            from ecolens.data_io.migrations import migrate_project
+
+            return migrate_project(value)
+        return value
+
+    @model_validator(mode="after")
+    def _enforce_size_caps(self) -> "ProjectDiagram":
+        """Reject diagrams larger than the operator's node/edge ceilings.
+
+        The caps bound the work a single request can ask for and the memory a
+        matrix build can take, so an oversized payload fails with a clear 422
+        instead of stalling a worker.
+        """
+        max_nodes = max_diagram_nodes()
+        max_edges = max_diagram_edges()
+        if len(self.nodes) > max_nodes:
+            raise ValueError(
+                f"Diagram has {len(self.nodes)} nodes; the limit is {max_nodes} "
+                "(ECOLENS_MAX_DIAGRAM_NODES)."
+            )
+        if len(self.edges) > max_edges:
+            raise ValueError(
+                f"Diagram has {len(self.edges)} edges; the limit is {max_edges} "
+                "(ECOLENS_MAX_DIAGRAM_EDGES)."
+            )
+        return self

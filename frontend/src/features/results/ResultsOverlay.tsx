@@ -16,6 +16,7 @@ import {
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, Card } from "../../design-system";
+import { diagramScreeningSummary, projectDataStatusInfo } from "../../lib/dataStatus";
 import { HotspotRechart, MultiCategoryRechart, ScopeRechart } from "./ResultsCharts";
 import type {
   BoxContribution,
@@ -130,6 +131,8 @@ export function ResultsOverlay() {
   const scopes = res?.climate_scopes || res?.scope_breakdown;
   const categories = res?.category_impacts || [];
   const nw = res?.normalization_weighting;
+  const projectStatus = projectDataStatusInfo(activeDiag);
+  const screening = diagramScreeningSummary(activeDiag);
   const maxBoxAbs = Math.max(1e-9, ...boxes.map((b) => Math.abs(b.impact)));
 
   return (
@@ -151,6 +154,11 @@ export function ResultsOverlay() {
                     <Badge tone="neutral">
                       FU: {fuAmt} {fuUnit}
                     </Badge>
+                    {projectStatus ? (
+                      <span title={projectStatus.detail}>
+                        <Badge tone={projectStatus.tone}>{projectStatus.label}</Badge>
+                      </span>
+                    ) : null}
                     {activeDiag?.project?.name ? (
                       <span className="text-xs font-medium text-[var(--text-secondary)]">
                         {activeDiag.project.name}
@@ -167,6 +175,30 @@ export function ResultsOverlay() {
                     <p className="m-0 text-xs leading-relaxed text-[var(--text-secondary)]">
                       {calc.data_notice}
                     </p>
+                  ) : null}
+                  {screening.screening > 0 ? (
+                    <div
+                      id="screening-grade-banner"
+                      className="inline-flex flex-wrap items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium"
+                      style={{
+                        border: "1px solid rgba(217, 119, 6, 0.42)",
+                        background: "rgba(217, 119, 6, 0.11)",
+                        color: "var(--warn)",
+                      }}
+                      title="Values marked as assumptions or placeholders: usable for screening and option comparison, not for a certified or published claim."
+                    >
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        Screening-grade result: {screening.screening} of {screening.total} exchange
+                        {screening.total === 1 ? "" : "s"} rest on assumptions
+                        {screening.flows.length
+                          ? ` (${screening.flows.slice(0, 4).join(", ")}${
+                              screening.flows.length > 4 ? ", ..." : ""
+                            })`
+                          : ""}
+                        .
+                      </span>
+                    </div>
                   ) : null}
                   {creditedSteps.length > 0 ? (
                     <div

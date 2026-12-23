@@ -13,15 +13,40 @@ _DATA_DIR = _ROOT_DIR / "data"
 if _DATA_DIR.exists() and not os.environ.get("ECOLENS_DATA_DIR"):
     os.environ["ECOLENS_DATA_DIR"] = str(_DATA_DIR)
 
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from ecolens import config
+from ecolens.api.middleware import (
+    BodySizeLimitMiddleware,
+    RateLimitMiddleware,
+    RequestLoggingMiddleware,
+    SecurityHeadersMiddleware,
+)
 from ecolens.api.routes_agent import router as agent_router
 from ecolens.api.routes_analysis import router as analysis_router
 from ecolens.api.routes_calculation import router as calculation_router
 from ecolens.api.routes_databases import router as databases_router
 from ecolens.api.routes_library import router as library_router
+
+logging.basicConfig(
+    level=getattr(logging, config.log_level(), logging.INFO),
+    format="%(message)s",
+)
+
+_sentry_dsn = config.sentry_dsn()
+if _sentry_dsn:
+    try:  # Optional: error tracking stays off unless the SDK is installed.
+        import sentry_sdk
+
+        sentry_sdk.init(dsn=_sentry_dsn, traces_sample_rate=0.0, send_default_pii=False)
+    except ImportError:  # pragma: no cover - depends on the deployment image
+        logging.getLogger("ecolens").warning(
+            "SENTRY_DSN is set but sentry-sdk is not installed; error reporting disabled."
+        )
 
 app = FastAPI(
     title="EcoLens API",
@@ -39,15 +64,12 @@ async def _no_cache_static_assets(request, call_next):
     return response
 
 
-_raw_origins = os.environ.get("ECOLENS_CORS_ORIGINS", "*")
-_cors_origins = [origin.strip() for origin in _raw_origins.split(",") if origin.strip()]
-
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_cors_origins,
+    allow_origins=config.cors_origins(),
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Accept", "X-Request-ID"],
 )
 
 app.include_router(library_router)
@@ -55,6 +77,13 @@ app.include_router(calculation_router)
 app.include_router(analysis_router)
 app.include_router(databases_router)
 app.include_router(agent_router)
+
+# Added last = outermost: the body limit runs before anything reads the payload,
+# the rate limiter before the work starts, and logging wraps the whole stack.
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=config.max_request_body_mb() * 1024 * 1024)
+app.add_middleware(RateLimitMiddleware)
+app.add_middleware(RequestLoggingMiddleware, json_logs=config.log_json())
 
 _PUBLIC_DIR = Path(
     os.environ.get("ECOLENS_PUBLIC_DIR")

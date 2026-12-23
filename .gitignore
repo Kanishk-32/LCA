@@ -42,3 +42,12 @@ desktop/backend-dist/
 
 # React / Vite dependencies (compiled bundles in public/app-dist/ stay self-contained)
 frontend/node_modules/
+
+# Playwright end-to-end test output
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+frontend/.playwright/
+
+# Coverage for the frontend unit tests
+frontend/coverage/

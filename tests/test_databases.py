@@ -506,8 +506,14 @@ def test_remote_pack_url_fallback_loads_processes(tmp_path: Path, monkeypatch) -
         guarded_store = DatabaseStore(data_dir=empty_data)
         with pytest.raises(ValueError, match="https://"):
             guarded_store.list_databases()
-        # Allow local fixture HTTP server strictly inside this test.
-        monkeypatch.setattr("ecolens.databases.store.validate_public_https_url", lambda _url: None)
+        # Allow the local fixture HTTP server strictly inside this test by replacing the
+        # validated transport: the guard above already proved the URL is rejected.
+        def _plain_http_stream(url: str, *, timeout: float, max_redirects: int = 3):
+            import urllib.request
+
+            return urllib.request.urlopen(url, timeout=timeout), url
+
+        monkeypatch.setattr("ecolens.databases.store.read_public_archive_stream", _plain_http_stream)
         remote_store = DatabaseStore(data_dir=empty_data)
         dbs = remote_store.list_databases()
         procs = remote_store.search_processes(q="urea")

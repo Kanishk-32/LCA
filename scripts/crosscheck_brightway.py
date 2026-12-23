@@ -41,7 +41,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from ecolens.engine import run_lca, run_montecarlo
-from ecolens.models import EdgeUncertainty, ImpactMethod, ProjectDiagram
+from ecolens.models import ImpactMethod, ProjectDiagram
 from scripts.crosscheck_templates import (
     _bw_pkg_versions,
     run_large_random_benchmarks,
