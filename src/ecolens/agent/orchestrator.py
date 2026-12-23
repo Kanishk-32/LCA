@@ -8,9 +8,13 @@ from typing import Any, Optional
 from ecolens import config
 from ecolens.agent import tools
 from ecolens.agent.builder import assign_layout_coordinates
-from ecolens.agent.calc import convert_agent_unit
 from ecolens.agent.dbmatch import rank_db_candidates
 from ecolens.agent.explain import explain_calculation
+from ecolens.agent.followup import (
+    answer_result_question,
+    format_impact_delta,
+    try_parse_followup_edit,
+)
 from ecolens.agent.grounding import evaluate_interaction, search_glossary
 from ecolens.agent.intent import parse_intent
 from ecolens.agent.llm import emergency_decompose_prompt
@@ -36,7 +40,6 @@ from ecolens.agent.schemas import (
 )
 from ecolens.agent.structure import apply_structure_edit, plan_to_diagram, reingest_user_diagram
 from ecolens.databases import DatabaseStore
-from ecolens.models import ProjectDiagram
 
 
 def _now_iso() -> str:
@@ -280,8 +283,6 @@ def process_turn(
                     messages.append(AgentMessage(role="agent", text=f"I cannot model '{intent.product_name}': {reason}"))
                     return AgentTurnResponse(session=session, messages=messages, done=False)
                 if tier2 and tier2.get("valid_lca") is True and tier2.get("stages"):
-                    from ecolens.agent.schemas import PipelineStage
-
                     llm_usage = tier2.get("usage") or {}
                     sinks = [s for s in plan.stages if s.node_type in {"product", "environment"}]
                     plan = plan.model_copy(
@@ -493,6 +494,11 @@ def process_turn(
 
     if request.action == "chat":
         txt = (request.user_input or "").strip()
+        if session.diagram is not None and txt:
+            smart_reply = answer_result_question(session, session.diagram, txt, archetype=arch, playbook=pb)
+            if smart_reply:
+                messages.append(AgentMessage(role="agent", text=smart_reply))
+                return AgentTurnResponse(session=session, messages=messages, question=session.pending_question, diagram=session.diagram, qa=session.qa, done=False)
         gloss = search_glossary(txt, limit=2)
         if gloss:
             reply = "\n\n".join(f"**{m['term']}** — {m['meaning']} (EcoLens: {m['mapping']})" for m in gloss)
@@ -500,7 +506,8 @@ def process_turn(
             reply = (
                 f"Active model: '{session.plan.product_name if session.plan else session.prompt}' "
                 f"(Grade {session.qa.grade}, {len(session.diagram.nodes)} nodes). "
-                "Ask to modify a stage (e.g. 'add cold storage', 'add recycling credit') or enter a new product prompt."
+                "Ask about hotspots, Scope 1/2/3, assumptions, 'what if I switch to France grid?', "
+                "or edit directly ('reduce electricity by 30%', 'switch to ReCiPe', 'add recycling credit')."
             )
         else:
             reply = "Tell me which product, material, or process you'd like to assess, or ask any LCA concept question."
@@ -508,17 +515,75 @@ def process_turn(
         return AgentTurnResponse(session=session, messages=messages, question=session.pending_question, diagram=session.diagram, qa=session.qa, done=False)
 
     if request.action == "modify_structure":
-        txt_low = (request.user_input or "").strip().lower()
-        edit_verbs = ("add ", "include ", "insert ", "remove ", "delete ", "drop ", "rename ", "credit", "avoided", "no database", "no db", "strip db", "cradle to grave", "cradle-to-grave", "gate to gate", "gate-to-gate", "circular")
+        raw_txt = (request.user_input or "").strip()
+        txt_low = raw_txt.lower()
+
+        # Capture baseline impact before any mutation so we can report an exact delta.
+        before_calc = None
+        if session.diagram is not None:
+            try:
+                before_calc = tools.calculate_project(session.diagram)
+            except Exception:
+                before_calc = None
+
+        # 1. Direct natural-language parameter/model edits (grid, method, FU, flow %, credit removal)
+        # Check edits before Q&A so imperative commands like "Reduce electricity by 50%" execute
+        # rather than being answered as "How can I reduce emissions?".
+        if request.structure_edit is None and raw_txt and session.diagram is not None:
+            followup_edit = try_parse_followup_edit(session.diagram, raw_txt)
+            if followup_edit is not None:
+                session.diagram = followup_edit.diagram
+                session.boundary.region = followup_edit.diagram.project.grid_region
+                session.boundary.scope = followup_edit.diagram.project.scope
+                session.boundary.method = followup_edit.diagram.project.method
+                session.functional_unit = session.functional_unit.model_copy(
+                    update={
+                        "amount": followup_edit.diagram.project.functional_unit.amount,
+                        "unit": followup_edit.diagram.project.functional_unit.unit,
+                    }
+                )
+                session.log.append(StepLog(step="modify_structure", summary=followup_edit.summary))
+                messages.append(AgentMessage(role="agent", text=followup_edit.summary))
+                (explanation,) = _finish_build_and_solve(session, arch, pb, messages=messages, store=store, use_existing_diagram=True)
+                if before_calc is not None and session.diagram is not None:
+                    try:
+                        after_calc = tools.calculate_project(session.diagram)
+                        if before_calc.result.solution.impact_unit == after_calc.result.solution.impact_unit:
+                            messages.append(AgentMessage(role="agent", text=f"Impact change: {format_impact_delta(before_calc, after_calc)}"))
+                    except Exception:
+                        pass
+                return AgentTurnResponse(
+                    session=session,
+                    messages=messages,
+                    diagram=session.diagram,
+                    qa=session.qa,
+                    explanation=explanation,
+                    done=session.qa.valid if session.qa else False,
+                )
+
+        # 2. Free-text follow-up: non-destructive what-if simulations & result-aware Q&A
+        if request.structure_edit is None and raw_txt and session.diagram is not None:
+            smart_reply = answer_result_question(session, session.diagram, raw_txt, archetype=arch, playbook=pb)
+            if smart_reply:
+                messages.append(AgentMessage(role="agent", text=smart_reply))
+                return AgentTurnResponse(session=session, messages=messages, question=session.pending_question, diagram=session.diagram, qa=session.qa, done=False)
+
+        edit_verbs = (
+            "add ", "include ", "insert ", "remove ", "delete ", "drop ", "rename ",
+            "credit", "avoided", "no database", "no db", "strip db",
+            "cradle to grave", "cradle-to-grave", "cradle to gate", "cradle-to-gate",
+            "gate to gate", "gate-to-gate", "circular",
+        )
         if request.structure_edit is None and txt_low and not any(v in txt_low for v in edit_verbs):
-            # Answer conversational/conceptual follow-up messages cleanly without mutating the diagram
+            # Answer conceptual follow-up messages cleanly without mutating the diagram
             gloss = search_glossary(txt_low, limit=2)
             if gloss:
                 reply = "\n\n".join(f"**{m['term']}** — {m['meaning']}" for m in gloss)
             elif session.qa:
                 reply = (
                     f"Current model is verified at Grade {session.qa.grade} ({session.qa.completeness_pct}% completeness). "
-                    "To edit it, try commands like 'add recycling credit', 'add cold storage', 'remove transport', or 'switch to gate-to-gate'."
+                    "Try asking *'what is my biggest hotspot?'*, *'what if I switch to France grid?'*, "
+                    "or editing directly (*'switch grid to India'*, *'reduce electricity by 30%'*, *'scale to 10 t'*, *'add recycling credit'*)."
                 )
             else:
                 reply = "Please specify a structure edit command (e.g. 'add recycling credit' or 'add painting step') or click New to assess a new product."
@@ -535,17 +600,35 @@ def process_turn(
 
         from ecolens.agent.schemas import StructureEditRequest
 
-        s_edit = request.structure_edit or StructureEditRequest(instruction=request.user_input or "")
+        s_edit = request.structure_edit or StructureEditRequest(instruction=raw_txt)
         if s_edit.operation == "strip_db_links" or any(
             p in (s_edit.instruction or "").lower() for p in ("no database", "don't use database", "no db")
         ):
             session.data_mode = "no_database"
         updated_diag, changes = apply_structure_edit(session.diagram, s_edit, data_mode=session.data_mode)
+        if not changes and request.structure_edit is None:
+            gloss = search_glossary(txt_low, limit=2)
+            reply = (
+                "\n\n".join(f"**{m['term']}** — {m['meaning']}" for m in gloss)
+                if gloss
+                else "I didn't recognize that edit. Try 'add recycling credit', 'switch grid to France', 'reduce electricity by 30%', 'scale to 10 t', or 'what is my biggest hotspot?'."
+            )
+            messages.append(AgentMessage(role="agent", text=reply))
+            return AgentTurnResponse(session=session, messages=messages, question=session.pending_question, diagram=session.diagram, qa=session.qa, done=False)
         session.diagram = updated_diag
         session.log.append(StepLog(step="modify_structure", summary="; ".join(changes) or "Modified structure."))
         if changes:
             messages.append(AgentMessage(role="agent", text=" ".join(changes)))
         (explanation,) = _finish_build_and_solve(session, arch, pb, messages=messages, store=store, use_existing_diagram=True)
+        if before_calc is not None and session.diagram is not None:
+            try:
+                after_calc = tools.calculate_project(session.diagram)
+                if before_calc.result.solution.impact_unit == after_calc.result.solution.impact_unit:
+                    delta_str = format_impact_delta(before_calc, after_calc)
+                    if abs(after_calc.result.solution.total_impact - before_calc.result.solution.total_impact) > 1e-9:
+                        messages.append(AgentMessage(role="agent", text=f"Impact change: {delta_str}"))
+            except Exception:
+                pass
         return AgentTurnResponse(
             session=session,
             messages=messages,

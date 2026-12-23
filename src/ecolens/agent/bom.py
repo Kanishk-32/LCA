@@ -114,12 +114,14 @@ def expand_query_synonyms(query: str, max_variants: int = 3) -> list[str]:
 
 
 def _trigger_matches(trigger: str, text: str) -> bool:
-    """Word-boundary match so 'car' does not match 'cardboard' and 'ion' does not match 'lithium-ion'."""
+    """Word-boundary match so 'car' does not match 'cardboard' and hyphen/space variants match."""
     t = trigger.lower().strip()
     if not t:
         return False
     if " " in t or "-" in t:
-        return t in text
+        norm_t = re.sub(r"[\s\-]+", " ", t)
+        norm_text = re.sub(r"[\s\-]+", " ", text)
+        return re.search(rf"(?<![a-z0-9]){re.escape(norm_t)}(?![a-z0-9])", norm_text) is not None
     return re.search(rf"(?<![a-z0-9]){re.escape(t)}(?![a-z0-9])", text) is not None
 
 
