@@ -86,3 +86,9 @@ Calculation defaults are resolved from environment variables so deployments can 
 | `ECOLENS_WATER_DENSITY_KG_PER_M3` | Water density used for unit conversion | `1000.0` |
 
 The result provenance stamp hashes the contents of `data/starter/**/*.{csv,json}` to produce a `starter-<hash>` data version, so any factor edit changes the reported version automatically.
+
+The full variable list, including hosted-mode, rate-limit, request-cap, logging and agent settings, is in [`configuration.md`](configuration.md); it is checked against the code by `scripts/check_config_docs.py` so a new variable cannot ship undocumented.
+
+### Fertilizer field-emission values
+
+The fertilizer playbooks (`data/agent/playbooks/fertilizer_*.json`) carry documented defaults for every field-emission parameter, and `resolve_session_parameters` overwrites them from `ecolens.engine.fertilizer_physics` at build time, so a diagram can never hold a hand-copied IPCC value that has drifted. The compound NPK playbook declares the full field N pathway (direct + indirect N₂O, NH₃, nitrate); its defaults follow the 15% N of a 15-15-15 grade and are `derived` from IPCC (2019) Vol. 4 Ch. 11, with the runoff fraction still a labelled placeholder.

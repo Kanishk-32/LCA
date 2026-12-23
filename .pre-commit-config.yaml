@@ -1,0 +1,36 @@
+# Hooks that run before every commit:  pre-commit install
+#
+# They are fast and local: a lint pass that fails on new findings, whitespace
+# hygiene, a large-file guard, and a secret scan. The full test suite stays in CI.
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+        # Markdown keeps two trailing spaces as a hard line break.
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+        exclude: ^(data/external|public/app-dist)/
+      - id: check-added-large-files
+        args: [--maxkb=2048]
+      - id: check-merge-conflict
+      - id: detect-private-key
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff
+        args: [--fix, --exit-non-zero-on-fix]
+        files: ^(src|api|scripts|tests)/.*\.py$
+
+  - repo: local
+    hooks:
+      - id: ecolens-quality-gate
+        name: ruff + mypy against the recorded baseline
+        entry: python scripts/check_quality.py
+        language: system
+        pass_filenames: false
+        files: ^(src|api|scripts|tests)/.*\.py$

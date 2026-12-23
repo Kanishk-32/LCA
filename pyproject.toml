@@ -33,6 +33,12 @@ verify = [
     "bw_processing",
     "pytest-cov",
 ]
+lint = [
+    "ruff>=0.6",
+    "mypy>=1.8",
+    "pip-audit>=2.6",
+    "pre-commit>=3.5",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -43,3 +49,36 @@ markers = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.ruff]
+# The package still runs on Python 3.9 (see requires-python), so rules that would
+# rewrite typing for 3.10+ stay off.
+target-version = "py39"
+line-length = 120
+extend-exclude = ["data", "public", "desktop", "paper", "frontend", ".venv"]
+
+[tool.ruff.lint]
+# A deliberately narrow start: real errors (E, F), pycodestyle warnings (W),
+# bugbear's correctness checks (B), plus a few that catch genuine mistakes.
+select = ["E", "F", "W", "B", "SIM", "RUF", "PIE"]
+ignore = [
+    # Scripts and api/index.py put src/ on sys.path before importing the package.
+    "E402",
+    # Line length is a formatting decision, not a correctness one.
+    "E501",
+    # Ambiguous-unicode rules: the multiplication sign and en dashes are intentional
+    # in report strings and prose.
+    "RUF001",
+    "RUF002",
+    "RUF003",
+    # Only meaningful once the formatter owns noqa comments.
+    "RUF100",
+]
+
+[tool.mypy]
+python_version = "3.9"
+ignore_missing_imports = true
+warn_unused_ignores = false
+no_implicit_optional = true
+# Start with the two packages where types pay off most; the rest joins later.
+files = ["src/ecolens/engine", "src/ecolens/api"]

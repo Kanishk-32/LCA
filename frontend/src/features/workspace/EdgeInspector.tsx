@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { requestJson } from "../../api/client";
 import type { ProjectDiagram, ProjectEdge } from "../../api/types";
+import { Badge } from "../../design-system";
+import { edgeDataStatusInfo } from "../../lib/dataStatus";
 import { SyncCheckbox, SyncInput, SyncSelect, SyncTextarea } from "./SyncControls";
 import { type WorkspaceLibraryData, useWorkspaceStore } from "./workspaceStore";
 
@@ -52,6 +54,7 @@ export function EdgeInspector({
 
   if (!edge) return null;
 
+  const status = edgeDataStatusInfo(edge);
   const hasKnownFlow = library.flows.some((f) => f.id === edge.flow);
   const dqiDefault = Number(runtimeDefaults?.dqi_score ?? 2);
   const infraFacilitiesDefault = Number(runtimeDefaults?.infra_facilities ?? 1);
@@ -210,7 +213,14 @@ export function EdgeInspector({
       </div>
 
       <div className="field">
-        <label htmlFor="prop-edge-source">Data source</label>
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="prop-edge-source">Data source</label>
+          {status ? (
+            <Badge tone={status.tone} className="shrink-0" >
+              <span title={status.detail}>{status.label}</span>
+            </Badge>
+          ) : null}
+        </div>
         <SyncInput
           id="prop-edge-source"
           className="input"
@@ -222,6 +232,11 @@ export function EdgeInspector({
             })
           }
         />
+        {status?.screening ? (
+          <p className="m-0 text-[0.7rem] leading-snug text-[var(--text-muted)]">
+            {status.detail} Mark it cited before any published or comparative claim.
+          </p>
+        ) : null}
       </div>
 
       <details

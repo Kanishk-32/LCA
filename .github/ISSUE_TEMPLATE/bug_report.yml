@@ -1,0 +1,67 @@
+name: Bug report
+description: Something in the app, the API or a calculation is wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a security problem, follow [SECURITY.md](../SECURITY.md) instead of opening an issue.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: The actual behaviour, including the error text or the wrong number.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: |
+        For a calculation problem, the smallest diagram that shows it helps most:
+        export it with ⋮ → Export JSON and paste it or attach it.
+      placeholder: |
+        1. Open app.html
+        2. Load template "granular_urea_boundaries"
+        3. Click Calculate
+        4. See ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: EcoLens version
+      description: Shown in Project Details, or the release tag you downloaded.
+      placeholder: 2.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where it happens
+      options:
+        - Web app (browser)
+        - Desktop app (DMG / EXE)
+        - API only
+        - Script or CLI
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, browser, Python version, and the impact method used.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or request id
+      description: |
+        API responses carry an `X-Request-ID` header; server logs are one JSON line
+        per request with the same id. Paste that line if you have it.
+      render: text

@@ -1,21 +1,23 @@
 from __future__ import annotations
 
 import base64
-from pathlib import Path
 from typing import Any, Optional
 import urllib.error
 import urllib.parse
-import urllib.request
 
 from fastapi import APIRouter, HTTPException
 
+from ecolens import config
 from ecolens.config import (
     default_search_limit,
     download_timeout_seconds,
     max_download_mb,
     max_search_limit,
 )
-from ecolens.databases.url_safety import validate_public_https_url
+from ecolens.databases.url_safety import (
+    download_public_archive,
+    validate_public_https_url,
+)
 from ecolens.databases import (
     CreateCustomProcessRequest,
     DatabaseDownloadRequest,
@@ -45,6 +47,25 @@ def _get_db_store() -> DatabaseStore:
     if _db_store is None:
         _db_store = DatabaseStore()
     return _db_store
+
+
+def require_local_store_writes(action: str) -> None:
+    """Refuse a route that mutates the shared database store when hosted.
+
+    The store is a process-wide singleton backing a directory on disk. On a
+    hosted deployment that directory is shared by every visitor (and ephemeral on
+    serverless), so one caller could add or delete processes another sees. Local
+    and desktop runs keep the full feature set.
+    """
+    if config.hosted_mode():
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                f"{action} is disabled in hosted mode (ECOLENS_HOSTED_MODE=1) because it "
+                "writes to a database store every visitor shares. Run EcoLens locally or "
+                "in the desktop app to import or edit databases."
+            ),
+        )
 
 
 @router.get("/api/databases")
@@ -383,6 +404,7 @@ def api_database_catalog() -> list[PublicDatabaseCatalogEntry]:
 @router.post("/api/databases/processes", response_model=DbProcessDetail, status_code=201)
 def api_create_custom_process(request: CreateCustomProcessRequest) -> DbProcessDetail:
     """Create and persist a new custom unit process with technosphere inputs and elementary emissions."""
+    require_local_store_writes("Creating a custom unit process")
     store = _get_db_store()
     try:
         return store.create_custom_process(request)
@@ -393,6 +415,7 @@ def api_create_custom_process(request: CreateCustomProcessRequest) -> DbProcessD
 @router.delete("/api/databases/processes/{db_id}/{process_id}")
 def api_delete_custom_process(db_id: str, process_id: str) -> dict[str, Any]:
     """Delete a user-authored custom unit process."""
+    require_local_store_writes("Deleting a custom unit process")
     store = _get_db_store()
     try:
         deleted = store.delete_custom_process(db_id, process_id)
@@ -406,6 +429,7 @@ def api_delete_custom_process(db_id: str, process_id: str) -> dict[str, Any]:
 @router.post("/api/databases/upload", response_model=DatabaseInfo)
 def api_upload_database(request: DatabaseUploadRequest) -> DatabaseInfo:
     """Upload and index an openLCA JSON-LD or EcoSpold v1 .zip archive."""
+    require_local_store_writes("Uploading a database archive")
     store = _get_db_store()
     raw_b64 = request.content_base64.split(",", 1)[-1].strip()
     try:
@@ -421,44 +445,15 @@ def api_upload_database(request: DatabaseUploadRequest) -> DatabaseInfo:
 @router.post("/api/databases/download-url", response_model=DatabaseInfo)
 def api_download_database_url(request: DatabaseDownloadRequest) -> DatabaseInfo:
     """Download a public HTTPS .zip openLCA JSON-LD or EcoSpold v1 database archive and index it live."""
+    require_local_store_writes("Downloading a database from a URL")
     store = _get_db_store()
-    try:
-        parsed = _validate_public_https_url(request.url)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
     download_limit_mb = max_download_mb()
-    max_bytes = download_limit_mb * 1024 * 1024
-    req = urllib.request.Request(
-        request.url.strip(),
-        headers={"User-Agent": "EcoLens-LCA/1.0"},
-    )
-    chunks: list[bytes] = []
-    total = 0
     try:
-        with urllib.request.urlopen(req, timeout=download_timeout_seconds()) as resp:
-            cd = resp.headers.get("Content-Disposition") or ""
-            inferred_name = request.filename
-            if not inferred_name and "filename=" in cd:
-                inferred_name = cd.split("filename=", 1)[-1].strip().strip('"').strip("'")
-            if not inferred_name:
-                tail = Path(parsed.path).name
-                if tail and tail.lower() != "content":
-                    inferred_name = tail
-                else:
-                    parts = [p for p in Path(parsed.path).parts if p not in {"/", "content"}]
-                    inferred_name = parts[-1] if parts else "downloaded_database.zip"
-            if not inferred_name.lower().endswith(".zip"):
-                inferred_name = f"{inferred_name}.zip"
-
-            while True:
-                buf = resp.read(256 * 1024)
-                if not buf:
-                    break
-                total += len(buf)
-                if total > max_bytes:
-                    raise ValueError(f"Remote archive exceeds the {download_limit_mb} MB download limit.")
-                chunks.append(buf)
+        archive = download_public_archive(
+            request.url,
+            max_bytes=download_limit_mb * 1024 * 1024,
+            timeout=float(download_timeout_seconds()),
+        )
     except urllib.error.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"Remote server returned HTTP {exc.code}.") from exc
     except urllib.error.URLError as exc:
@@ -466,7 +461,10 @@ def api_download_database_url(request: DatabaseDownloadRequest) -> DatabaseInfo:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    filename = request.filename or archive.filename_hint
+    if not filename.lower().endswith(".zip"):
+        filename = f"{filename}.zip"
     try:
-        return store.import_zip_bytes(inferred_name, b"".join(chunks))
+        return store.import_zip_bytes(filename, archive.content)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

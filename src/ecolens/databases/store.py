@@ -10,7 +10,6 @@ import shutil
 import sqlite3
 import tempfile
 from typing import Optional
-import urllib.request
 import uuid
 import zipfile
 import zlib
@@ -31,7 +30,7 @@ from ecolens.databases.schema import (
     DbProcessSummary,
 )
 from ecolens.databases.zolca_reader import inspect_zolca_archive
-from ecolens.databases.url_safety import validate_public_https_url
+from ecolens.databases.url_safety import read_public_archive_stream
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS databases (
@@ -247,7 +246,6 @@ class DatabaseStore:
             # Same https-only / public-IP rule as the in-app archive download route:
             # ECOLENS_PACK_URL is operator supplied, so it must not be able to reach
             # http:// or the loopback / private network.
-            validate_public_https_url(remote_url)
             return self._fetch_remote_pack(remote_url.strip())
         return None
 
@@ -261,10 +259,10 @@ class DatabaseStore:
         fd, raw_tmp = tempfile.mkstemp(prefix="ecolens_remote_", suffix=".tmp", dir=str(tmp_pack.parent))
         os.close(fd)
         tmp_tmp = Path(raw_tmp)
-        req = urllib.request.Request(url, headers={"User-Agent": "EcoLens-LCA/1.0"})
         timeout_s = max(download_timeout_seconds(), 25)
         try:
-            with urllib.request.urlopen(req, timeout=timeout_s) as resp, tmp_tmp.open("wb") as dst_f:
+            resp, _final_url = read_public_archive_stream(url, timeout=float(timeout_s))
+            with resp, tmp_tmp.open("wb") as dst_f:
                 first_chunk = resp.read(256 * 1024)
                 if first_chunk:
                     is_gzip = first_chunk[:2] == b"\x1f\x8b"

@@ -50,6 +50,8 @@ Launch the app locally using either helper:
 
 Open **<http://127.0.0.1:8000/>** in your browser.
 
+If you serve the React app through the Vite dev server (`npm --prefix frontend run dev`, port 5173) rather than the bundled build, start the API with `ECOLENS_ENV=development` so it accepts the cross-origin request; by default CORS allows the same origin only.
+
 ### 3. Rebuilding the React Frontend *(after editing `frontend/`)*
 ```bash
 npm --prefix frontend install
@@ -88,7 +90,15 @@ npm --prefix frontend run build
   npx vercel --prod
   ```
   To ship the pack through a GitHub-triggered deployment instead, force-add it with `git add -f data/packs/ecolens_pack.sqlite.gz` only after confirming the upstream database licence permits redistribution.
-- **Environment Configuration:** See [`.env.example`](.env.example) for optional `ECOLENS_*` environment variables (default method, tolerances, Monte Carlo iterations, search limits, CORS origins, and database license labels).
+- **Environment Configuration:** [`.env.example`](.env.example) has the common settings; [`docs/configuration.md`](docs/configuration.md) lists every `ECOLENS_*` variable with its default and effect (73 of them, checked against the code by `scripts/check_config_docs.py`).
+- **Hosted Mode (`ECOLENS_HOSTED_MODE=1`):** required for a public deployment. It disables the four routes that write to the shared database store (upload, remote download, custom process create/delete) and turns on the rate limiter and a finite agent budget. Read and calculate routes are unaffected. Local and desktop runs keep every feature.
+- **Container Deployment:** `Dockerfile` and `docker-compose.yml` run the engine API and the built frontend as one non-root service with a `/api/health` health check and a `/app/data/databases` volume:
+  ```bash
+  docker build -t ecolens .
+  docker run --rm -p 8000:8000 -v "$PWD/data/databases:/app/data/databases" ecolens
+  curl -fsS http://127.0.0.1:8000/api/ready
+  ```
+  The serverless path (Vercel, 30 s limit) stays for lightweight template calculations; an ecoinvent-sized database belongs in the container. Operations notes, including rollback and abuse response, are in [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
 
 ---
 
@@ -199,12 +209,33 @@ npm --prefix frontend run typecheck && npm --prefix frontend run build
 find public/js -name '*.js' -print0 | xargs -0 -n1 node --check
 ```
 
+Run the frontend unit tests and the end-to-end test (the e2e run starts the API itself):
+
+```bash
+npm --prefix frontend test          # Vitest: diagram store, formatting, data status
+npm --prefix frontend run test:e2e  # Playwright: template → calculate → export → re-import
+```
+
+Lint and type-check without re-litigating the existing code (new findings fail, the
+recorded baseline in `ci/` is tolerated):
+
+```bash
+python scripts/check_quality.py
+```
+
+Measure solver scaling (writes `paper/results/scale_table.md`):
+
+```bash
+python scripts/benchmark_scale.py --write-markdown paper/results/scale_table.md
+```
+
 ---
 
 ## Limitations & Scope
 
 - **Starter Data, Blueprints & Templates:** Structural skeletons under `data/starter/blueprints/` (`data_status: "structural"`) use placeholder amounts, and starter `background_lci.csv` profiles are generic averages (no proprietary licensed databases such as ecoinvent are bundled). All six worked templates (`data/templates/*.json`) carry `data_status: "derived"` (adapted from literature/IPCC equations or paywalled tables awaiting full-text verification; see [`docs/citation_audit.md`](docs/citation_audit.md)); facility reporting still requires measured primary data.
 - **Regional & Relative Impact Potential:** Characterized LCIA indicators measure relative potential environmental impacts under IPCC AR6, EF v3.1, ReCiPe 2016, and CML factors—not site-specific risk predictions—and localized non-climate characterization factors use global-average midpoint defaults unless replaced with regionalized CFs.
+- **Scale:** the solver is dense (`8·N²` bytes for the technomatrix) and the condition-number check is an SVD, so a 5,000-process system takes about 12 s and 200 MB; a 20,000-process ecoinvent-sized study does not fit a normal machine. Measured: [`paper/results/scale_table.md`](paper/results/scale_table.md); the proposed fix is [`docs/perf_proposal.md`](docs/perf_proposal.md) and is not yet implemented.
 - **External Benchmark Scope:** Automated CI verifies matrix inversion, recycle loops, mass/energy/economic allocation, negative-scaling credits, and Monte Carlo propagation against closed-form analytical solutions, independent NumPy linear solves, shared JSON-LD/EcoSpold product systems, and live `bw2calc.LCA`. Full external database parity against local BAFU-2026 archives runs locally when proprietary archives are present in `data/databases/`, and skips in CI because third-party archives are excluded from Git.
 - **ISO 14040/14044 Comparative Assertions:** EcoLens structures Goal & Scope metadata, checks balances/units, and warns when comparative assertions lack a declared critical review type, but software output alone does not substitute for an independent external critical review.
 - **Fertilizer Factor Provenance:** The fertilizer physics module labels every constant `derived` (recomputed from stoichiometry), `literature` (cited in [`docs/citation_audit.md`](docs/citation_audit.md)), `assumption`, or `placeholder`. The phosphate-runoff fraction (`0.015`), the wet/dry `EF4` refinements, the NOx volatilization split (`0.05`), and the NBPT/DCD inhibitor reductions (`0.50`/`0.35`) are screening values, not audited factors: replace them with site data before reporting eutrophication, acidification, or mitigation claims. Golden regression values and their limits are listed in [`docs/fertilizer_agent_pipeline_spec.md`](docs/fertilizer_agent_pipeline_spec.md) §8–§9.

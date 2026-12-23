@@ -26,6 +26,7 @@ from ecolens.agent import (
     tools,
 )
 from ecolens.agent.schemas import AgentCatalogItem
+from ecolens.api.limits import get_agent_budget
 from ecolens.databases import DatabaseStore
 from ecolens.models import ProjectDiagram
 
@@ -39,9 +40,36 @@ class AgentExplainRequest(BaseModel):
     session: Optional[AgentSession] = None
 
 
+def _agent_gate(route: str) -> None:
+    """Enforce the agent kill switch and the daily request budget.
+
+    The budget is per process unless a shared :class:`AgentBudget` is installed,
+    and it counts requests so a client cannot spend the operator's LLM quota.
+    """
+    if not config.agent_enabled():
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "The LCA Agent is disabled on this deployment (ECOLENS_AGENT_ENABLED=0). "
+                "Every calculation and export route still works."
+            ),
+        )
+    limit = config.agent_daily_limit()
+    allowed, used = get_agent_budget().consume(limit)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                f"The agent's daily budget of {limit} requests is spent ({used} used). "
+                "It resets at 00:00 UTC; raise ECOLENS_AGENT_DAILY_LIMIT to allow more."
+            ),
+        )
+
+
 @router.get("/api/agent/status", response_model=AgentStatusResponse)
 def api_agent_status() -> AgentStatusResponse:
     """Return active LLM configuration and available archetypes/playbooks."""
+    _agent_gate("/api/agent/status")
     archetypes = load_archetypes()
     playbooks = load_playbooks()
     return AgentStatusResponse(
@@ -61,6 +89,7 @@ def api_agent_status() -> AgentStatusResponse:
 @router.post("/api/agent/suggest", response_model=AgentSuggestResponse)
 def api_agent_suggest(request: AgentSuggestRequest) -> AgentSuggestResponse:
     """Return domain classification, DB-optional pipeline preview, and optional DB hits."""
+    _agent_gate("/api/agent/suggest")
     archetypes = load_archetypes()
     playbooks = load_playbooks()
     intent = parse_intent(
@@ -111,6 +140,7 @@ def api_agent_suggest(request: AgentSuggestRequest) -> AgentSuggestResponse:
 @router.post("/api/agent/turn", response_model=AgentTurnResponse)
 def api_agent_turn(request: AgentTurnRequest) -> AgentTurnResponse:
     """Execute one stateless LCA Agent conversation or modeling turn."""
+    _agent_gate("/api/agent/turn")
     try:
         return process_turn(request)
     except HTTPException:
@@ -122,6 +152,7 @@ def api_agent_turn(request: AgentTurnRequest) -> AgentTurnResponse:
 @router.post("/api/agent/explain")
 def api_agent_explain(request: AgentExplainRequest) -> dict[str, Any]:
     """Repair (if needed), solve, QA-grade, and explain any EcoLens diagram in plain language."""
+    _agent_gate("/api/agent/explain")
     try:
         repaired, val_report, _logs = repair_diagram(request.diagram)
         if not val_report.valid:

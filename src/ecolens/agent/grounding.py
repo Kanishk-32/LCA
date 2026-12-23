@@ -12,7 +12,7 @@ from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field
 
 from ecolens.agent.intent import IntentResult
-from ecolens.agent.semantic import max_domain_semantic_similarity, semantic_search_processes
+from ecolens.agent.semantic import semantic_search_processes
 from ecolens.data_io.paths import get_data_dir
 
 InteractionKind = Literal["greeting", "glossary_qa", "clarify", "reject_imaginary", "lca_build"]
@@ -148,7 +148,6 @@ _IMAGINARY_TERMS = {
     "stardust alloy",
     "warp core",
     "plasma rifle",
-    "lightsaber",
     "dark matter",
     "antimatter",
     "time travel",
@@ -157,7 +156,6 @@ _IMAGINARY_TERMS = {
     "superpower",
     "magic wand",
     "elixir",
-    "potion",
     "invisibility",
     "force field",
     "holodeck",

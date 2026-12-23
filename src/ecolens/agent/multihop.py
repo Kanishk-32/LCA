@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Literal, Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -11,7 +11,6 @@ from ecolens.agent.intent import IntentResult
 from ecolens.agent.schemas import (
     DataMode,
     DbCandidate,
-    PipelinePlan,
     PipelineStage,
     Question,
     QuestionChoice,

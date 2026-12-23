@@ -324,7 +324,6 @@ def resolve_session_parameters(
     questions: list[Question] = list(
         playbook.questions if playbook else (session.dynamic_questions or archetype.questions)
     )
-    q_by_id = {q.id: q for q in questions}
     ans_map = _answer_map(session.answers)
 
     boundary_region = session.boundary.region

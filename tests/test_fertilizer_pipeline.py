@@ -440,6 +440,45 @@ def test_fertilizer_playbooks_label_sources_and_match_engine_values() -> None:
         rel=1e-4,
     )
 
+    # Compound NPK also carries the field N pathway: the grade's 150 kg N/t drives direct and
+    # indirect N2O, NH3 and nitrate, and every declared default must equal the engine value so
+    # the template cannot drift from the IPCC calculation.
+    npk_field = compute_field_emissions(n_applied_kg=150.0, p2o5_applied_kg=150.0)
+    npk_declared = {p.name: p.value for p in npk.parameters}
+    for name, expected in (
+        ("FIELD_DIRECT_N2O_KG_PER_T", npk_field.direct_n2o_kg),
+        ("FIELD_N2O_INDIRECT_VOL_KG_PER_T", npk_field.indirect_n2o_vol_kg),
+        ("FIELD_N2O_INDIRECT_LEACH_KG_PER_T", npk_field.indirect_n2o_leach_kg),
+        ("FIELD_NH3_KG_PER_T", npk_field.nh3_kg),
+        ("FIELD_NITRATE_KG_PER_T", npk_field.nitrate_water_kg),
+    ):
+        assert name in npk_declared, f"{name} missing from the NPK playbook"
+        assert npk_declared[name] == pytest.approx(expected, rel=1e-3)
+        assert npk_outcome.params[name] == pytest.approx(expected, rel=1e-4)
+
+    npk_diag = assemble_playbook_diagram(
+        AgentSession(
+            session_id="test_fert_engine_npk_diagram",
+            prompt="NPK 15-15-15 compound fertilizer",
+            data_mode="no_database",
+            archetype_id=npk_arch.id,
+            playbook_id=npk.id,
+            boundary=BoundaryDraft(scope="cradle_to_grave", region="europe", method="gwp100_ar6"),
+        ),
+        npk_arch,
+        npk,
+        npk_outcome,
+    )
+    npk_field_edges = {
+        e.flow: float(e.amount)
+        for e in npk_diag.edges
+        if e.source_node == "field_app" and e.kind == "emission"
+    }
+    assert npk_field_edges["n2o"] == pytest.approx(npk_field.total_n2o_kg, rel=1e-4)
+    assert npk_field_edges["nh3_vent"] == pytest.approx(npk_field.nh3_kg, rel=1e-4)
+    assert npk_field_edges["nitrate_water"] == pytest.approx(npk_field.nitrate_water_kg, rel=1e-4)
+    assert npk_field_edges["phosphate_water"] == pytest.approx(npk_field.phosphate_water_kg, rel=1e-4)
+
     # Organic: field emissions scale with the digestate N parameter, not a hidden constant.
     organic = playbooks["fertilizer_organic_bio"]
     org_arch = load_archetypes()[organic.archetype_id]

@@ -32,7 +32,11 @@
       "node_type": "source",
       "stage": "cradle",
       "ghg_scope": "scope_3",
-      "default_flows": ["phosphoric_acid", "potash_kcl", "ammonia"],
+      "default_flows": [
+        "phosphoric_acid",
+        "potash_kcl",
+        "ammonia"
+      ],
       "notes": "Carrier intermediates for compound P, K, and NPK formulation"
     },
     {
@@ -41,7 +45,9 @@
       "node_type": "process",
       "stage": "gate",
       "ghg_scope": "scope_2",
-      "default_flows": ["npk_compound"],
+      "default_flows": [
+        "npk_compound"
+      ],
       "notes": "Steam granulation or dry bulk blending of nutrient carriers"
     },
     {
@@ -50,7 +56,11 @@
       "node_type": "process",
       "stage": "use",
       "ghg_scope": "scope_1",
-      "default_flows": ["n2o", "phosphate_water", "nitrate_water"],
+      "default_flows": [
+        "n2o",
+        "phosphate_water",
+        "nitrate_water"
+      ],
       "notes": "Optional soil emissions (cradle-to-grave only)"
     },
     {
@@ -58,7 +68,9 @@
       "name": "Compound Fertilizer Output",
       "node_type": "product",
       "stage": "gate",
-      "default_flows": ["npk_compound"],
+      "default_flows": [
+        "npk_compound"
+      ],
       "notes": "1 t formulated P, K, or NPK product"
     },
     {
@@ -66,7 +78,11 @@
       "name": "Environment",
       "node_type": "environment",
       "stage": "gate",
-      "default_flows": ["co2_fossil", "n2o", "phosphate_water"],
+      "default_flows": [
+        "co2_fossil",
+        "n2o",
+        "phosphate_water"
+      ],
       "notes": "Biosphere air and water releases"
     }
   ],
@@ -160,6 +176,56 @@
       "source": "150 kg P2O5 * 0.015 runoff placeholder * (2 * 94.971 / 141.944 = 1.3381 kg PO4/kg P2O5)",
       "data_status": "derived",
       "description": "Phosphate (PO4) runoff to freshwater per tonne product"
+    },
+    {
+      "name": "FIELD_DIRECT_N2O_KG_PER_T",
+      "value": 2.356447,
+      "min": 0.0,
+      "max": 25.0,
+      "unit": "kg",
+      "source": "IPCC (2019) Vol. 4 Ch. 11: 150 kg N * EF1(0.010) * 44.009/28.014",
+      "data_status": "derived",
+      "description": "Direct soil N2O emission per tonne compound NPK (15% N)"
+    },
+    {
+      "name": "FIELD_N2O_INDIRECT_VOL_KG_PER_T",
+      "value": 0.353467,
+      "min": 0.0,
+      "max": 10.0,
+      "unit": "kg",
+      "source": "IPCC (2019) Vol. 4 Ch. 11: 150 kg N * FracGASF(0.15, urea) * EF4(0.010) * 44.009/28.014",
+      "data_status": "derived",
+      "description": "Indirect N2O from volatilized NH3-N and NOx-N per tonne compound NPK"
+    },
+    {
+      "name": "FIELD_N2O_INDIRECT_LEACH_KG_PER_T",
+      "value": 0.622102,
+      "min": 0.0,
+      "max": 10.0,
+      "unit": "kg",
+      "source": "IPCC (2019) Vol. 4 Ch. 11: 150 kg N * FracLEACH(0.24) * EF5(0.011) * 44.009/28.014",
+      "data_status": "derived",
+      "description": "Indirect N2O from leached NO3-N per tonne compound NPK"
+    },
+    {
+      "name": "FIELD_NH3_KG_PER_T",
+      "value": 27.357571,
+      "min": 0.0,
+      "max": 200.0,
+      "unit": "kg",
+      "source": "IPCC (2019) Vol. 4 Ch. 11: 150 kg N * FracGASF(0.15, urea) * 17.031/14.007",
+      "data_status": "derived",
+      "description": "Soil NH3 volatilization per tonne compound NPK (urea N carrier)"
+    },
+    {
+      "name": "FIELD_NITRATE_KG_PER_T",
+      "value": 159.359178,
+      "min": 0.0,
+      "max": 900.0,
+      "unit": "kg",
+      "source": "IPCC (2019) Vol. 4 Ch. 11: 150 kg N * FracLEACH(0.24) * 62.004/14.007",
+      "data_status": "derived",
+      "description": "Nitrate (NO3-) leached to water per tonne compound NPK"
     }
   ],
   "questions": [
@@ -167,11 +233,24 @@
       "id": "plant_electricity_kwh",
       "text": "Granulation / blending electricity per tonne product?",
       "type": "number",
-      "unit_options": ["kWh", "MWh"],
-      "default": {"value": 45.0, "unit": "kWh", "source": "Fertilizers Europe compound granulation"},
-      "valid_range": {"min": 5.0, "max": 300.0, "soft": true},
+      "unit_options": [
+        "kWh",
+        "MWh"
+      ],
+      "default": {
+        "value": 45.0,
+        "unit": "kWh",
+        "source": "Fertilizers Europe compound granulation"
+      },
+      "valid_range": {
+        "min": 5.0,
+        "max": 300.0,
+        "soft": true
+      },
       "impact_rank": 2,
-      "affects": ["GRANULATION_KWH_PER_T"],
+      "affects": [
+        "GRANULATION_KWH_PER_T"
+      ],
       "unsure_policy": "use_default"
     }
   ],
@@ -225,7 +304,9 @@
         "name": "Agricultural Field Application",
         "stage": "use",
         "ghg_scope": "scope_1",
-        "include_if_scopes": ["cradle_to_grave"]
+        "include_if_scopes": [
+          "cradle_to_grave"
+        ]
       },
       {
         "id": "product_out",
@@ -316,7 +397,11 @@
         "unit": "kg",
         "source": "Functional unit 1 t compound NPK",
         "data_type": "calculated",
-        "include_if_scopes": ["cradle_to_gate", "gate_to_gate", "circular_recycling"]
+        "include_if_scopes": [
+          "cradle_to_gate",
+          "gate_to_gate",
+          "circular_recycling"
+        ]
       },
       {
         "from": "granulation_plant",
@@ -327,7 +412,9 @@
         "unit": "kg",
         "source": "Delivered NPK product",
         "data_type": "calculated",
-        "include_if_scopes": ["cradle_to_grave"]
+        "include_if_scopes": [
+          "cradle_to_grave"
+        ]
       },
       {
         "from": "field_app",
@@ -338,7 +425,9 @@
         "unit": "kg",
         "source": "Applied NPK functional unit",
         "data_type": "calculated",
-        "include_if_scopes": ["cradle_to_grave"]
+        "include_if_scopes": [
+          "cradle_to_grave"
+        ]
       },
       {
         "from": "field_app",
@@ -350,7 +439,51 @@
         "formula": "FIELD_P_RUNOFF_KG_PER_T",
         "source": "Phosphate soil runoff: 1.5% placeholder fraction x PO4/P2O5 stoichiometry",
         "data_type": "calculated",
-        "include_if_scopes": ["cradle_to_grave"]
+        "include_if_scopes": [
+          "cradle_to_grave"
+        ]
+      },
+      {
+        "from": "field_app",
+        "to": "env_sink",
+        "flow": "n2o",
+        "kind": "emission",
+        "amount": 3.332016,
+        "unit": "kg",
+        "formula": "FIELD_DIRECT_N2O_KG_PER_T + FIELD_N2O_INDIRECT_VOL_KG_PER_T + FIELD_N2O_INDIRECT_LEACH_KG_PER_T",
+        "source": "IPCC (2019) Vol. 4 Ch. 11: direct EF1 + indirect EF4 (volatilization) + indirect EF5 (leaching)",
+        "data_type": "calculated",
+        "include_if_scopes": [
+          "cradle_to_grave"
+        ]
+      },
+      {
+        "from": "field_app",
+        "to": "env_sink",
+        "flow": "nh3_vent",
+        "kind": "emission",
+        "amount": 27.357571,
+        "unit": "kg",
+        "formula": "FIELD_NH3_KG_PER_T",
+        "source": "IPCC (2019) Vol. 4 Ch. 11 FracGASF=0.15 (urea carrier)",
+        "data_type": "calculated",
+        "include_if_scopes": [
+          "cradle_to_grave"
+        ]
+      },
+      {
+        "from": "field_app",
+        "to": "env_sink",
+        "flow": "nitrate_water",
+        "kind": "emission",
+        "amount": 159.359178,
+        "unit": "kg",
+        "formula": "FIELD_NITRATE_KG_PER_T",
+        "source": "IPCC (2019) Vol. 4 Ch. 11 FracLEACH=0.24",
+        "data_type": "calculated",
+        "include_if_scopes": [
+          "cradle_to_grave"
+        ]
       }
     ]
   },

@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Optional
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 from ecolens import config
 from ecolens.config import get_data_dir
@@ -30,6 +31,28 @@ router = APIRouter()
 def health() -> dict[str, str]:
     """Liveness check for local development and serverless deployment."""
     return {"status": "ok"}
+
+
+@router.get("/api/ready")
+def ready() -> JSONResponse:
+    """Readiness check: the data directory is readable and the templates load."""
+    checks: dict[str, bool] = {}
+    data_dir = get_data_dir()
+    checks["data_dir"] = data_dir.is_dir() and os.access(data_dir, os.R_OK)
+    try:
+        checks["templates"] = len(load_templates()) > 0
+    except (FileNotFoundError, ValueError):
+        checks["templates"] = False
+    try:
+        checks["methods"] = len(load_methods()) > 0
+    except (FileNotFoundError, ValueError):
+        checks["methods"] = False
+
+    ok = all(checks.values())
+    return JSONResponse(
+        status_code=200 if ok else 503,
+        content={"status": "ready" if ok else "not_ready", "checks": checks, "data_dir": str(data_dir)},
+    )
 
 
 @router.get("/api/config")
@@ -81,7 +104,7 @@ def read_live_grid_factor(target: str = "GB_LIVE") -> dict[str, Any]:
 @router.get("/api/library/{kind}")
 def read_library(kind: str) -> Any:
     """Return starter processes, flows, units, impact methods, scopes, blueprints, or grid regions."""
-    loaders = {
+    loaders: dict[str, Callable[[], Any]] = {
         "processes": load_processes,
         "flows": load_flows,
         "units": load_units,
