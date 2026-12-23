@@ -27,9 +27,12 @@ test("load a template, calculate, read the result, export and re-import it", asy
 
   // The app signals readiness once the API library and the diagram are in place.
   await page.waitForFunction(() => window.__ECOLENS_READY__ === true);
+  // Regular nodes live in #canvas-nodes-layer; system boundary frames live in #canvas-boundaries-layer.
   const nodes = page.locator("#canvas-nodes-layer .flow-node");
+  const boundaries = page.locator("#canvas-boundaries-layer .flow-node");
   await expect(nodes).not.toHaveCount(0);
   const nodeCount = await nodes.count();
+  const boundaryCount = await boundaries.count();
   expect(nodeCount).toBeGreaterThan(0);
   await expect(page.locator("#project-name-input")).not.toHaveValue("Untitled LCA Project");
 
@@ -68,7 +71,7 @@ test("load a template, calculate, read the result, export and re-import it", asy
   const exported = JSON.parse(exportedText);
 
   expect(Array.isArray(exported.nodes)).toBe(true);
-  expect(exported.nodes.length).toBe(nodeCount);
+  expect(exported.nodes.length).toBe(nodeCount + boundaryCount);
   expect(exported.edges.length).toBeGreaterThan(0);
   expect(exported.project.functional_unit.unit).toBeTruthy();
   expect(exported.schema_version).toBeGreaterThanOrEqual(1);
@@ -81,6 +84,7 @@ test("load a template, calculate, read the result, export and re-import it", asy
   });
   await expect(page.locator("#toast-container .toast").first()).toContainText(/Project imported/i);
   await expect(page.locator("#canvas-nodes-layer .flow-node")).toHaveCount(nodeCount);
+  await expect(page.locator("#canvas-boundaries-layer .flow-node")).toHaveCount(boundaryCount);
 
   expect(apiErrors).toEqual([]);
 });
