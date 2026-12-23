@@ -338,6 +338,9 @@ def _synthesize_from_plan(
             flow_id = comp.flow_id
             kind = "material"
             unit = comp.unit
+        elif src.id == "fuel_steam_supply" and recipe is not None and thermal_mj > 0:
+            # Wire BOM thermal_mj cleanly as MJ thermal_energy instead of falling back to FEEDSTOCK_RATIO m3 natural gas.
+            flow_id, kind, unit = "thermal_energy", "energy", "MJ"
         else:
             flow_id, kind, unit = _pick_stage_flow(st_spec)
 
@@ -425,10 +428,22 @@ def _synthesize_from_plan(
             material_sources.append((src, flow_id, kind, target_unit, amt))
 
         if flow_id in {"electricity_grid", "thermal_energy", "process_water", "water"} or kind != "material":
+            target_proc = main_proc
+            if flow_id == "thermal_energy":
+                heat_proc = next(
+                    (
+                        p
+                        for p in core_procs
+                        if any(k in f"{p.id} {p.name}".lower() for k in ("kiln", "furnace", "oven", "boiler", "smelt", "roast", "calcination"))
+                    ),
+                    None,
+                )
+                if heat_proc is not None:
+                    target_proc = heat_proc
             edges.append(
                 Edge(
                     id=f"e_src_{src.id}",
-                    **{"from": src.id, "to": main_proc.id},
+                    **{"from": src.id, "to": target_proc.id},
                     flow=flow_id,
                     kind=kind,  # type: ignore[arg-type]
                     amount=round(amt, 6),
@@ -847,10 +862,17 @@ def plan_to_diagram(
     """Generate an editable ProjectDiagram from a PipelinePlan or specialized playbook."""
     if playbook is not None and playbook.structure.nodes:
         diagram = assemble_playbook_diagram(session, archetype, playbook, outcome)
-        # Reconcile any extra stages added to session.plan beyond playbook's defaults
+        # Reconcile only stages explicitly added by the user beyond the playbook's own defaults;
+        # playbook default_stages describe the pipeline abstractly and use different IDs from
+        # playbook.structure.nodes (re-adding them creates duplicate orphan nodes and breaks the graph).
+        default_stage_ids = {s.id for s in playbook.default_stages}
         existing_ids = {n.id for n in diagram.nodes}
         for st in plan.stages:
-            if st.id not in existing_ids and st.node_type not in {"product", "environment"}:
+            if (
+                st.id not in existing_ids
+                and st.id not in default_stage_ids
+                and st.node_type not in {"product", "environment"}
+            ):
                 diagram, _ = apply_structure_edit(
                     diagram,
                     StructureEditRequest(operation="add_stage", stage=st),

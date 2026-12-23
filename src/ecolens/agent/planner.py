@@ -423,8 +423,15 @@ def build_pipeline_plan(
             continue
 
         # Skip archetype fuel/packaging sources that duplicate a matched BOM's energy/packaging flows.
+        # Keep fuel_steam_supply when the BOM specifies thermal_mj > 0 and no component provides fuel/heat.
         if recipe is not None and st.node_type == "source":
-            if st.id in {"fuel_steam_supply", "mining_diesel"}:
+            has_thermal_comp = any(
+                c.flow_id in {"thermal_energy", "natural_gas", "process_heat", "diesel"}
+                for c in recipe.components
+            )
+            if st.id == "mining_diesel":
+                continue
+            if st.id == "fuel_steam_supply" and (recipe.thermal_mj <= 0 or has_thermal_comp):
                 continue
             if st.id == "packaging_supply" and (
                 any(c.flow_id == "packaging_input" for c in recipe.components)

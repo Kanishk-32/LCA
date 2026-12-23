@@ -534,11 +534,11 @@
       {
         "from": "pv_module_lamination",
         "to": "pv_freight",
-        "flow": "intermediate_material",
+        "flow": "finished_product",
         "kind": "material",
-        "unit": "kg",
-        "formula": "MODULE_MASS_KG",
-        "source": "Net module materials mass for optional downstream transport stage",
+        "unit": "m2",
+        "amount": 1.0,
+        "source": "1 m2 finished PV module entering distribution (cradle-to-grave)",
         "data_type": "calculated"
       },
       {
@@ -569,7 +569,8 @@
         "unit": "m2",
         "amount": 1.0,
         "source": "Singh et al. (2024) Functional unit: 1 m2 finished PV module",
-        "data_type": "calculated"
+        "data_type": "calculated",
+        "include_if_scopes": ["cradle_to_gate", "gate_to_gate", "circular_recycling"]
       }
     ]
   },

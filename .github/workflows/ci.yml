@@ -5,6 +5,11 @@ on:
     branches: ["**"]
   pull_request:
 
+# Cancel superseded CI runs on rapid pushes so jobs don't pile up in the queue.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest

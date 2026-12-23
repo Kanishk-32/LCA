@@ -82,7 +82,8 @@ test("load a template, calculate, read the result, export and re-import it", asy
     mimeType: "application/json",
     buffer: Buffer.from(exportedText, "utf8"),
   });
-  await expect(page.locator("#toast-container .toast").first()).toContainText(/Project imported/i);
+  // Match by text rather than .first(): the earlier "Exported ..." toast may still be visible.
+  await expect(page.locator("#toast-container .toast", { hasText: /Project imported/i })).toBeVisible();
   await expect(page.locator("#canvas-nodes-layer .flow-node")).toHaveCount(nodeCount);
   await expect(page.locator("#canvas-boundaries-layer .flow-node")).toHaveCount(boundaryCount);
 

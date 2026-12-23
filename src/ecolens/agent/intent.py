@@ -463,7 +463,11 @@ def parse_intent(
     matched_playbook: Optional[PlaybookSpec] = None
     best_pb_score = 0
     for pb in pb_map.values():
-        score = sum(len(trig) for trig in pb.triggers if trig.lower() in low)
+        score = sum(
+            len(trig)
+            for trig in pb.triggers
+            if re.search(rf"\b{re.escape(trig.lower())}\b", low)
+        )
         if score > best_pb_score:
             best_pb_score = score
             matched_playbook = pb

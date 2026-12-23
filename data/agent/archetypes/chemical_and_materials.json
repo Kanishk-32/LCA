@@ -6,7 +6,10 @@
   "blueprint_id": "cradle_to_gate",
   "triggers": [
     "chemical", "ammonia", "urea", "hydrogen", "methanol", "cement", "concrete", "polymer", "plastic",
-    "resin", "acid", "solvent", "synthesis", "reactor", "catalyst", "refinery", "bioplastic", "fermentation"
+    "resin", "acid", "solvent", "synthesis", "reactor", "catalyst", "refinery", "bioplastic", "fermentation",
+    "inhibitor", "additive", "stabilizer", "stabiliser", "volatilization", "volatization", "urease",
+    "nitrification", "nbpt", "dcd", "dicyandiamide", "surfactant", "adjuvant", "herbicide", "pesticide",
+    "fungicide", "emulsifier", "antioxidant", "plasticizer", "flocculant", "coagulant", "reagent", "precursor"
   ],
   "defaults": {
     "functional_unit_amount": 1000.0,

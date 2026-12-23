@@ -257,7 +257,12 @@ def _is_gibberish(text: str) -> bool:
     if not tokens:
         return True
     # Single very odd token lacking vowels (excluding valid acronyms like "h2", "pv", "ev", "pe", "pp")
-    valid_abbr = {"pv", "ev", "pe", "pp", "hdpe", "ldpe", "pet", "pvc", "cnc", "pcb", "ai", "ml", "it", "co2", "ch4", "n2o", "h2"}
+    valid_abbr = {
+        "pv", "ev", "pe", "pp", "ps", "pa", "hdpe", "ldpe", "lldpe", "pet", "pvc", "ptfe",
+        "abs", "eps", "xps", "sbr", "pmma", "frp", "grp", "cnc", "pcb", "led", "lcd", "gpu",
+        "cpu", "hvac", "bms", "lng", "lpg", "cng", "ai", "ml", "it", "co2", "ch4", "n2o", "h2",
+        "nbpt", "dcd", "npk", "dap", "map", "mop", "sop", "ssp", "tsp", "uan", "kcl", "nh3",
+    }
     weird = 0
     keyboard_mash = ("asdf", "qwer", "zxcv", "hjkl", "sdfg", "wert", "tyui", "ghjk")
     for t in tokens:
@@ -395,6 +400,43 @@ def evaluate_interaction(
             clarify_options=opts,
             confidence=0.5,
         )
+
+    # 4b. Fertilizer inhibitor additives mentioned without a host fertilizer or explicit synthesis request:
+    # Offer both the scientifically correct host-fertilizer route (urea + inhibitor) and a generic
+    # chemical-synthesis screening model instead of fabricating an NBPT/DCD LCI or rejecting as unknown.
+    has_host_fertilizer = bool(intent.fertilizer_profile is not None or re.search(r"\b(urea|npk|fertilizer|fertiliser|ammonia|ammonium|uan)\b", low))
+    has_synthesis_intent = any(k in low for k in ("synthesis", "chemical screening", "manufacturing route", "from raw materials", "made from"))
+    if not has_host_fertilizer and not has_synthesis_intent:
+        if any(k in low for k in ("nbpt", "urease inhibitor", "volatilization inhibitor", "volatization inhibitor")):
+            return GroundingDecision(
+                kind="clarify",
+                reply=(
+                    "**NBPT** (*N*-(*n*-butyl)thiophosphoric triamide) is a real urease / ammonia-volatilization inhibitor "
+                    "applied as a low-dose coating on urea fertilizers. EcoLens does not ship a dedicated industrial NBPT "
+                    "synthesis LCI (and won't fabricate one). Which model would you like to build?"
+                ),
+                clarify_options=[
+                    "1 t urea with NBPT inhibitor cradle-to-grave",
+                    "1 kg NBPT chemical synthesis (no database)",
+                    "1 t urea without inhibitor cradle-to-grave",
+                ],
+                confidence=0.8,
+            )
+        if any(k in low for k in ("dcd", "dicyandiamide", "nitrification inhibitor")):
+            return GroundingDecision(
+                kind="clarify",
+                reply=(
+                    "**DCD** (dicyandiamide) is a real nitrification inhibitor used to slow soil nitrate leaching and N2O "
+                    "emissions from nitrogen fertilizers. EcoLens does not ship a dedicated industrial DCD synthesis LCI "
+                    "(and won't fabricate one). Which model would you like to build?"
+                ),
+                clarify_options=[
+                    "1 t urea with DCD inhibitor cradle-to-grave",
+                    "1 kg DCD chemical synthesis (no database)",
+                    "1 t urea without inhibitor cradle-to-grave",
+                ],
+                confidence=0.8,
+            )
 
     # 5. Semantic Grounding + Optional Free Wikipedia Entity Grounding when zero local signals fired
     sem_hits = semantic_search_processes(intent.product_name or clean, top_k=3, min_score=0.35)
