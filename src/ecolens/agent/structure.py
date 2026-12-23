@@ -867,6 +867,8 @@ def _infer_edit_from_instruction(instruction: str) -> StructureEditRequest:
         return StructureEditRequest(instruction=instruction, operation="strip_db_links")
     if any(k in low for k in ("recycling credit", "avoided credit", "avoided burden")):
         return StructureEditRequest(instruction=instruction, operation="add_credit")
+    if any(k in low for k in ("cradle to gate", "cradle-to-gate", "factory gate")):
+        return StructureEditRequest(instruction=instruction, operation="set_scope", scope="cradle_to_gate")
     if "cradle to grave" in low or "cradle-to-grave" in low:
         return StructureEditRequest(instruction=instruction, operation="set_scope", scope="cradle_to_grave")
     if "gate to gate" in low or "gate-to-gate" in low:
@@ -891,7 +893,8 @@ def _infer_edit_from_instruction(instruction: str) -> StructureEditRequest:
     if low.startswith(("remove ", "delete ", "drop ")):
         target = re.sub(r"^(remove|delete|drop)\s+(the\s+)?", "", instruction.strip(), flags=re.I).strip(" .")
         return StructureEditRequest(instruction=instruction, operation="remove_stage", stage_id=_slug(target))
-    return StructureEditRequest(instruction=instruction, operation="add_credit")
+    # Never silently mutate the diagram on an unrecognised instruction.
+    return StructureEditRequest(instruction=instruction, operation=None)
 
 
 def apply_structure_edit(
