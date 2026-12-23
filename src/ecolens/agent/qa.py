@@ -52,6 +52,71 @@ def run_qa_gates(
     if not val_report.valid:
         reasons.append("Critical validation errors block calculation.")
 
+    # 1b. G-REACH (graph reachability from functional unit product node, scoped to active stages)
+    from ecolens.data_io import load_scopes
+
+    scope_map = {s.id: set(s.included_stages) for s in load_scopes()}
+    active_stages = scope_map.get(diagram.project.scope or "", {"cradle", "gate", "use", "grave"})
+
+    fu_node = diagram.project.functional_unit.node
+    rev_adj: dict[str, set[str]] = {}
+    fwd_adj: dict[str, set[str]] = {}
+    for e in diagram.edges:
+        rev_adj.setdefault(e.target_node, set()).add(e.source_node)
+        fwd_adj.setdefault(e.source_node, set()).add(e.target_node)
+
+    can_reach_fu: set[str] = {fu_node}
+    stack = [fu_node]
+    while stack:
+        cur = stack.pop()
+        for src in rev_adj.get(cur, ()):
+            if src not in can_reach_fu:
+                can_reach_fu.add(src)
+                stack.append(src)
+
+    # Waste sinks are valid downstream branches if fed by a node that reaches the FU.
+    reachable_from_core: set[str] = set(can_reach_fu)
+    w_stack = list(can_reach_fu)
+    while w_stack:
+        cur = w_stack.pop()
+        for tgt in fwd_adj.get(cur, ()):
+            if tgt not in reachable_from_core:
+                reachable_from_core.add(tgt)
+                w_stack.append(tgt)
+
+    in_scope_nodes = [
+        n
+        for n in diagram.nodes
+        if n.type not in {"environment", "boundary"} and (not n.stage or n.stage in active_stages or n.id == fu_node)
+    ]
+    unreachable_core = [
+        n.id
+        for n in in_scope_nodes
+        if n.type in {"source", "process", "transport"} and n.id not in can_reach_fu
+    ]
+    unreachable_waste = [
+        n.id
+        for n in in_scope_nodes
+        if n.type == "waste" and n.id not in reachable_from_core
+    ]
+    dead_nodes = unreachable_core + unreachable_waste
+    gates.append(
+        QaGateResult(
+            id="G-REACH",
+            status="fail" if unreachable_core else ("warn" if unreachable_waste else "pass"),
+            message=(
+                f"All {len(in_scope_nodes)} active in-scope nodes are connected to the functional unit."
+                if not dead_nodes
+                else f"Disconnected/unreachable in-scope node(s) detected: {', '.join(dead_nodes[:6])}."
+            ),
+            details={"unreachable_core": unreachable_core, "unreachable_waste": unreachable_waste},
+        )
+    )
+    if unreachable_core:
+        reasons.append(f"Disconnected process/source node(s) cannot reach the functional unit: {', '.join(unreachable_core[:5])}.")
+    elif unreachable_waste:
+        reasons.append(f"Unconnected waste node(s): {', '.join(unreachable_waste[:5])}.")
+
     # 2. G-BALANCE (mass, energy, double-counting, renewable-evidence & duplicate-credit checks)
     bal_issues = [
         i

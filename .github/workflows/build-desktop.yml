@@ -29,6 +29,11 @@ on:
 permissions:
   contents: write
 
+# Cancel superseded desktop builds on rapid pushes (keep release tag builds isolated).
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   build-windows:
     name: Windows x64 (.exe)

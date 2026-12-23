@@ -531,13 +531,13 @@
         {
           "id": "conc_clinker_feed",
           "name": "Limestone, Clay & Binder Feedstock",
-          "flow_id": "raw_material",
-          "amount_per_unit": 0.55,
+          "flow_id": "lime_caco3",
+          "amount_per_unit": 1.25,
           "unit": "kg",
-          "db_query": "CEM I cement, at plant",
+          "db_query": "limestone, crushed",
           "ghg_scope": "scope_3",
-          "notes": "Raw meal mineral extraction and gypsum addition",
-          "source": "Screening material input for Ready-Mix Concrete & Cementitious Material; replace with supplier/EPD or database process."
+          "notes": "Raw meal mineral extraction (~1.25 kg CaCO3/clay per kg CEM I cement) and gypsum addition",
+          "source": "Starter lime_caco3 quarrying factor (0.015 kg CO2e/kg); calcination CO2 accounted separately in direct_co2_kg."
         },
         {
           "id": "conc_water",
