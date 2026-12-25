@@ -856,7 +856,7 @@ def apply_structure_edit(
             source=f"agent user-added stage ({data_mode})",
         )
         nodes.insert(max(0, len(nodes) - 2), new_node)
-        flow_id, kind, unit = _pick_stage_flow(st)
+        _flow_id, _kind, unit = _pick_stage_flow(st)
         if st.node_type in {"source", "transport", "waste"}:
             raise ValueError(f"Add {st.name} on the canvas with its measured or estimated quantity in {unit}. No quantity was assumed.")
         elif st.node_type == "process" and main_proc is not None and prod_node is not None:
