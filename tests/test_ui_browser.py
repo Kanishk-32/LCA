@@ -334,7 +334,7 @@ def test_landing_page_loads_structures_and_templates_in_browser(
     browser.wait_for("Boolean(document.querySelector('.site-brand-mark img')?.complete)")
     assert browser.eval_js("document.querySelector('.site-brand-mark img')?.naturalWidth > 0") is True
     assert browser.eval_js("Boolean(document.querySelector('#btn-download-dmg') && document.querySelector('#btn-download-win'))") is True
-    browser.wait_for("(document.querySelector('#btn-download-win')?.getAttribute('href') || '').includes('EcoLens-2.1.0-win-x64.exe')")
+    browser.wait_for("(document.querySelector('#btn-download-win')?.getAttribute('href') || '').includes('EcoLens-2.2.0-win-x64.exe')")
     assert browser.eval_js("document.querySelector('#btn-download-win')?.getAttribute('aria-disabled')") is None
     browser.click("#tab-install-win")
     assert browser.eval_js("!document.querySelector('#install-steps-win').classList.contains('hidden')") is True
@@ -697,10 +697,11 @@ def test_lca_agent_docked_workflow_and_no_db_mode_in_browser(
     grade_txt = browser.eval_js("document.querySelector('#agent-result-grade').textContent")
     assert "Grade" in grade_txt
 
-    # Modify structure via docked chip (+ Recycling Credit)
+    # Measurement advice is a read-only turn, not an automatic credit.
     before_nodes = browser.eval_js("document.querySelectorAll('#canvas-nodes-layer .flow-node').length")
-    browser.eval_js("document.querySelector('[data-agent-mod=\"add_credit\"]').click()")
-    browser.wait_for(f"document.querySelectorAll('#canvas-nodes-layer .flow-node').length > {before_nodes}")
+    browser.eval_js("document.querySelector('#agent-measure-next').click()")
+    browser.wait_for("document.querySelector('#agent-priorities') !== null")
+    assert browser.eval_js("document.querySelectorAll('#canvas-nodes-layer .flow-node').length") == before_nodes
 
     # Intent Gate: New session -> "Hi" stays conversational without opening #agent-plan-card
     browser.click("#agent-reset-btn")
@@ -711,7 +712,10 @@ def test_lca_agent_docked_workflow_and_no_db_mode_in_browser(
           document.querySelector('#agent-composer-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
         })()"""
     )
-    browser.wait_for("document.querySelectorAll('.agent-msg').length >= 2")
+    browser.wait_for(
+        "document.querySelectorAll('.agent-msg').length >= 2 "
+        "&& !document.querySelector('#agent-start-btn').disabled"
+    )
     assert browser.eval_js("document.querySelector('#agent-plan-card') === null") is True
 
     # Imaginary prompt -> rejected cleanly without building a fake plan

@@ -12,7 +12,7 @@
     "functional_unit_amount": 1000.0,
     "functional_unit_unit": "tkm",
     "functional_unit_product": "freight service (1,000 tonne-km)",
-    "scope": "service_operations",
+    "scope": "cradle_to_gate",
     "method": "gwp100_ar6",
     "headline_category": "climate_change",
     "grid_region": "global_average"

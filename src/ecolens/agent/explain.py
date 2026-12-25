@@ -159,8 +159,8 @@ def explain_calculation(
     ]
 
     what_ifs: list[str] = []
-    if hotspots:
-        top = hotspots[0]
+    if any(h["impact"] > 0 for h in hotspots):
+        top = next(h for h in hotspots if h["impact"] > 0)
         what_ifs.append(
             f"Primary hotspot lever: '{top['node_name']}' drives {top['share_pct']}% ({top['impact']:,.4g} {unit}) of total impact — prioritizing reduction or cleaner inputs here has the highest leverage."
         )
@@ -214,9 +214,12 @@ def explain_calculation(
         )
 
     sector_benchmark = None
-    if archetype is not None:
+    if archetype is not None and session and session.data_mode == "hybrid" and "co2" in unit.lower():
         priors_map = (load_sector_priors().get("sectors") or {}).get(archetype.id)
-        if isinstance(priors_map, dict) and priors_map.get("sample_count"):
+        if (isinstance(priors_map, dict) and priors_map.get("sample_count")
+                and priors_map.get("exemplars")
+                and all(x.get("unit") == fu.unit for x in priors_map["exemplars"])
+                and all(priors_map.get(k) is not None for k in ("p25_kg_co2e", "median_kg_co2e", "p75_kg_co2e"))):
             sector_benchmark = {
                 "sector": archetype.title,
                 "method": priors_map.get("method", "EF v3.1"),
@@ -229,17 +232,27 @@ def explain_calculation(
     edge_lookup = {(e.source_node, e.target_node, e.flow): e for e in diagram.edges}
     # Background-LCI expansion edges live inside sub-diagrams, so the top-level edge lookup
     # cannot see their provenance. Resolve the emission/supply factor back to its starter row.
-    bg_factor_source: dict[str, str] = {}
-    for factors in load_background_lci().values():
-        for factor in factors:
-            source = factor.source or f"starter background LCI ({factor.flow_id})"
-            bg_factor_source.setdefault(factor.emission_flow, source)
-            bg_factor_source.setdefault(factor.flow_id, source)
+    # Match background provenance by supplying flow AND emitted species. Many
+    # unrelated factors emit CO2; looking it up by species alone misattributes them.
+    background = load_background_lci()
+    grid = load_grid_factors().get(diagram.project.grid_region or "")
+    def background_source(node_id: str, emission: str) -> str:
+        sources = set()
+        for edge in edges_by_src.get(node_id, []):
+            if edge.flow == "electricity_grid" and emission == "co2_fossil":
+                if diagram.project.custom_grid_co2_per_mwh is not None:
+                    sources.add(diagram.project.custom_grid_source or "Custom grid (source not recorded)")
+                    continue
+                if grid and grid.source:
+                    sources.add(grid.source)
+                    continue
+            sources.update(row.source for row in background.get(edge.flow, []) if row.emission_flow == emission and row.source)
+        return "; ".join(sorted(sources))
     sorted_flows = sorted(res.contributions.by_flow, key=lambda f: (abs(f.impact), abs(f.scaled_amount)), reverse=True)
     inventory_flows = []
     for sf in sorted_flows[:14]:
         matched_edge = edge_lookup.get((sf.source_node, sf.target_node, sf.flow))
-        fallback_source = bg_factor_source.get(sf.flow, "")
+        fallback_source = background_source(sf.source_node, sf.flow) if matched_edge is None else "Source not recorded"
         if not fallback_source and matched_edge is None:
             from_name = node_by_id[sf.source_node].name if sf.source_node in node_by_id else sf.source_node
             fallback_source = f"background LCI expansion from '{from_name}'"
@@ -310,6 +323,16 @@ def explain_calculation(
     elec_flows = [f for f in res.contributions.by_flow if f.flow == "electricity_grid" and f.scaled_amount > 0]
     if elec_flows:
         ef = elec_flows[0]
+        elec_sources = {f.source_node for f in elec_flows}
+        # The technosphere `electricity_grid` edge itself carries 0 impact; the solved grid
+        # impact lives on the auto-LCI emission rows leaving those electricity source node(s).
+        grid_lci_impact = sum(
+            float(f.impact)
+            for f in res.contributions.by_flow
+            if f.source_node in elec_sources and f.kind == "emission"
+        )
+        if grid_lci_impact == 0.0:
+            grid_lci_impact = float(ef.impact)
         bg_elec = next((r for r in bg_lci.get("electricity_grid", []) if r.emission_flow == "co2_fossil"), None)
         if diagram.project.custom_grid_co2_per_mwh is not None:
             g_factor_kg_per_mwh: Optional[float] = float(diagram.project.custom_grid_co2_per_mwh)
@@ -323,12 +346,15 @@ def explain_calculation(
                 else (bg_elec.source if bg_elec and bg_elec.source else "data/starter/background_lci.csv")
             )
             g_label = grid_label
-        kwh_equiv = ef.scaled_amount * 1000.0 if ef.unit.lower() == "mwh" else ef.scaled_amount
+        total_kwh = sum(
+            float(f.scaled_amount) * 1000.0 if f.unit.lower() == "mwh" else float(f.scaled_amount)
+            for f in elec_flows
+        )
         if g_factor_kg_per_mwh is not None:
             formula_audit.append(
                 {
                     "label": "Grid Electricity CO2e",
-                    "formula": f"{kwh_equiv:g} kWh × {(g_factor_kg_per_mwh / 1000.0):.4f} kg CO2/kWh = {(kwh_equiv * g_factor_kg_per_mwh / 1000.0):.4g} kg CO2 (direct; {ef.impact:.4g} {unit} total grid LCI)",
+                    "formula": f"{total_kwh:g} kWh × {(g_factor_kg_per_mwh / 1000.0):.4f} kg CO2/kWh = {(total_kwh * g_factor_kg_per_mwh / 1000.0):.4g} kg CO2 (direct; {grid_lci_impact:.4g} {unit} total grid LCI)",
                     "source": f"{g_label} ({g_src})",
                 }
             )
@@ -336,12 +362,20 @@ def explain_calculation(
     freight_flows = [f for f in res.contributions.by_flow if f.flow == "freight_transport" and f.scaled_amount > 0]
     if freight_flows:
         ff = freight_flows[0]
+        freight_sources = {f.source_node for f in freight_flows}
+        freight_lci_impact = sum(
+            float(f.impact)
+            for f in res.contributions.by_flow
+            if f.source_node in freight_sources and f.kind == "emission"
+        )
+        if freight_lci_impact == 0.0:
+            freight_lci_impact = float(ff.impact)
         bg_freight = next((r for r in bg_lci.get("freight_transport", []) if r.emission_flow == "co2_fossil"), None)
         if bg_freight is not None:
             formula_audit.append(
                 {
                     "label": "Freight Transport Emissions",
-                    "formula": f"{ff.scaled_amount:g} {ff.unit} × {float(bg_freight.factor):g} kg CO2/{bg_freight.flow_unit} = {(ff.scaled_amount * float(bg_freight.factor)):.4g} kg CO2 ({ff.impact:.4g} {unit} solved)",
+                    "formula": f"{ff.scaled_amount:g} {ff.unit} × {float(bg_freight.factor):g} kg CO2/{bg_freight.flow_unit} = {(ff.scaled_amount * float(bg_freight.factor)):.4g} kg CO2 ({freight_lci_impact:.4g} {unit} solved)",
                     "source": bg_freight.source or "data/starter/background_lci.csv",
                 }
             )

@@ -384,7 +384,7 @@ def _desktop_artifact_url(
 
 def desktop_dmg_filename() -> str:
     """Filename shown for the macOS Apple Silicon DMG download."""
-    return _env("ECOLENS_DMG_FILENAME") or "EcoLens-2.1.0-arm64.dmg"
+    return _env("ECOLENS_DMG_FILENAME") or "EcoLens-2.2.0-arm64.dmg"
 
 
 def desktop_dmg_path() -> Optional[Path]:
@@ -404,7 +404,7 @@ def desktop_dmg_url() -> str:
 
 def desktop_win_filename() -> str:
     """Filename shown for the Windows x64 NSIS installer download."""
-    return _env("ECOLENS_WIN_FILENAME") or "EcoLens-2.1.0-win-x64.exe"
+    return _env("ECOLENS_WIN_FILENAME") or "EcoLens-2.2.0-win-x64.exe"
 
 
 def desktop_win_path() -> Optional[Path]:

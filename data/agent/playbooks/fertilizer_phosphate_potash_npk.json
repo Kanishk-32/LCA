@@ -400,7 +400,7 @@
         "include_if_scopes": [
           "cradle_to_gate",
           "gate_to_gate",
-          "circular_recycling"
+          "cradle_to_cradle"
         ]
       },
       {

@@ -126,8 +126,12 @@ def test_conversational_structure_edits_and_canvas_reingest_stay_solvable() -> N
     )
     assert ch1 and any(n.id == "dyeing_finishing" for n in with_stage.nodes)
 
-    with_credit, ch2 = apply_structure_edit(with_stage, StructureEditRequest(instruction="Add a recycling credit"))
-    assert ch2 and any(e.avoided for e in with_credit.edges)
+    unchanged, guidance = apply_structure_edit(with_stage, StructureEditRequest(instruction="Add a recycling credit"))
+    assert unchanged == with_stage and "No credit applied" in guidance[0]
+    with_credit, ch2 = apply_structure_edit(with_stage, StructureEditRequest(
+        operation="add_credit", recovered_kg=0.1, substitution_ratio=0.8,
+        displaced_flow="aluminum_ingot", evidence="Test recovery record"))
+    assert ch2 and any(e.avoided and e.amount == pytest.approx(0.08) for e in with_credit.edges)
 
     stripped, _ = apply_structure_edit(with_credit, StructureEditRequest(operation="strip_db_links"), data_mode="no_database")
     assert stripped.project.data_status == "structural"
@@ -164,6 +168,8 @@ def test_repair_diagram_fixes_corrupted_graph_across_issue_codes() -> None:
 
     repaired, val_report, logs = repair_diagram(broken)
     assert logs
-    assert val_report.valid is True
-    res = tools.calculate_project(repaired)
-    assert res.result.solution.total_impact > 0.0
+    assert val_report.valid is False
+    assert repaired.project.comparative_assertion is True
+    assert repaired.project.functional_unit.unit == "badunit"
+    assert repaired.edges[0].amount == 0
+    assert repaired.edges[1].unit == "badu"

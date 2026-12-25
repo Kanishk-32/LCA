@@ -27,6 +27,7 @@ TurnAction = Literal[
     "calculate",
     "accept_candidate",
     "clone_scenario",
+    "measure_next",
 ]
 QuestionType = Literal["number", "choice", "multi", "text", "range"]
 UnsurePolicy = Literal["use_default", "ask_followup", "block"]
@@ -273,6 +274,8 @@ class Answer(BaseModel):
     value: Any
     unit: Optional[str] = None
     origin: Literal["user", "default", "unsure"] = "user"
+    evidence: str = Field(default="", max_length=300)
+    measured: bool = False
     ts: str = ""
 
 
@@ -385,6 +388,10 @@ class StructureEditRequest(BaseModel):
     stage_id: Optional[str] = None
     scope: Optional[str] = None
     new_name: Optional[str] = None
+    recovered_kg: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
+    substitution_ratio: Optional[float] = Field(default=None, gt=0, le=1)
+    displaced_flow: Optional[str] = None
+    evidence: str = Field(default="", max_length=300)
 
 
 class AgentTurnRequest(BaseModel):
@@ -412,6 +419,9 @@ class AgentTurnResponse(BaseModel):
     qa: Optional[QaSummary] = None
     explanation: Optional[dict[str, Any]] = None
     done: bool = False
+    diagram_changed: bool = False
+    review_questions: list[Question] = Field(default_factory=list)
+    measurements: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class AgentCatalogItem(BaseModel):

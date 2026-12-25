@@ -89,6 +89,10 @@ export interface QaSummary {
 
 export interface AgentSession {
   session_id: string;
+  diagram?: ProjectDiagram | null;
+  answers?: Array<{qid: string; value: string | number; unit?: string; origin: string; evidence?: string; measured?: boolean}>;
+  assumptions?: Array<{id: string; text: string; value: unknown; unit?: string; source: string; why?: string; effect?: string}>;
+  log?: Array<{step: string; summary: string}>;
   phase: string;
   data_mode: DataMode;
   prompt: string;

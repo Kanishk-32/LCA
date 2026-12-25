@@ -35,7 +35,7 @@ def test_version_check_fails_when_one_file_diverges(tmp_path: Path) -> None:
 
     # Deliberately mutate one version in the temporary copy
     fp = repo / "frontend" / "package.json"
-    fp.write_text(fp.read_text(encoding="utf-8").replace('"2.1.0"', '"9.9.9"'), encoding="utf-8")
+    fp.write_text(fp.read_text(encoding="utf-8").replace('"2.2.0"', '"9.9.9"'), encoding="utf-8")
     ok, _versions, _msg = cv.check_versions(repo)
     assert ok is False
     assert cv.main(["--root", str(repo)]) == 1

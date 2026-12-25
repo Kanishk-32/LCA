@@ -69,28 +69,20 @@ def _usage(provider: str, model: str, input_tokens: int = 0, output_tokens: int 
     }
 
 
-@lru_cache(maxsize=64)
-def _cached_emergency_call(
+def _invoke_provider_json(
     provider: str,
     model: str,
     api_key: str,
-    prompt_norm: str,
-    data_mode: str,
+    instruction: str,
+    *,
+    max_tokens: Optional[int] = None,
 ) -> Optional[tuple[dict[str, Any], dict[str, Any]]]:
-    sys_prompt = load_agent_system_prompt()
-    instruction = (
-        f"{sys_prompt}\n\n"
-        f"Emergency decomposition request (data_mode={data_mode}).\n"
-        "Return ONLY valid JSON with keys:\n"
-        '{"valid_lca": true|false, "rejection_reason": "...", "title": "...", '
-        '"stages": [{"id": "snake_id", "name": "Stage Name", "node_type": "source|process|transport|waste", '
-        '"stage": "cradle|gate|use|grave", "ghg_scope": "scope_1|scope_2|scope_3", "default_flows": ["raw_material"], "notes": "..."}]}\n'
-        "Do not invent numeric quantities or emission factors. Use 3-8 stages that reflect the actual "
-        "product's material and process route.\n"
-        f"User input: {prompt_norm[:_MAX_PROMPT_CHARS]}"
-    )
+    """Call the configured LLM provider and return ``(parsed_json, usage)`` or None."""
     timeout = float(config.agent_tool_timeout_seconds())
-    max_tok = min(1200, config.agent_max_turn_tokens())
+    # Local Ollama models need longer than serverless 8s budgets to cold-load and emit JSON flowsheets.
+    if provider == "ollama":
+        timeout = max(timeout, 120.0)
+    max_tok = min(max_tokens or 1800, config.agent_max_turn_tokens())
 
     try:
         if provider == "ollama":
@@ -101,6 +93,7 @@ def _cached_emergency_call(
                     "model": use_model,
                     "messages": [{"role": "user", "content": instruction}],
                     "stream": False,
+                    "format": "json",
                     "options": {"temperature": 0.1, "num_predict": max_tok},
                 },
                 {},
@@ -159,17 +152,21 @@ def _cached_emergency_call(
             )
 
         if provider == "gemini":
-            use_model = model or "gemini-2.0-flash"
+            use_model = model or "gemini-3.5-flash-lite"
             data = _post_json(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{use_model}:generateContent",
                 {
                     "contents": [{"parts": [{"text": instruction}]}],
-                    "generationConfig": {"temperature": 0.1, "maxOutputTokens": max_tok},
+                    "generationConfig": {
+                        "temperature": 0.1,
+                        "maxOutputTokens": max_tok,
+                        "responseMimeType": "application/json",
+                    },
                 },
                 # The key travels in a header, never in the query string, so it cannot
                 # leak into proxy logs, browser history or stack traces.
                 {"x-goog-api-key": api_key},
-                timeout,
+                max(timeout, 25.0),
             )
             content = data["candidates"][0]["content"]["parts"][0]["text"]
             parsed = _extract_json_object(content)
@@ -209,6 +206,39 @@ def _cached_emergency_call(
     except Exception:
         return None
     return None
+
+
+def call_llm_json(instruction: str, *, max_tokens: Optional[int] = None) -> Optional[tuple[dict[str, Any], dict[str, Any]]]:
+    """Public helper calling the configured LLM provider (Ollama requires no API key)."""
+    provider, api_key, model = _provider_key()
+    if provider == "none":
+        return None
+    if provider != "ollama" and not api_key:
+        return None
+    return _invoke_provider_json(provider, model, api_key, instruction, max_tokens=max_tokens)
+
+
+@lru_cache(maxsize=64)
+def _cached_emergency_call(
+    provider: str,
+    model: str,
+    api_key: str,
+    prompt_norm: str,
+    data_mode: str,
+) -> Optional[tuple[dict[str, Any], dict[str, Any]]]:
+    sys_prompt = load_agent_system_prompt()
+    instruction = (
+        f"{sys_prompt}\n\n"
+        f"Emergency decomposition request (data_mode={data_mode}).\n"
+        "Return ONLY valid JSON with keys:\n"
+        '{"valid_lca": true|false, "rejection_reason": "...", "title": "...", '
+        '"stages": [{"id": "snake_id", "name": "Stage Name", "node_type": "source|process|transport|waste", '
+        '"stage": "cradle|gate|use|grave", "ghg_scope": "scope_1|scope_2|scope_3", "default_flows": ["raw_material"], "notes": "..."}]}\n'
+        "Do not invent numeric quantities or emission factors. Use 3-8 stages that reflect the actual "
+        "product's material and process route.\n"
+        f"User input: {prompt_norm[:_MAX_PROMPT_CHARS]}"
+    )
+    return _invoke_provider_json(provider, model, api_key, instruction, max_tokens=1200)
 
 
 def emergency_decompose_prompt(prompt: str, data_mode: str = "hybrid") -> Optional[dict[str, Any]]:

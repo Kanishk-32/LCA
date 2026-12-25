@@ -5,7 +5,7 @@ from typing import Optional
 from ecolens.agent.calc import evaluate_formula
 from ecolens.agent.resolver import ResolutionOutcome
 from ecolens.agent.schemas import AgentSession, ArchetypeSpec, PlaybookSpec
-from ecolens.engine.parameters import ParameterFormulaError
+import re
 from ecolens.models import (
     Edge,
     FunctionalUnit,
@@ -175,12 +175,16 @@ def assemble_playbook_diagram(
             continue
         if not _matches_condition(e.include_if_scopes, e.include_if_params, active_scope, param_env):
             continue
-        amt = float(e.amount)
-        if e.formula:
-            try:
-                amt = evaluate_formula(e.formula, param_env)
-            except ParameterFormulaError:
-                amt = float(e.amount)
+        amt = evaluate_formula(e.formula, param_env) if e.formula else float(e.amount)
+        src = e.source or f"playbook:{playbook.id}@{playbook.version}"
+        dtype = e.data_type
+        for name in sorted(set(re.findall(r"[A-Za-z_]\w*", e.formula or ""))):
+            ref, quality = outcome.param_sources.get(name, ("", "generic"))
+            if ref.startswith(("Measured ", "User estimate ")) or "placeholder" in ref.lower():
+                src += f"; {name}: {ref}"
+                # A formula derived from a measurement isn't itself a meter reading.
+                if quality == "estimated":
+                    dtype = "estimated"
         edges.append(
             Edge(
                 id=f"e_{playbook.id}_{i}",
@@ -191,8 +195,8 @@ def assemble_playbook_diagram(
                 unit=e.unit,
                 formula=e.formula,
                 avoided=e.avoided,
-                source=e.source or f"playbook:{playbook.id}@{playbook.version}",
-                data_type=e.data_type,
+                source=src,
+                data_type=dtype,
                 notes=e.notes or None,
             )
         )
@@ -219,7 +223,9 @@ def _adapt_nitrogen_playbook_for_an_can(
     import re
 
     from ecolens.agent.intent import fertilizer_profile_from_prompt
-    from ecolens.engine.fertilizer_physics import field_emission_parameters
+    from ecolens.engine.fertilizer_physics import (
+        AN_N_FRACTION, AN_NH3_PER_T, CAN_AN_PER_T, CAN_LIME_PER_T, CAN_N_FRACTION, field_emission_parameters,
+    )
 
     profile = fertilizer_profile_from_prompt(session.prompt)
     if profile is None or profile.route != "N2_AN_CAN":
@@ -231,17 +237,18 @@ def _adapt_nitrogen_playbook_for_an_can(
         or re.search(r"\bCAN\b", session.prompt or "")
         or re.search(r"\bcan\s+(?:fertiliz|fertilis|granul|nitrogen|crop|soil)", prompt_low)
     )
-    n_pct = 27.0 if is_can else 35.0
-    label = "Calcium Ammonium Nitrate (27% N)" if is_can else "Ammonium Nitrate (35% N)"
-    # Stoichiometry: 2 NH3 (34.062) -> 1 NH4NO3 (80.043) => 0.4255 t NH3 / t pure AN.
-    an_fraction = (n_pct / 35.0)
-    nh3_per_t = round(0.4255 * an_fraction, 4)
+    n_pct = 100 * (CAN_N_FRACTION if is_can else AN_N_FRACTION)
+    product = "Calcium Ammonium Nitrate" if is_can else "Ammonium Nitrate"
+    label = f"{product} ({n_pct:g}% N)"
+    an_fraction = CAN_AN_PER_T if is_can else 1.0
+    nh3_per_t = AN_NH3_PER_T * an_fraction
     # Uncaptured SMR ammonia CO2 (~1.8 t CO2 / t NH3; screening average without urea capture).
     smr_co2_kg = round(nh3_per_t * 1800.0, 2)
     ng_m3 = round(nh3_per_t * 1050.0, 2)
     # Screening-grade nitric-acid abatement N2O (~1.5 kg N2O / t pure AN; wide range across plants).
     nitric_n2o_kg = round(1.5 * an_fraction, 4)
     # IPCC (2019) Vol. 4 Ch. 11 field emissions using ammonium_nitrate (FracGASF=0.05, no hydrolysis CO2).
+    can_limestone_kg_per_t = round(1000.0 * CAN_LIME_PER_T, 2)
     field_vals = field_emission_parameters(
         n_applied_kg=n_pct * 10.0,
         climate_zone=profile.climate_zone,
@@ -275,16 +282,31 @@ def _adapt_nitrogen_playbook_for_an_can(
                 name="Crushed Limestone Filler (CaCO3)",
                 stage="cradle",
                 ghg_scope="scope_3",
-                source="CAN formulation (~230 kg CaCO3/t for 27% N)",
+                source=f"CAN formulation (~{can_limestone_kg_per_t:g} kg CaCO3/t, mass closure)",
             ),
         )
 
+    # Update the controlling parameters too: the solver evaluates formulas afresh.
+    overrides = {
+        "NG_M3_PER_T": ng_m3,
+        "UREA_NH3_T_PER_T": nh3_per_t,
+        "N_CONTENT_FRAC": n_pct / 100.0,
+        **field_vals,
+    }
+    if not any(a.qid == "direct_process_co2" and a.origin == "user" for a in session.answers):
+        overrides["NH3_CO2_VENT_KG_PER_T"] = smr_co2_kg
+    params = [p.model_copy(update={"value": overrides[p.name], "min_value": None, "max_value": None,
+                                  "description": f"{product} screening basis: {p.name}"})
+              if p.name in overrides else p for p in diagram.parameters]
+    env = {p.name: p.value for p in params}
     new_edges: list[Edge] = []
     for edge in diagram.edges:
+        if edge.formula:
+            edge = edge.model_copy(update={"amount": evaluate_formula(edge.formula, env)})
         if edge.source_node == "ng_supply" and edge.target_node == "ammonia_plant":
             new_edges.append(edge.model_copy(update={"amount": ng_m3, "source": "SMR natural gas scaled for AN/CAN NH3 demand (screening)"}))
         elif edge.source_node == "ammonia_plant" and edge.target_node == "urea_plant" and edge.flow == "ammonia":
-            new_edges.append(edge.model_copy(update={"amount": nh3_per_t, "source": "AN/CAN stoichiometry: 2 NH3 -> NH4NO3 (0.4255 t NH3/t AN)"}))
+            new_edges.append(edge.model_copy(update={"amount": nh3_per_t, "source": f"AN/CAN stoichiometry: NH3 neutralization + Ostwald HNO3 ({AN_NH3_PER_T:.4f} t NH3/t AN)"}))
         elif edge.source_node == "ammonia_plant" and edge.target_node == "env_sink" and edge.flow == "co2_fossil":
             new_edges.append(edge.model_copy(update={"amount": smr_co2_kg, "source": "SMR ammonia CO2 without urea capture (~1.8 t CO2/t NH3, screening)", "data_type": "estimated"}))
         elif edge.source_node == "urea_plant" and edge.target_node == "env_sink" and edge.flow == "co2_fossil":
@@ -355,13 +377,13 @@ def _adapt_nitrogen_playbook_for_an_can(
                 **{"from": "limestone_filler", "to": "urea_plant"},
                 flow="lime_caco3",
                 kind="material",
-                amount=round(1000.0 * (1.0 - an_fraction), 2),
+                amount=can_limestone_kg_per_t,
                 unit="kg",
-                source="CAN CaCO3 filler balance (~228.6 kg/t for 27% N)",
+                source=f"CAN CaCO3 filler balance ({can_limestone_kg_per_t:g} kg/t screening)",
                 data_type="estimated",
             )
         )
 
     title = f"{label} ({active_scope.replace('_', '-')})"
     meta = diagram.project.model_copy(update={"name": title, "data_status": "derived"})
-    return diagram.model_copy(update={"project": meta, "nodes": new_nodes, "edges": new_edges})
+    return diagram.model_copy(update={"project": meta, "nodes": new_nodes, "edges": new_edges, "parameters": params})

@@ -9,7 +9,9 @@ import type {
   AgentMessageItem,
   AgentQuestion,
   AgentTurnResponse,
+  Measurement,
 } from "./agentTypes";
+import { CompareBaseline, InputReview, MeasureNext, ModelChanges } from "./StudyReview";
 
 const STORAGE_KEY = "ecolens_agent_session_v1";
 const DEFAULT_METHOD_FALLBACK = "gwp100_ar6";
@@ -157,8 +159,13 @@ function hydrateState(): StoredAgentState {
 
 export function AgentDock() {
   const reduceMotion = useReducedMotion();
-  const initial = hydrateState();
+  const [initial] = useState(hydrateState);
+  const [review, setReview] = useState<AgentQuestion[]>([]);
+  const [measurements, setMeasurements] = useState<Measurement[] | null>(null);
+  const [failure, setFailure] = useState("");
+  const [preview, setPreview] = useState<{ response: AgentTurnResponse; revision: string } | null>(null);
   const [session, setSession] = useState<AgentSession | null>(initial.session);
+  const request = useRef<AbortController | null>(null);
   const [messages, setMessages] = useState<AgentMessageItem[]>(initial.messages);
   const [question, setQuestion] = useState<AgentQuestion | null>(initial.question);
   const [explanation, setExplanation] = useState<AgentExplanation | null>(initial.explanation);
@@ -197,7 +204,7 @@ export function AgentDock() {
         );
       }
     } catch {
-      // Ignore storage quota restrictions.
+      setFailure("This session couldn't be saved. Export your project before closing.");
     }
     syncTopbarBadge(session?.qa);
   }, [session, messages, question, explanation]);
@@ -218,43 +225,74 @@ export function AgentDock() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length, session?.phase, question?.id, explanation?.total_impact, busy]);
 
-  const runTurn = useCallback(async (payload: Record<string, unknown>, userEcho: string | null = null) => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    try {
-      const resp = await requestJson<AgentTurnResponse>("/api/agent/turn", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-      if (userEcho) {
-        setMessages((prev) => [...prev, { role: "user", text: userEcho }]);
-      }
-      if (resp.session) {
-        setSession(resp.session);
-        setDraftMode(resp.session.data_mode);
-      }
-      if (Array.isArray(resp.messages) && resp.messages.length) {
-        setMessages((prev) => [...prev, ...resp.messages]);
-      }
-      setQuestion(resp.question || null);
-      if (resp.explanation !== undefined) {
-        setExplanation(resp.explanation || null);
-      }
-      if (resp.diagram) {
-        window.__ECOLENS_AGENT_BRIDGE__?.syncDiagram(resp.diagram);
-      }
-      syncTopbarBadge(resp.session?.qa);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "LCA Agent request failed.";
-      window.__ECOLENS_AGENT_BRIDGE__?.notifyToast(msg);
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
+  const accept = useCallback((resp: AgentTurnResponse, first: boolean) => {
+    if (resp.diagram_changed && resp.diagram) {
+      const bridge = window.__ECOLENS_AGENT_BRIDGE__;
+      if (!bridge?.canApply()) throw new Error("Return to the main canvas before applying changes.");
+      bridge.syncDiagram(resp.diagram, first);
     }
+    setSession(resp.session);
+    setDraftMode(resp.session.data_mode);
+    setMessages(prev => [...prev, ...resp.messages]);
+    setQuestion(resp.question ?? null);
+    setReview(resp.review_questions ?? []);
+    if (resp.explanation || resp.diagram_changed || !resp.session.qa || !resp.session.qa.valid) setExplanation(resp.explanation ?? null);
+    setMeasurements(null);
+    setPreview(null);
   }, []);
 
+  const cancelTurn = useCallback(() => {
+    request.current?.abort();
+    request.current = null;
+    busyRef.current = false;
+    setBusy(false);
+  }, []);
+
+  const runTurn = useCallback(async (payload: Record<string, unknown>, userEcho: string | null = null) => {
+    if (busyRef.current) return;
+    const ctrl = new AbortController();
+    request.current = ctrl;
+    busyRef.current = true;
+    setBusy(true);
+    setFailure("");
+    setPreview(null);
+    if (userEcho) setMessages(prev => [...prev, { role: "user", text: userEcho }]);
+    const bridge = window.__ECOLENS_AGENT_BRIDGE__;
+    const active = bridge?.getActiveDiagram();
+    const revision = JSON.stringify(active ?? null);
+    const prior = payload.session as AgentSession | undefined;
+    const editing = prior?.phase === "verify" || prior?.phase === "result";
+    try {
+      if (editing && !active) throw new Error("Open the study on the canvas first.");
+      const resp = await requestJson<AgentTurnResponse>("/api/agent/turn", {
+        method: "POST", signal: ctrl.signal,
+        body: JSON.stringify(editing ? { ...payload, diagram: active } : payload), timeoutMs: 130_000,
+      });
+      if (request.current !== ctrl) return;
+      if (JSON.stringify(bridge?.getActiveDiagram() ?? null) !== revision) {
+        throw new Error("The canvas changed during this request. Nothing was applied. Please retry.");
+      }
+      if (editing && resp.diagram_changed && resp.diagram) {
+        setPreview({ response: resp, revision });
+      } else {
+        accept(resp, !editing);
+        if (payload.action === "measure_next" || resp.measurements?.length) setMeasurements(resp.measurements);
+      }
+    } catch (err) {
+      if (request.current !== ctrl) return;
+      setFailure(err instanceof Error ? err.message : "LCA Agent request failed.");
+      if (userEcho && promptRef.current && payload.user_input) promptRef.current.value = userEcho;
+    } finally {
+      if (request.current === ctrl) { request.current = null; busyRef.current = false; setBusy(false); }
+    }
+  }, [accept]);
+
   const resetSession = useCallback(() => {
+    cancelTurn();
+    setFailure("");
+    setPreview(null);
+    setMeasurements(null);
+    setReview([]);
     setSession(null);
     setMessages([]);
     setQuestion(null);
@@ -302,6 +340,7 @@ export function AgentDock() {
     e.preventDefault();
     const text = (promptRef.current?.value || "").trim();
     if (!text || busy) return;
+    if (question && session && !question.default && !question.choices?.length) setFailure("A value is required for this input.");
     if (promptRef.current) promptRef.current.value = "";
     if (!session || !session.plan || session.phase === "chat" || session.phase === "clarify") {
       void runTurn({ action: "start", session: session || undefined, user_input: text, data_mode: activeMode }, text);
@@ -329,12 +368,24 @@ export function AgentDock() {
   const handleQuestionForm = (e: FormEvent) => {
     e.preventDefault();
     if (!question || !session || busy) return;
-    const rawVal = qValueRef.current?.value ?? "";
+    const rawVal = (qValueRef.current?.value ?? "").trim();
+    if (question.type === "number" || question.type === "range") {
+      if (!rawVal || !Number.isFinite(Number(rawVal))) {
+        setFailure("Enter a finite number or choose a default.");
+        return;
+      }
+    }
     const val = question.type === "number" || question.type === "range" ? Number(rawVal) : rawVal;
-    if ((question.type === "number" || question.type === "range") && !Number.isFinite(val)) return;
     const unitVal = qUnitRef.current?.value || question.default?.unit || null;
+    const evidence = (document.getElementById("agent-q-evidence") as HTMLSelectElement | null)?.value || "estimate";
+    const note = (document.getElementById("agent-q-note") as HTMLInputElement | null)?.value?.trim() || "";
+    if (evidence === "measured" && !note) {
+      setFailure("Add a meter, record or document name for a measured value.");
+      return;
+    }
+    const defaultAccepted = evidence === "estimate" && !note && String(val) === String(question.default?.value) && unitVal === (question.default?.unit || null);
     void runTurn(
-      { action: "answer", session, answer: { qid: question.id, value: val, unit: unitVal, origin: "user" } },
+      { action: "answer", session, answer: { qid: question.id, value: val, unit: unitVal, origin: defaultAccepted ? "default" : "user", evidence: evidence === "supplier" ? `Supplier: ${note}` : note, measured: evidence === "measured" } },
       `${val}${unitVal ? ` ${unitVal}` : ""}`
     );
   };
@@ -429,7 +480,7 @@ export function AgentDock() {
             className={`agent-mode-btn ${activeMode === "no_database" ? "is-active" : ""}`}
             type="button"
             onClick={() => handleModeSwitch("no_database")}
-            title="Plan & build strictly from your answers and formulas (0 database calls)"
+            title="Skip database lookup; starter factors, formulas and estimates may still be used."
           >
             No Database
           </button>
@@ -452,7 +503,7 @@ export function AgentDock() {
               </span>
             </div>
             <div className="text-[11.5px] leading-relaxed text-[var(--text-secondary)]">
-              Ask for any real product or process—linked to indexed databases in <strong>Hybrid</strong> mode, or modeled strictly from your own values in <strong>No Database</strong> mode.
+            <strong>Use available datasets</strong> to look for upstream inventories, or skip database lookup. Both modes may use documented starter factors and estimates.
             </div>
             <div className="agent-chip-row">
               {[
@@ -569,12 +620,18 @@ export function AgentDock() {
             {anchorRef && (
               <div className="agent-kpi-box">
                 <div className="agent-kpi-label">
-                  {session.selected_db_ref ? "Multi-Hop DB Anchor" : "Matched Database Reference"}
+                  {session.selected_db_ref ? "Linked database reference" : "Suggested reference — confirm before linking"}
                 </div>
                 <div className="mt-0.5 text-[11px] font-semibold">{anchorRef.name}</div>
                 <div className="text-[10.5px] text-[var(--text-secondary)]">
                   {anchorRef.db_id} · {anchorRef.unit || "unit"} · match {Math.round((anchorRef.score || 0) * 100)}%
                 </div>
+                {!session.selected_db_ref && session.db_candidates?.length > 0 && (
+                  <button className="btn btn-sm mt-1" type="button" disabled={busy}
+                    onClick={() => void runTurn({ action: "accept_candidate", session, candidate: session.db_candidates[0] })}>
+                    Link this reference
+                  </button>
+                )}
               </div>
             )}
 
@@ -730,10 +787,18 @@ export function AgentDock() {
                 ) : question.default?.unit ? (
                   <span className="mono px-1.5 text-xs text-[var(--text-secondary)]">{question.default.unit}</span>
                 ) : null}
-                <button className="btn btn-sm btn-primary" type="submit">
-                  Apply
-                </button>
+                <button className="btn btn-sm btn-primary" type="submit">Apply</button>
               </form>
+            )}
+            {(question.type === "number" || question.type === "range") && (
+              <div key={question.id} className="flex flex-wrap items-center gap-1.5">
+                <select id="agent-q-evidence" className="select w-28 text-[11px]" defaultValue="estimate" aria-label="Evidence type">
+                  <option value="estimate">My estimate</option>
+                  <option value="supplier">Supplier doc</option>
+                  <option value="measured">Measured</option>
+                </select>
+                <input id="agent-q-note" aria-label="Source record" maxLength={300} className="input min-w-0 flex-1 text-[11px]" placeholder="Source / meter / record" />
+              </div>
             )}
 
             <div className="flex flex-wrap gap-1.5 border-t border-dashed border-[var(--border)] pt-1.5">
@@ -800,7 +865,7 @@ export function AgentDock() {
                     </div>
                   </div>
                   <div className="agent-kpi-box">
-                    <div className="agent-kpi-label">Per Unit FU</div>
+                    <div className="agent-kpi-label">Impact per {session?.functional_unit.unit || "unit"}</div>
                     <div className="mono agent-kpi-val">
                       {fmtNum(explanation.impact_per_unit)} {explanation.impact_unit}
                     </div>
@@ -1047,19 +1112,40 @@ export function AgentDock() {
 
             {session && (
               <div className="agent-chip-row border-t border-[var(--border)] pt-1.5">
-                <button
-                  className="agent-chip"
-                  type="button"
-                  data-agent-mod="add_credit"
-                  onClick={() =>
-                    void runTurn(
-                      { action: "modify_structure", session, structure_edit: { operation: "add_credit" } },
-                      "+ Recycling Credit"
-                    )
-                  }
-                >
-                  + Recycling Credit
-                </button>
+                <details className="w-full">
+                  <summary className="cursor-pointer text-xs font-semibold">Model a recycling credit</summary>
+                  <form className="mt-2 grid gap-2 text-xs" onSubmit={e => {
+                    e.preventDefault();
+                    const fields = new FormData(e.currentTarget);
+                    const mass = Number(fields.get("mass"));
+                    const ratio = Number(fields.get("ratio"));
+                    const flow = String(fields.get("flow") || "").trim();
+                    const evidence = String(fields.get("source") || "").trim();
+                    if (!Number.isFinite(mass) || mass <= 0) {
+                      setFailure("Net recovered mass must be greater than 0 kg.");
+                      return;
+                    }
+                    if (!Number.isFinite(ratio) || ratio <= 0 || ratio > 1) {
+                      setFailure("Substitution ratio must be greater than 0 and at most 1.");
+                      return;
+                    }
+                    if (!flow || !evidence) {
+                      setFailure("Enter both a displaced material flow ID and supporting evidence.");
+                      return;
+                    }
+                    void runTurn({action: "modify_structure", session, structure_edit: {
+                      operation: "add_credit", recovered_kg: mass,
+                      substitution_ratio: ratio, displaced_flow: flow, evidence
+                    }}, "Preview a documented recycling credit");
+                  }}>
+                    Use the net recovered mass per process batch, not recycled content. Check that substitution is inside the study boundary.
+                    <label>Net recovered mass (kg)<input className="input w-full" type="number" step="any" min="0.000001" name="mass" required /></label>
+                    <label>Substitution ratio (0–1)<input className="input w-full" type="number" step="any" min="0.000001" max="1" name="ratio" required /></label>
+                    <label>Displaced material flow ID<input className="input w-full" name="flow" placeholder="e.g. aluminum_ingot" required /></label>
+                    <label>Evidence and allocation basis<input className="input w-full" name="source" maxLength={300} required /></label>
+                    <button type="submit" disabled={busy} className="btn btn-sm">Preview credit</button>
+                  </form>
+                </details>
                 {session.data_mode !== "no_database" && (
                   <button
                     className="agent-chip"
@@ -1094,16 +1180,13 @@ export function AgentDock() {
                   id="agent-clone-scenario"
                   onClick={() => {
                     const bridge = window.__ECOLENS_AGENT_BRIDGE__;
-                    bridge?.saveBaseline();
-                    void runTurn({
-                      action: "clone_scenario",
-                      session,
-                      user_input: bridge?.getProjectName() || "Agent Snapshot",
-                    });
-                    bridge?.notifyToast("Saved scenario snapshot & baseline.");
+                    try {
+                      bridge?.saveBaseline();
+                      bridge?.notifyToast("Saved the current canvas as baseline.");
+                    } catch { setFailure("Unable to save the baseline. Check available browser storage."); }
                   }}
                 >
-                  Save Baseline ({session.scenarios?.length || 0})
+                  Save baseline
                 </button>
               </div>
             )}
@@ -1136,7 +1219,36 @@ export function AgentDock() {
           </details>
         )}
 
-        {busy && <div className="agent-msg opacity-75">Thinking and verifying model…</div>}
+        {session && review.length > 0 && (question || session.qa) && (
+          <InputReview questions={review} answers={session.answers} busy={busy || !!preview}
+            onApply={answers_batch => void runTurn({action: session.qa ? "change_answer" : "answer_batch", session, answers_batch}, "Review inputs")} />
+        )}
+        {session?.qa && <ModelChanges session={session} />}
+        {session?.qa?.valid && <CompareBaseline key={session.log?.length} busy={busy} />}
+        {session?.qa?.valid && <MeasureNext measurements={measurements} busy={busy}
+          onMeasure={() => void runTurn({action: "measure_next", session}, "What should I measure next?")} />}
+        {preview && (
+          <section className="agent-card" id="agent-preview" aria-live="polite">
+            <strong>Preview · canvas unchanged</strong>
+            {preview.response.messages.map((m, i) => <div className="text-xs" key={i}>{m.text}</div>)}
+            {preview.response.diagram?.edges.map((edge, i) => {
+              const original = (JSON.parse(preview.revision) as AgentSession["diagram"])?.edges.find(e => e.id === edge.id);
+              if (!original || original.amount === edge.amount && original.unit === edge.unit) return null;
+              return <div className="mono text-xs" key={i}>{edge.flow}: {fmtNum(original.amount)} {original.unit} → {fmtNum(edge.amount)} {edge.unit}</div>;
+            })}
+            <div className="flex gap-2">
+              <button type="button" className="btn btn-primary btn-sm" disabled={!preview.response.qa?.valid} onClick={() => {
+                if (JSON.stringify(window.__ECOLENS_AGENT_BRIDGE__?.getActiveDiagram() ?? null) !== preview.revision) {
+                  setFailure("The canvas changed. Request a fresh preview."); setPreview(null); return;
+                }
+                try { accept(preview.response, false); } catch (err) { setFailure(String(err)); }
+              }}>Apply changes</button>
+              <button type="button" className="btn btn-sm" onClick={() => setPreview(null)}>Discard</button>
+            </div>
+          </section>
+        )}
+        {failure && <div role="alert" className="agent-msg text-[var(--emission)]">{failure}</div>}
+        {busy && <div className="agent-msg" role="status">Checking your request… <button type="button" className="btn btn-sm" onClick={cancelTurn}>Cancel</button></div>}
       </div>
 
       {/* Persistent Composer */}

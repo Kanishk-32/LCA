@@ -261,7 +261,7 @@ def _is_gibberish(text: str) -> bool:
         "pv", "ev", "pe", "pp", "ps", "pa", "hdpe", "ldpe", "lldpe", "pet", "pvc", "ptfe",
         "abs", "eps", "xps", "sbr", "pmma", "frp", "grp", "cnc", "pcb", "led", "lcd", "gpu",
         "cpu", "hvac", "bms", "lng", "lpg", "cng", "ai", "ml", "it", "co2", "ch4", "n2o", "h2",
-        "nbpt", "dcd", "npk", "dap", "map", "mop", "sop", "ssp", "tsp", "uan", "kcl", "nh3",
+        "nbpt", "dcd", "dmpp", "npk", "dap", "map", "mop", "sop", "ssp", "tsp", "uan", "kcl", "nh3",
     }
     weird = 0
     keyboard_mash = ("asdf", "qwer", "zxcv", "hjkl", "sdfg", "wert", "tyui", "ghjk")
@@ -403,11 +403,49 @@ def evaluate_interaction(
 
     # 4b. Fertilizer inhibitor additives mentioned without a host fertilizer or explicit synthesis request:
     # Offer both the scientifically correct host-fertilizer route (urea + inhibitor) and a generic
-    # chemical-synthesis screening model instead of fabricating an NBPT/DCD LCI or rejecting as unknown.
+    # chemical-synthesis screening model instead of fabricating an NBPT/DCD/DMPP LCI or rejecting as unknown.
     has_host_fertilizer = bool(intent.fertilizer_profile is not None or re.search(r"\b(urea|npk|fertilizer|fertiliser|ammonia|ammonium|uan)\b", low))
     has_synthesis_intent = any(k in low for k in ("synthesis", "chemical screening", "manufacturing route", "from raw materials", "made from"))
     if not has_host_fertilizer and not has_synthesis_intent:
-        if any(k in low for k in ("nbpt", "urease inhibitor", "volatilization inhibitor", "volatization inhibitor")):
+        has_nbpt = any(k in low for k in ("nbpt", "urease inhibitor", "volatilization inhibitor", "volatization inhibitor"))
+        has_dmpp = any(k in low for k in ("dmpp", "dimethylpyrazole"))
+        has_dcd = any(k in low for k in ("dcd", "dicyandiamide"))
+        has_ni_generic = "nitrification inhibitor" in low
+        if has_nbpt and (has_dmpp or has_dcd or has_ni_generic):
+            ni_name = "DMPP" if has_dmpp else "DCD"
+            return GroundingDecision(
+                kind="clarify",
+                reply=(
+                    f"**NBPT + {ni_name}** is a dual urease/volatilization + nitrification inhibitor blend applied as a "
+                    "low-dose coating on nitrogen fertilizers. EcoLens does not ship dedicated industrial synthesis LCIs "
+                    f"for NBPT or {ni_name} (and does not model additive production burden or nitrate-leaching reductions). "
+                    "Which model would you like to build?"
+                ),
+                clarify_options=[
+                    f"1 t urea with NBPT and {ni_name} inhibitor cradle-to-grave",
+                    f"1 kg NBPT + {ni_name} chemical synthesis cradle-to-gate (no database)",
+                    "1 t urea without inhibitor cradle-to-grave",
+                ],
+                confidence=0.8,
+            )
+        if has_dmpp:
+            return GroundingDecision(
+                kind="clarify",
+                reply=(
+                    "**DMPP** (3,4-dimethylpyrazole phosphate) is a real nitrification inhibitor used to slow soil "
+                    "N2O emissions from nitrogen fertilizers. EcoLens does not ship a dedicated industrial DMPP synthesis "
+                    "LCI (and won't fabricate one); in treated-urea mode it currently uses the placeholder -35% direct "
+                    "N2O nitrification-inhibitor factor (no additive-production burden or NO3- leaching cut). "
+                    "Which model would you like to build?"
+                ),
+                clarify_options=[
+                    "1 t urea with DMPP nitrification inhibitor cradle-to-grave",
+                    "1 kg DMPP chemical synthesis cradle-to-gate (no database)",
+                    "1 t urea without inhibitor cradle-to-grave",
+                ],
+                confidence=0.8,
+            )
+        if has_nbpt:
             return GroundingDecision(
                 kind="clarify",
                 reply=(
@@ -417,22 +455,23 @@ def evaluate_interaction(
                 ),
                 clarify_options=[
                     "1 t urea with NBPT inhibitor cradle-to-grave",
-                    "1 kg NBPT chemical synthesis (no database)",
+                    "1 kg NBPT chemical synthesis cradle-to-gate (no database)",
                     "1 t urea without inhibitor cradle-to-grave",
                 ],
                 confidence=0.8,
             )
-        if any(k in low for k in ("dcd", "dicyandiamide", "nitrification inhibitor")):
+        if has_dcd or has_ni_generic:
             return GroundingDecision(
                 kind="clarify",
                 reply=(
-                    "**DCD** (dicyandiamide) is a real nitrification inhibitor used to slow soil nitrate leaching and N2O "
+                    "**DCD** (dicyandiamide) is a real nitrification inhibitor used to slow soil N2O "
                     "emissions from nitrogen fertilizers. EcoLens does not ship a dedicated industrial DCD synthesis LCI "
-                    "(and won't fabricate one). Which model would you like to build?"
+                    "(and won't fabricate one; no additive-production burden or NO3- leaching cut is modeled). "
+                    "Which model would you like to build?"
                 ),
                 clarify_options=[
                     "1 t urea with DCD inhibitor cradle-to-grave",
-                    "1 kg DCD chemical synthesis (no database)",
+                    "1 kg DCD chemical synthesis cradle-to-gate (no database)",
                     "1 t urea without inhibitor cradle-to-grave",
                 ],
                 confidence=0.8,

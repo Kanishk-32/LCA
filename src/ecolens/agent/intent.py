@@ -237,6 +237,8 @@ def _detect_scope(prompt_low: str, default_scope: str) -> str:
             # Field-only agronomic modifiers imply soil application (cradle-to-grave).
             "nbpt",
             "dcd",
+            "dmpp",
+            "dimethylpyrazole",
             "urease inhibitor",
             "nitrification inhibitor",
             "double inhibitor",
@@ -249,11 +251,11 @@ def _detect_scope(prompt_low: str, default_scope: str) -> str:
     ):
         return "cradle_to_grave"
     if any(k in prompt_low for k in ("recycling", "circular", "closed loop", "avoided burden")):
-        return "circular_recycling"
+        return "cradle_to_cradle"
     if any(k in prompt_low for k in ("gate-to-gate", "gate to gate", "inside factory")):
         return "gate_to_gate"
     if any(k in prompt_low for k in ("cloud", "software", "saas", "service", "consulting", "hospitality")):
-        return "service_operations"
+        return "cradle_to_gate"
     return default_scope
 
 
@@ -381,9 +383,9 @@ def _extract_fertilizer_profile(prompt_low: str, raw_prompt: str = "") -> Option
     else:
         fu_basis = "product_mass"
 
-    has_ui = any(k in prompt_low for k in ("nbpt", "urease inhibitor"))
-    has_ni = any(k in prompt_low for k in ("dcd", "nitrification inhibitor"))
-    if has_ui and has_ni:
+    has_ui = any(k in prompt_low for k in ("nbpt", "urease inhibitor", "volatilization inhibitor", "volatization inhibitor"))
+    has_ni = any(k in prompt_low for k in ("dcd", "dicyandiamide", "dmpp", "dimethylpyrazole", "nitrification inhibitor"))
+    if (has_ui and has_ni) or "double inhibitor" in prompt_low or "dual inhibitor" in prompt_low:
         inhibitor_mode = "double_inhibitor"
     elif has_ui:
         inhibitor_mode = "nbpt_urease"

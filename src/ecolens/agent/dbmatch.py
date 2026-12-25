@@ -194,3 +194,25 @@ def needs_user_confirmation(candidates: list[DbCandidate], threshold: float = 0.
     if not candidates:
         return True
     return candidates[0].score < threshold
+
+
+
+def usable_inventory(sub: dict, unit: str) -> bool:
+    """Only link compatible physical inventories, never pre-characterized scores."""
+    meta = sub.get("provider_meta") or {}
+    edges = sub.get("edges") or []
+    sub_unit = str(meta.get("unit") or "").strip()
+    target_unit = str(unit or "").strip()
+    if not (sub_unit and target_unit):
+        return False
+    if sub_unit.lower() != target_unit.lower():
+        try:
+            if not are_compatible(sub_unit, target_unit):
+                return False
+        except UnitError:
+            return False
+    return bool(
+        sub.get("nodes") and sub.get("exit_node")
+        and any(e.get("kind") == "emission" and e.get("amount", 0) > 0 for e in edges)
+        and not any("co2e" in str(e.get("flow", "")).lower() for e in edges)
+    )

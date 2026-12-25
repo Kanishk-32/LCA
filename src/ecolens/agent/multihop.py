@@ -121,6 +121,8 @@ _COMPONENTISH_TERMS = (
 _QUERY_TOKENS_STOP = {
     "the", "and", "for", "with", "from", "into", "per", "unit", "product",
     "manufacturing", "production", "process", "plant", "market", "lca",
+    "chemical", "synthesis", "industrial", "generic", "cradle", "gate", "grave",
+    "organic", "organics", "material", "materials", "system",
 }
 
 
@@ -248,6 +250,10 @@ def discover_multihop_plan(
         if cand.score < 0.46:
             continue
         relevance = _anchor_relevance(query, cand.name)
+        # Never anchor on a generic facility/unrelated record that shares zero product-specific tokens
+        # (e.g. "NBPT chemical synthesis" must not match "Chemical plant, organics").
+        if _query_tokens(query) and relevance <= 0.0:
+            continue
         quality = cand.score + 0.30 * relevance - _infrastructure_penalty(query, cand.name)
         if intent.archetype_id == "energy_and_electricity" and any(
             k in query.lower() for k in ("electricity", "power", "kwh", "mwh", "grid")

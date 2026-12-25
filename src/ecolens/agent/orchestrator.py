@@ -7,9 +7,10 @@ from typing import Any, Optional
 
 from ecolens import config
 from ecolens.agent import tools
-from ecolens.agent.builder import assign_layout_coordinates
+from ecolens.agent.repair import repair_diagram
 from ecolens.agent.dbmatch import rank_db_candidates
 from ecolens.agent.explain import explain_calculation
+from ecolens.agent.flowsheet import synthesize_flowsheet
 from ecolens.agent.followup import (
     answer_result_question,
     format_impact_delta,
@@ -22,9 +23,9 @@ from ecolens.agent.loader import load_agent_strings, load_archetypes, load_playb
 from ecolens.agent.multihop import discover_multihop_plan
 from ecolens.agent.planner import apply_plan_edit, build_pipeline_plan
 from ecolens.agent.qa import run_qa_gates
-from ecolens.agent.questions import check_soft_range, next_pending_question
-from ecolens.agent.repair import repair_diagram
-from ecolens.agent.resolver import resolve_session_parameters
+from ecolens.agent.questions import build_question_queue, check_soft_range, next_pending_question
+from ecolens.agent.review import measurement_priorities, merge_rebuild
+from ecolens.agent.resolver import numeric_value, resolve_session_parameters
 from ecolens.agent.schemas import (
     AgentMessage,
     AgentSession,
@@ -88,7 +89,12 @@ def _finish_build_and_solve(
             session.plan = build_pipeline_plan(intent, arch, pb)
         raw_diagram = plan_to_diagram(session, session.plan, arch, pb, outcome, store=store)
     else:
-        raw_diagram = assign_layout_coordinates(session.diagram)
+        raw_diagram = session.diagram
+        session.boundary.region = raw_diagram.project.grid_region or "global_average"
+        session.boundary.scope = raw_diagram.project.scope or session.boundary.scope
+        session.boundary.method = raw_diagram.project.method
+        session.functional_unit.amount = raw_diagram.project.functional_unit.amount
+        session.functional_unit.unit = raw_diagram.project.functional_unit.unit
 
     repaired, val_report, rep_logs = repair_diagram(raw_diagram)
     session.diagram = repaired
@@ -100,7 +106,10 @@ def _finish_build_and_solve(
             calc_res = tools.calculate_project(repaired)
             qa = run_qa_gates(session, repaired, playbook=pb, validation=val_report, calculation=calc_res, store=store)
             session.qa = qa
-            session.phase = "result"
+            session.phase = "result" if qa.valid else "verify"
+            if not qa.valid:
+                messages.append(AgentMessage(role="agent", text="Review required: " + "; ".join(qa.reasons)))
+                return (None,)
             explanation = explain_calculation(session, repaired, calc_res, qa, archetype=arch, playbook=pb)
             messages.append(
                 AgentMessage(
@@ -148,6 +157,91 @@ def _finish_build_and_solve(
 
 
 def process_turn(
+    request: AgentTurnRequest, *, store: Optional[DatabaseStore] = None,
+) -> AgentTurnResponse:
+    """Bind questions, edits and analysis to the supplied working copy."""
+    current = request.session
+    if current and request.user_input and request.action == "modify_structure" and request.user_input.lower().startswith(("what if ", "if we ", "if i ")):
+        import re
+        if re.search(r"\band\s+(?:switch|change|reduce|increase|scale|add|remove|set|use|replace|cut|double|halve)\b", request.user_input.lower()):
+            return AgentTurnResponse(session=current, messages=[AgentMessage(role="agent", text="Please preview one change at a time. Nothing was applied.")], question=current.pending_question)
+    if current and request.action == "modify_structure" and current.pending_question and request.user_input:
+        import re
+        pending = current.pending_question
+        value = request.user_input.strip()
+        if pending.type in {"number", "range"}:
+            match = re.fullmatch(r"([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*([a-zA-Z0-9%/²³]*)", value)
+            if match:
+                typed = match[2]
+                unit = next((u for u in pending.unit_options if u.lower() == typed.lower()), typed or None)
+                request = request.model_copy(update={"action": "answer", "answer": Answer(qid=pending.id, value=float(match[1]), unit=unit)})
+        elif pending.type == "choice":
+            choice = next((c for c in pending.choices if value.lower() in {c.id.lower(), c.label.lower()}), None)
+            if choice:
+                request = request.model_copy(update={"action": "answer", "answer": Answer(qid=pending.id, value=choice.id)})
+    if current and request.action == "answer" and current.pending_question:
+        # The question id is the authoritative key; a client cannot answer a
+        # different hidden question by changing the payload id.
+        pending = current.pending_question
+        if request.answer and request.answer.qid != pending.id:
+            raise ValueError("This question changed. Review the current input and try again.")
+    if current and request.action == "modify_structure" and request.user_input and current.diagram:
+        text = request.user_input.lower()
+        if "measure next" in text or "measure first" in text:
+            request = request.model_copy(update={"action": "measure_next"})
+    if current and request.diagram is not None and current.phase in {"result", "verify"}:
+        current = current.model_copy(deep=True)
+        if current.diagram != request.diagram:
+            current.diagram = request.diagram.model_copy(deep=True)
+            current.qa = None
+            if request.action in {"modify_structure", "chat", "measure_next"}:
+                _, pb = _load_specs(current)
+                current.qa = run_qa_gates(current, current.diagram, playbook=pb, run_mc=False, store=store)
+        request = request.model_copy(update={"session": current})
+    before = current.diagram if current else None
+    if current and request.action == "measure_next":
+        if before is None or not current.qa or not current.qa.valid:
+            raise ValueError("Resolve blocking model checks before ranking measurements.")
+        priorities = measurement_priorities(current)
+        text = ("Ranked by the change in your result when varying one input at a time. These are sensitivity tests, not probabilities."
+                if priorities else "No sensitive inputs with usable ranges found. Check missing inventory or add parameter bounds.")
+        arch, pb = _load_specs(current)
+        return AgentTurnResponse(session=current, measurements=priorities, messages=[AgentMessage(role="agent", text=text)],
+                                 review_questions=build_question_queue(current, arch, pb),
+                                 explanation=explain_calculation(current, before, tools.calculate_project(before), current.qa, archetype=arch, playbook=pb))
+    if current:
+        arch, pb = _load_specs(current)
+        available = {q.id: q for q in (pb.questions if pb else current.dynamic_questions or arch.questions)}
+        for answer in ([request.answer] if request.answer else []) + request.answers_batch:
+            question = available.get(answer.qid)
+            if not question:
+                raise ValueError(f"Unknown question: {answer.qid}")
+            if answer.value == "__unsure__" and question.default:
+                continue
+            if question.type in {"number", "range"}:
+                numeric_value(question, answer)
+            elif question.type == "choice" and answer.value not in [c.id for c in question.choices]:
+                raise ValueError(f"Choose a listed option: {question.text}")
+    result = _dispatch_turn(request, store=store)
+    session = result.session
+    if session.plan and not any(s.step == "autonomous_flowsheet" for s in session.log):
+        arch, pb = _load_specs(session)
+        result.review_questions = build_question_queue(session, arch, pb)
+    after = session.diagram
+    changed = (
+        result.diagram is not None and result.qa is not None
+        and (after != before or (current is not None and current.phase in {"plan", "questions"}))
+        and request.action not in {"chat", "clone_scenario", "measure_next", "recheck_user_diagram"}
+    )
+    result.diagram_changed = changed
+    if current and request.diagram is not None and request.session and result.qa and not changed and result.qa.valid and not result.explanation:
+        arch, pb = _load_specs(current)
+        result.explanation = explain_calculation(current, request.diagram, tools.calculate_project(request.diagram), result.qa,
+                                                 archetype=arch, playbook=pb)
+    return result
+
+
+def _dispatch_turn(
     request: AgentTurnRequest,
     *,
     store: Optional[DatabaseStore] = None,
@@ -241,6 +335,7 @@ def process_turn(
         if pb is None and (intent.bom_id is None or db_variant) and intent.data_mode == "hybrid":
             mh_plan = discover_multihop_plan(intent, data_mode="hybrid", store=store)
 
+        auto_diagram = None
         if mh_plan is not None:
             from ecolens.agent.schemas import PipelinePlan
 
@@ -257,47 +352,74 @@ def process_turn(
             selected_db_ref = mh_plan.anchor
             plan_summary = f"Multi-hop DB exchange plan from '{mh_plan.anchor.name}' ({len(mh_plan.exchanges)} exchanges, {len(dynamic_questions)} dynamic Qs)."
         else:
-            plan = build_pipeline_plan(intent, arch, pb)
-            plan_summary = f"Matched {pb.id if pb else arch.id} ({intent.data_mode}); drafted {len(plan.stages)} stages."
-            # Emergency Tier-2 LLM escalation ONLY when nothing deterministic had specialized stages,
-            # the prompt is not a greeting/glossary/imaginary question, and a provider is configured.
+            fs_res = None
             if (
                 pb is None
                 and intent.bom_id is None
-                and not intent.operations
-                and intent.archetype_trigger_score == 0
                 and gate.kind == "lca_build"
+                and config.agent_provider() != "none"
             ):
-                tier2 = emergency_decompose_prompt(prompt, data_mode=intent.data_mode)
-                if tier2 and tier2.get("valid_lca") is False:
-                    reason = tier2.get("rejection_reason") or "does not represent a verifiable physical product."
-                    session = AgentSession(
-                        session_id=str(uuid.uuid4()),
-                        phase="chat",
-                        data_mode=intent.data_mode,
-                        prompt=intent.prompt,
-                        archetype_id=arch.id,
-                        interaction_kind="reject_imaginary",
-                        llm_usage=tier2.get("usage") or {},
-                    )
-                    messages.append(AgentMessage(role="agent", text=f"I cannot model '{intent.product_name}': {reason}"))
-                    return AgentTurnResponse(session=session, messages=messages, done=False)
-                if tier2 and tier2.get("valid_lca") is True and tier2.get("stages"):
-                    llm_usage = tier2.get("usage") or {}
-                    sinks = [s for s in plan.stages if s.node_type in {"product", "environment"}]
-                    plan = plan.model_copy(
-                        update={
-                            "title": tier2["title"],
-                            "stages": list(tier2["stages"]) + sinks,
-                            "rationale": (
-                                "Decomposed via emergency Tier-2 LCA planner "
-                                f"({llm_usage.get('provider', 'llm')}/{llm_usage.get('model', 'model')}, "
-                                f"{llm_usage.get('total_tokens', 0)} tokens)."
-                            ),
-                        }
-                    )
-                    plan_summary = f"Emergency Tier-2 plan ({len(plan.stages)} stages)."
+                fs_res = synthesize_flowsheet(
+                    prompt,
+                    product_name=intent.product_name,
+                    fu_amount=float(intent.functional_unit.amount),
+                    fu_unit=intent.functional_unit.unit,
+                    scope=intent.scope,
+                    grid_region=intent.grid_region,
+                    data_mode=intent.data_mode,
+                    store=store,
+                )
+            if fs_res is not None:
+                plan = fs_res.plan
+                auto_diagram = fs_res.diagram
+                llm_usage = fs_res.usage
+                plan_summary = (
+                    f"Autonomous flowsheet ({len(fs_res.diagram.nodes)} nodes, "
+                    f"{fs_res.db_links} DB link(s), {len(fs_res.proxy_inputs)} proxy input(s))."
+                )
+            else:
+                plan = build_pipeline_plan(intent, arch, pb)
+                plan_summary = f"Matched {pb.id if pb else arch.id} ({intent.data_mode}); drafted {len(plan.stages)} stages."
+                # Emergency Tier-2 LLM escalation ONLY when nothing deterministic had specialized stages,
+                # the prompt is not a greeting/glossary/imaginary question, and a provider is configured.
+                if (
+                    pb is None
+                    and intent.bom_id is None
+                    and not intent.operations
+                    and intent.archetype_trigger_score == 0
+                    and gate.kind == "lca_build"
+                ):
+                    tier2 = emergency_decompose_prompt(prompt, data_mode=intent.data_mode)
+                    if tier2 and tier2.get("valid_lca") is False:
+                        reason = tier2.get("rejection_reason") or "does not represent a verifiable physical product."
+                        session = AgentSession(
+                            session_id=str(uuid.uuid4()),
+                            phase="chat",
+                            data_mode=intent.data_mode,
+                            prompt=intent.prompt,
+                            archetype_id=arch.id,
+                            interaction_kind="reject_imaginary",
+                            llm_usage=tier2.get("usage") or {},
+                        )
+                        messages.append(AgentMessage(role="agent", text=f"I cannot model '{intent.product_name}': {reason}"))
+                        return AgentTurnResponse(session=session, messages=messages, done=False)
+                    if tier2 and tier2.get("valid_lca") is True and tier2.get("stages"):
+                        llm_usage = tier2.get("usage") or {}
+                        sinks = [s for s in plan.stages if s.node_type in {"product", "environment"}]
+                        plan = plan.model_copy(
+                            update={
+                                "title": tier2["title"],
+                                "stages": list(tier2["stages"]) + sinks,
+                                "rationale": (
+                                    "Decomposed via emergency Tier-2 LCA planner "
+                                    f"({llm_usage.get('provider', 'llm')}/{llm_usage.get('model', 'model')}, "
+                                    f"{llm_usage.get('total_tokens', 0)} tokens)."
+                                ),
+                            }
+                        )
+                        plan_summary = f"Emergency Tier-2 plan ({len(plan.stages)} stages)."
 
+        step_name = "autonomous_flowsheet" if auto_diagram is not None else "intent_and_plan"
         session = AgentSession(
             session_id=str(uuid.uuid4()),
             phase="plan",
@@ -317,13 +439,14 @@ def process_turn(
             plan=plan,
             db_candidates=db_cands,
             selected_db_ref=selected_db_ref,
+            diagram=auto_diagram,
             dynamic_questions=dynamic_questions,
             multihop_exchanges=multihop_exchanges,
             interaction_kind="lca_build",
             llm_usage=llm_usage,
             log=[
                 StepLog(
-                    step="intent_and_plan",
+                    step=step_name,
                     summary=plan_summary,
                     ms=int((time.perf_counter() - t0) * 1000),
                 )
@@ -353,14 +476,26 @@ def process_turn(
                     text=msg_map.get("not_in_db_fallback", "No exact DB match found; planned a custom pipeline."),
                 )
             )
-        messages.append(
-            AgentMessage(
-                role="agent",
-                text=msg_map.get("plan_intro", "Here is the pipeline ({stage_count} stages):").format(
-                    stage_count=len(plan.stages)
-                ),
+        if auto_diagram is not None:
+            messages.append(
+                AgentMessage(
+                    role="agent",
+                    text=(
+                        f"I synthesized a custom multi-step flowsheet ({len(plan.stages)} stages) "
+                        f"via {llm_usage.get('provider', 'llm')}/{llm_usage.get('model', 'model')}. "
+                        "Click 'Build Now' or 'Refine Inputs & Parameters' to solve and QA-check it."
+                    ),
+                )
             )
-        )
+        else:
+            messages.append(
+                AgentMessage(
+                    role="agent",
+                    text=msg_map.get("plan_intro", "Here is the pipeline ({stage_count} stages):").format(
+                        stage_count=len(plan.stages)
+                    ),
+                )
+            )
         return AgentTurnResponse(session=session, messages=messages, done=False)
 
     # Continuing existing session
@@ -371,6 +506,9 @@ def process_turn(
         new_mode = request.data_mode or ("no_database" if session.data_mode == "hybrid" else "hybrid")
         session.data_mode = new_mode
         if new_mode == "no_database":
+            if session.multihop_exchanges:
+                messages.append(AgentMessage(role="agent", text="This plan uses database exchange quantities. Start a new study without database lookup to replace them; the original is unchanged."))
+                return AgentTurnResponse(session=request.session, messages=messages, question=session.pending_question)
             session.db_candidates = []
             session.selected_db_ref = None
             if session.diagram is not None:
@@ -390,9 +528,24 @@ def process_turn(
             )
         else:
             messages.append(AgentMessage(role="agent", text="Switched to Hybrid (DB + Guided) mode."))
-        return AgentTurnResponse(session=session, messages=messages, question=session.pending_question, diagram=session.diagram, qa=session.qa, done=False)
+        if session.diagram is not None and session.phase in {"verify", "result"}:
+            (explanation,) = _finish_build_and_solve(session, arch, pb, messages=messages, store=store, use_existing_diagram=True)
+            return AgentTurnResponse(session=session, messages=messages, diagram=session.diagram, qa=session.qa,
+                                     explanation=explanation, done=bool(session.qa and session.qa.valid))
+        return AgentTurnResponse(session=session, messages=messages, question=session.pending_question, done=False)
 
     if request.action == "edit_plan" and request.plan_edit is not None and session.plan is not None:
+        if (request.plan_edit.operation in {"remove_stage", "replace_stages", "rename_stage"} and pb and pb.structure.nodes
+                and (request.plan_edit.operation == "replace_stages" or any(s.id == request.plan_edit.stage_id for s in pb.default_stages))):
+            raise ValueError("This stage is linked to playbook formulas. Build the model and edit its flows on the canvas instead.")
+        if session.diagram and any(s.step == "autonomous_flowsheet" for s in session.log):
+            from ecolens.agent.schemas import StructureEditRequest
+            if request.plan_edit.operation == "replace_stages":
+                raise ValueError("Edit stages individually on the canvas.")
+            edit = StructureEditRequest.model_validate(request.plan_edit.model_dump())
+            session.diagram, changes = apply_structure_edit(session.diagram, edit, data_mode=session.data_mode)
+            if not changes:
+                raise ValueError("Could not apply this stage edit to the proposed diagram.")
         session.plan = apply_plan_edit(session.plan, request.plan_edit)
         session.log.append(StepLog(step="edit_plan", summary=f"Applied {request.plan_edit.operation} ({len(session.plan.stages)} stages)."))
         messages.append(AgentMessage(role="agent", text=f"Updated lifecycle pipeline ({len(session.plan.stages)} stages). Confirm when ready to refine inputs."))
@@ -401,6 +554,20 @@ def process_turn(
     if request.action in {"approve_plan", "confirm_scope"}:
         if session.plan is not None:
             session.plan.approved = True
+        # An autonomously synthesized flowsheet already has grounded nodes, edges & quantities:
+        # solve it directly instead of replacing it with the generic 1-box archetype.
+        if session.diagram is not None and any(step.step == "autonomous_flowsheet" for step in session.log):
+            (explanation,) = _finish_build_and_solve(
+                session, arch, pb, messages=messages, store=store, use_existing_diagram=True
+            )
+            return AgentTurnResponse(
+                session=session,
+                messages=messages,
+                diagram=session.diagram,
+                qa=session.qa,
+                explanation=explanation,
+                done=session.qa.valid if session.qa else False,
+            )
         next_q = next_pending_question(session, arch, pb)
         if next_q is None:
             (explanation,) = _finish_build_and_solve(session, arch, pb, messages=messages, store=store)
@@ -465,7 +632,12 @@ def process_turn(
             return AgentTurnResponse(session=session, messages=messages, question=next_q, done=False)
 
         session.pending_question = None
-        (explanation,) = _finish_build_and_solve(session, arch, pb, messages=messages, store=store)
+        is_auto_flowsheet = session.diagram is not None and any(
+            step.step == "autonomous_flowsheet" for step in session.log
+        )
+        (explanation,) = _finish_build_and_solve(
+            session, arch, pb, messages=messages, store=store, use_existing_diagram=is_auto_flowsheet
+        )
         return AgentTurnResponse(
             session=session,
             messages=messages,
@@ -476,13 +648,28 @@ def process_turn(
         )
 
     if request.action in {"change_answer", "rebuild"}:
+        old = None
+        if session.diagram and session.plan and not any(s.step == "autonomous_flowsheet" for s in session.log):
+            previous = resolve_session_parameters(session, arch, pb, store=store)
+            old, _, _ = repair_diagram(plan_to_diagram(session, session.plan, arch, pb, previous, store=store))
         if request.answer is not None:
             _upsert_answer(session, request.answer)
         if request.answers_batch:
             for ans in request.answers_batch:
                 _upsert_answer(session, ans)
+        session.log.append(StepLog(step="input_review", summary="Reviewed inputs: " + ", ".join(
+            a.qid for a in ([request.answer] if request.answer else request.answers_batch))))
         session.pending_question = None
-        (explanation,) = _finish_build_and_solve(session, arch, pb, messages=messages, store=store, use_existing_diagram=False)
+        is_auto_flowsheet = session.diagram is not None and any(
+            step.step == "autonomous_flowsheet" for step in session.log
+        )
+        if old is not None and session.diagram and session.plan:
+            revised = resolve_session_parameters(session, arch, pb, store=store)
+            draft, _, _ = repair_diagram(plan_to_diagram(session, session.plan, arch, pb, revised, store=store))
+            session.diagram = merge_rebuild(old, session.diagram, draft)
+        (explanation,) = _finish_build_and_solve(
+            session, arch, pb, messages=messages, store=store, use_existing_diagram=is_auto_flowsheet or old is not None
+        )
         return AgentTurnResponse(
             session=session,
             messages=messages,
@@ -568,6 +755,8 @@ def process_turn(
                 messages.append(AgentMessage(role="agent", text=smart_reply))
                 return AgentTurnResponse(session=session, messages=messages, question=session.pending_question, diagram=session.diagram, qa=session.qa, done=False)
 
+        if request.structure_edit is None and (raw_txt.endswith("?") or txt_low.startswith(("what if ", "how ", "why ", "can i ", "would ", "should ", "compare "))):
+            return _dispatch_turn(request.model_copy(update={"action": "chat"}), store=store)
         edit_verbs = (
             "add ", "include ", "insert ", "remove ", "delete ", "drop ", "rename ",
             "credit", "avoided", "no database", "no db", "strip db",
@@ -601,6 +790,8 @@ def process_turn(
         from ecolens.agent.schemas import StructureEditRequest
 
         s_edit = request.structure_edit or StructureEditRequest(instruction=raw_txt)
+        if session.multihop_exchanges and (s_edit.operation == "strip_db_links" or "no database" in txt_low or "no db" in txt_low):
+            raise ValueError("Start a new study without database lookup to replace database exchange quantities.")
         if s_edit.operation == "strip_db_links" or any(
             p in (s_edit.instruction or "").lower() for p in ("no database", "don't use database", "no db")
         ):

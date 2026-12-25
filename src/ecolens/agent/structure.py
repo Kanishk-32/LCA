@@ -199,7 +199,13 @@ def _synthesize_from_plan(
     # - convertible units (e.g. '1 t' vs 'kg' -> 1000x; '500 g' vs 'kg' -> 0.5x; '1 MWh' vs 'kWh' -> 1000x)
     # - mass FU ('1 kg') against whole-item / area / volume recipes (e.g. 12 kg bicycle, 12 kg/m2 PV panel, 550 kg/m3 timber)
     recipe_unit_factor = 1.0
-    if recipe is not None and fu_unit.lower() != recipe.default_unit.lower():
+    if recipe is None and archetype.id == "chemical_and_materials" and fu_unit.lower() in {"g", "t", "tonne", "tonnes", "ton"}:
+        # chemical_and_materials archetype parameters are defined per kg; scale to g or t.
+        try:
+            recipe_unit_factor = float(convert_agent_unit(1.0, fu_unit, "kg"))
+        except Exception:
+            recipe_unit_factor = 1.0
+    elif recipe is not None and fu_unit.lower() != recipe.default_unit.lower():
         try:
             recipe_unit_factor = float(convert_agent_unit(1.0, fu_unit, recipe.default_unit))
         except Exception:
@@ -338,8 +344,8 @@ def _synthesize_from_plan(
             flow_id = comp.flow_id
             kind = "material"
             unit = comp.unit
-        elif src.id == "fuel_steam_supply" and recipe is not None and thermal_mj > 0:
-            # Wire BOM thermal_mj cleanly as MJ thermal_energy instead of falling back to FEEDSTOCK_RATIO m3 natural gas.
+        elif src.id == "fuel_steam_supply" and thermal_mj > 0:
+            # Wire thermal_mj cleanly as MJ thermal_energy instead of falling back to FEEDSTOCK_RATIO m3 natural gas.
             flow_id, kind, unit = "thermal_energy", "energy", "MJ"
         else:
             flow_id, kind, unit = _pick_stage_flow(st_spec)
@@ -353,18 +359,14 @@ def _synthesize_from_plan(
             user_answered = mh["qid"] in user_answered_qids
             scale_to_fu = 1.0 if user_answered else mh_fu_factor
             per_fu_val = float(outcome.params.get(dyn_key, mh.get("amount", 1.0))) * scale_to_fu
-            if flow_id == "electricity_grid" and unit.lower() == "kwh":
-                target_unit = "MWh"
-                amt = max(1e-6, (per_fu_val * fu_amt) / 1000.0)
-            else:
-                target_unit = unit
-                amt = max(1e-6, per_fu_val * fu_amt)
-            data_src = f"multihop DB exchange ({mh.get('name', flow_id)})"
-            dtype = "measured" if user_answered else "calculated"
+            amt = (per_fu_val * fu_amt) / 1000.0 if flow_id == "electricity_grid" and unit.lower() == "kwh" else per_fu_val * fu_amt
+            target_unit = "MWh" if flow_id == "electricity_grid" and unit.lower() == "kwh" else unit
+            data_src, dtype = (outcome.param_sources[dyn_key] if user_answered else
+                               (f"multihop DB exchange ({mh.get('name', flow_id)})", "calculated"))
             if kind == "material":
                 material_sources.append((src, flow_id, kind, target_unit, amt))
         elif comp is not None:
-            amt = max(1e-6, float(comp.amount_per_unit) * fu_amt * recipe_unit_factor)
+            amt = float(comp.amount_per_unit) * fu_amt * recipe_unit_factor
             target_unit = comp.unit
             if comp.flow_id == "electricity_grid" and target_unit.lower() == "kwh":
                 target_unit = "MWh"
@@ -376,14 +378,17 @@ def _synthesize_from_plan(
         elif flow_id == "electricity_grid":
             target_unit = "MWh"
             unit_scale = 1.0 if elec_user_override else recipe_unit_factor
-            amt = max(1e-6, (elec_kwh * fu_amt * unit_scale) / 1000.0)
-            data_src = f"starter grid physics ({elec_kwh * unit_scale:g} kWh/FU -> MWh)"
-            dtype = "measured" if elec_user_override else "calculated"
+            amt = (elec_kwh * fu_amt * unit_scale) / 1000.0
+            param = "IT_ENERGY_KWH" if "IT_ENERGY_KWH" in outcome.params else "PROCESS_ELECTRICITY"
+            ref, dtype = outcome.param_sources.get(param, ("Generic electricity preset", "estimated"))
+            data_src = f"{ref} ({elec_kwh * unit_scale:g} kWh/FU → MWh)"
+            if param == "IT_ENERGY_KWH" and dtype == "measured":
+                dtype = "calculated"
         elif flow_id == "thermal_energy":
             target_unit = "MJ"
-            amt = max(1e-3, thermal_mj * fu_amt * recipe_unit_factor)
-            data_src = f"starter thermal heat ({thermal_mj * recipe_unit_factor:g} MJ/FU)"
-            dtype = "calculated"
+            amt = thermal_mj * fu_amt * recipe_unit_factor
+            ref, dtype = outcome.param_sources.get("THERMAL_ENERGY_MJ_PER_KG", ("Generic heat preset", "estimated"))
+            data_src = f"{ref} ({thermal_mj * recipe_unit_factor:g} MJ/FU)"
         elif flow_id == "process_water" or flow_id == "water":
             target_unit = "L"
             amt = max(0.1, 2.0 * fu_amt)
@@ -422,7 +427,7 @@ def _synthesize_from_plan(
                 )
                 amt = max(0.005, pkg_share * feedstock_mass * fu_amt)
             else:
-                amt = max(1e-4, feedstock_mass * fu_amt)
+                amt = max(1e-4, feedstock_mass * fu_amt * recipe_unit_factor)
             if flow_id in bg_lci and not data_src.startswith(("amortized", "fuel supply")):
                 data_src = f"starter background_lci ({flow_id})"
             material_sources.append((src, flow_id, kind, target_unit, amt))
@@ -594,7 +599,7 @@ def _synthesize_from_plan(
     for wn in waste_nodes:
         wst_spec = stage_by_id.get(wn.id) or PipelineStage(id=wn.id, name=wn.name, node_type="waste")
         wfid, _wkind, wunit = _pick_stage_flow(wst_spec, "solid_waste")
-        scrap_amt = max(0.05, round(max(0.0, feedstock_mass - 1.0) * fu_amt, 4)) if wunit == "kg" else 0.1
+        scrap_amt = max(0.0, feedstock_mass - 1.0) * convert_agent_unit(fu_amt, fu_unit, "kg") if wunit == "kg" and fu_unit in {"kg", "g", "t"} else 0.0
         edges.append(
             Edge(
                 id=f"e_waste_{wn.id}",
@@ -608,52 +613,9 @@ def _synthesize_from_plan(
             )
         )
 
-    # Model recycled content avoided credit if user supplied recycled_share_pct > 0
-    if recycled_share > 0.0 and material_sources:
-        credit_amt = round(recycled_share * feedstock_mass * fu_amt, 6)
-        src_mat = material_sources[0][0]
-        edges.append(
-            Edge(
-                id="e_recycled_share_credit",
-                **{"from": src_mat.id, "to": main_proc.id},
-                flow="recycled_material",
-                kind="material",
-                amount=credit_amt,
-                unit="kg",
-                avoided=True,
-                source=f"recycled content substitution ({recycled_share * 100:.0f}% recycled share)",
-                data_type="calculated",
-            )
-        )
-
-    # Model waste-treatment / energy recovery avoided credit when ENERGY_RECOVERY > 0
-    if energy_recovery > 0.0 and archetype.id == "waste_and_combustion":
-        credit_id = "wte_energy_recovery_credit"
-        nodes.insert(
-            0,
-            Node(
-                id=credit_id,
-                type="source",
-                name="Displaced Grid Electricity (WtE Recovery)",
-                stage="grave" if active_scope_id in {"cradle_to_grave", "circular_recycling"} else "gate",
-                ghg_scope="scope_2",
-                source=f"{source_prefix} avoided energy recovery",
-            ),
-        )
-        mwh_offset = round(max(0.0001, (energy_recovery * 3.0 * fu_amt) / 1000.0), 6)
-        edges.append(
-            Edge(
-                id="e_wte_recovery_credit",
-                **{"from": credit_id, "to": main_proc.id},
-                flow="electricity_grid",
-                kind="energy",
-                amount=mwh_offset,
-                unit="MWh",
-                avoided=True,
-                source=f"waste-to-energy grid displacement ({energy_recovery * 100:.0f}% recovery)",
-                data_type="calculated",
-            )
-        )
+    # Recycled content and recovery efficiency alone do not prove displacement.
+    # Only explicit substitution requests or specialized playbook inventories
+    # can create avoided burdens.
 
     # Add direct process emission stream to environment sink when none modeled yet
     if not any(e.source_node == main_proc.id and e.target_node == env_node.id for e in edges):
@@ -665,20 +627,15 @@ def _synthesize_from_plan(
             direct_co2 = float(outcome.params["FUEL_CO2_PER_MJ"]) * thermal_mj * fu_amt
             co2_src = f"fuel combustion factor ({outcome.params['FUEL_CO2_PER_MJ']} kg CO2/MJ x {thermal_mj:g} MJ)"
         else:
-            default_direct = (
-                agent_default_value("structure_default", "DEFAULT_DIRECT_CO2_KG_MINING", 2.4)
-                if archetype.id == "mining_and_metals"
-                else (
-                    agent_default_value("structure_default", "DEFAULT_DIRECT_CO2_KG_DIGITAL", 0.05)
-                    if archetype.id == "digital_and_service"
-                    else agent_default_value("structure_default", "DEFAULT_DIRECT_CO2_KG_OTHER", 0.15)
-                )
-            )
             co2_scale = 1.0 if co2_user_override else (
                 (energy_kwh_per_fu / 1000.0) if (archetype.id == "energy_and_electricity" and recipe is None) else recipe_unit_factor
             )
-            direct_co2 = float(outcome.params.get("DIRECT_CO2_KG", default_direct)) * fu_amt * co2_scale
-            co2_src = outcome.param_sources.get("DIRECT_CO2_KG", (f"{source_prefix} direct site process estimate", "estimated"))[0]
+            if "DIRECT_CO2_KG" not in outcome.params:
+                co2_src = "Direct emissions unquantified; confirm site inventory"
+                direct_co2 = 0.0
+            else:
+                direct_co2 = float(outcome.params["DIRECT_CO2_KG"]) * fu_amt * co2_scale
+                co2_src = outcome.param_sources["DIRECT_CO2_KG"][0]
         direct_flow = outcome.emission_flows.get("FUEL_CO2_PER_MJ", "co2_fossil")
         edges.append(
             Edge(
@@ -686,7 +643,7 @@ def _synthesize_from_plan(
                 **{"from": main_proc.id, "to": env_node.id},
                 flow=direct_flow,
                 kind="emission",
-                amount=round(max(1e-6, direct_co2), 6),
+                amount=direct_co2,
                 unit="kg",
                 source=co2_src,
                 data_type="calculated" if ("FOSSIL_CARBON_FRACTION" in outcome.params or "FUEL_CO2_PER_MJ" in outcome.params) else "estimated",
@@ -697,20 +654,8 @@ def _synthesize_from_plan(
     linked_from_db = False
     if session.data_mode == "hybrid" and material_sources:
         db_store = store or DatabaseStore()
-        methods = []
-        ef_m = None
-        try:
-            methods = db_store.list_lcia_methods()
-            ef_m = (
-                next((m for m in methods if m.name == "EF v3.1"), None)
-                or next((m for m in methods if "ipcc 2021" in m.name.lower()), None)
-                or (methods[0] if methods else None)
-            )
-        except Exception:
-            ef_m = None
-
-        if (mh_map or comp_map) and ef_m is not None:
-            from ecolens.agent.dbmatch import rank_db_candidates
+        if mh_map or comp_map:
+            from ecolens.agent.dbmatch import rank_db_candidates, usable_inventory
 
             for mat_src, _fid, _k, mat_unit, mat_amt in material_sources:
                 mh_item = mh_map.get(mat_src.id)
@@ -746,103 +691,24 @@ def _synthesize_from_plan(
                         cref = None
                 if cref is None or db_amt is None:
                     continue
+                if cref.score < 0.80 or db_amt <= 0:
+                    continue
                 try:
-                    db_sol = tools.solve_db_reference(
-                        cref.db_id,
-                        cref.process_id,
-                        lcia_method_id=ef_m.id,
-                        amount=max(1e-9, db_amt),
-                        data_mode="hybrid",
-                        store=db_store,
-                    )
-                    cc = next(
-                        (c for c in db_sol.category_scores if "climate" in c.category_name.lower() or "gwp" in c.category_name.lower()),
-                        db_sol.category_scores[0] if db_sol.category_scores else None,
-                    )
-                    if cc is not None and float(cc.total_impact) > 0.0:
-                        edges.append(
-                            Edge(
-                                id=f"e_db_upstream_{mat_src.id}",
-                                **{"from": mat_src.id, "to": env_node.id},
-                                flow="co2_fossil",
-                                kind="emission",
-                                amount=round(float(cc.total_impact), 6),
-                                unit="kg",
-                                source=f"db:{cref.db_id}/{cref.process_id} ({cref.name}, {ef_m.name})",
-                                data_type="calculated",
-                            )
-                        )
+                    sub = tools.db_provider_subdiagram(cref.db_id, cref.process_id, data_mode="hybrid", store=db_store)
+                    if usable_inventory(sub, mat_unit):
+                        mat_src.sub_diagram = sub
                         mat_src.source = f"db:{cref.db_id}/{cref.process_id} ({cref.name})"
                         linked_from_db = True
-                except Exception:
+                except (KeyError, ValueError, FileNotFoundError):
                     continue
 
-    if session.data_mode == "hybrid" and not linked_from_db and outcome.selected_db_ref is not None and material_sources:
-        ref = outcome.selected_db_ref
-        db_store = store or DatabaseStore()
-        target_src = material_sources[0][0]
-        db_amt = _db_amount(material_sources[0][4], material_sources[0][3], ref.unit)
-        try:
-            sub = tools.db_provider_subdiagram(ref.db_id, ref.process_id, data_mode=session.data_mode, store=db_store)
-            sub_unit = str((sub.get("provider_meta") or {}).get("unit") or "").lower()
-            mat_unit = material_sources[0][3].lower()
-            if db_amt is not None and sub.get("nodes") and (sub_unit == mat_unit or (sub_unit == "kg" and mat_unit == "kg")):
-                candidate_node = target_src.model_copy(
-                    update={"sub_diagram": sub, "source": f"db:{ref.db_id}/{ref.process_id} ({ref.name})"}
-                )
-                probe_diag = ProjectDiagram(
-                    project=build_project_metadata(session, outcome, prod_node.id, plan.title),
-                    nodes=[candidate_node if n.id == target_src.id else n for n in nodes],
-                    edges=edges,
-                    parameters=_parameter_defs(archetype, None, outcome),
-                )
-                probe_res = tools.calculate_project(probe_diag)
-                if probe_res.result.solution.total_impact > 0:
-                    nodes = [candidate_node if n.id == target_src.id else n for n in nodes]
-                    linked_from_db = True
-        except Exception:
-            linked_from_db = False
+    # Do not substitute a whole-product benchmark for an individual input.
 
-        if not linked_from_db and db_amt is not None:
-            try:
-                methods = db_store.list_lcia_methods()
-                ef_m = (
-                    next((m for m in methods if m.name == "EF v3.1"), None)
-                    or next((m for m in methods if "ipcc 2021" in m.name.lower()), None)
-                    or (methods[0] if methods else None)
-                )
-                if ef_m is not None:
-                    db_sol = tools.solve_db_reference(
-                        ref.db_id,
-                        ref.process_id,
-                        lcia_method_id=ef_m.id,
-                        amount=max(1e-9, db_amt),
-                        data_mode=session.data_mode,
-                        store=db_store,
-                    )
-                    cc = next(
-                        (c for c in db_sol.category_scores if "climate" in c.category_name.lower() or "gwp" in c.category_name.lower()),
-                        db_sol.category_scores[0] if db_sol.category_scores else None,
-                    )
-                    if cc is not None and float(cc.total_impact) > 0.0:
-                        edges.append(
-                            Edge(
-                                id=f"e_db_upstream_{target_src.id}",
-                                **{"from": target_src.id, "to": env_node.id},
-                                flow="co2_fossil",
-                                kind="emission",
-                                amount=round(float(cc.total_impact), 6),
-                                unit="kg",
-                                source=f"db:{ref.db_id}/{ref.process_id} ({ref.name}, {ef_m.name})",
-                                data_type="calculated",
-                            )
-                        )
-                        target_src.source = f"db:{ref.db_id}/{ref.process_id} ({ref.name})"
-                        linked_from_db = True
-            except Exception:
-                pass
 
     meta = build_project_metadata(session, outcome, prod_node.id, plan.title)
+    if recycled_share or energy_recovery:
+        meta.assumptions_limitations = ((meta.assumptions_limitations or "") +
+            " Recovery/recycled share is recorded only; no displacement credit without a separate inventory.").strip()
     if linked_from_db:
         meta = meta.model_copy(update={"data_status": "derived"})
     params = _parameter_defs(archetype, None, outcome)
@@ -896,7 +762,7 @@ def _infer_edit_from_instruction(instruction: str) -> StructureEditRequest:
     if "gate to gate" in low or "gate-to-gate" in low:
         return StructureEditRequest(instruction=instruction, operation="set_scope", scope="gate_to_gate")
     if "circular" in low or "recycling" in low:
-        return StructureEditRequest(instruction=instruction, operation="set_scope", scope="circular_recycling")
+        return StructureEditRequest(instruction=instruction, operation="set_scope", scope="cradle_to_cradle")
     if low.startswith(("add ", "include ", "insert ")):
         label = re.sub(r"^(add|include|insert)\s+(a\s+|an\s+|the\s+)?", "", instruction.strip(), flags=re.I).strip(" .")
         nid = _slug(label)
@@ -938,15 +804,17 @@ def apply_structure_edit(
     if req.operation == "strip_db_links":
         stripped = 0
         for n in nodes:
-            if n.sub_diagram is not None:
+            if n.sub_diagram and (n.sub_diagram.get("provider_meta") or (n.source or "").startswith(("db ", "db:"))):
                 n.sub_diagram = None
                 stripped += 1
-            if n.source and n.source.startswith("db "):
+            if n.source and n.source.startswith(("db ", "db:")):
                 n.source = "foreground model (database link stripped)"
+        edges = [e for e in edges if not (e.kind == "emission" and ((e.id or "").startswith(("e_auto_db_", "e_db_upstream_")) or (e.source or "").startswith(("db ", "db:"))))]
         for e in edges:
-            if e.source and e.source.startswith("db "):
-                e.source = "foreground entry (no database link)"
-                e.data_type = "estimated"
+            if e.source and "; inventory: db:" in e.source:
+                e.source = e.source.split("; inventory: db:")[0]
+            if e.source and e.source.startswith(("db ", "db:", "Linked to db:", "multihop DB")):
+                raise ValueError("Database-derived quantities remain. Replace these inputs or start a standalone study.")
         project.data_status = "structural"
         changes.append(f"Removed {stripped} database sub-diagram links and switched to standalone foreground flows.")
 
@@ -955,44 +823,21 @@ def apply_structure_edit(
         changes.append(f"Changed system boundary scope to '{req.scope}'.")
 
     elif req.operation == "add_credit":
+        if not (req.recovered_kg and req.substitution_ratio and req.displaced_flow and req.evidence.strip()):
+            return diagram, ["No credit applied. Specify net recovered kg per batch, displacement ratio, displaced material and supporting evidence."]
+        if any(e.avoided for e in edges) or main_proc is None:
+            raise ValueError("Review existing credits and the receiving process before adding another credit.")
+        factors = load_background_lci().get(req.displaced_flow, [])
+        if not factors or any(f.flow_unit != "kg" for f in factors) or _flow_catalog().get(req.displaced_flow, (None,))[0] != "material":
+            raise ValueError("Choose a displaced material with a verified kg-based upstream factor.")
         credit_id = "avoided_recycling_credit"
-        if not any(n.id == credit_id for n in nodes):
-            nodes.insert(
-                0,
-                Node(
-                    id=credit_id,
-                    type="source",
-                    name="Avoided Virgin Material / Grid Credit",
-                    stage="grave" if project.scope in {"cradle_to_grave", "circular_recycling"} else "gate",
-                    ghg_scope="scope_3",
-                    source="agent avoided-burden credit",
-                ),
-            )
-        if main_proc is not None and not any(e.source_node == credit_id for e in edges):
-            fu_amt = float(project.functional_unit.amount)
-            credit_factors = load_background_lci().get("recycled_material") or []
-            credit_factor = (
-                float(credit_factors[0].factor)
-                if credit_factors
-                else agent_default_value("structure_default", "DEFAULT_AVOIDED_CREDIT_FACTOR", 0.45)
-            )
-            credit_src = credit_factors[0].source if credit_factors else "starter recycled feedstock proxy"
-            edges.append(
-                Edge(
-                    id=f"e_credit_{len(edges)}",
-                    **{"from": credit_id, "to": main_proc.id},
-                    flow="recycled_material",
-                    kind="material",
-                    amount=round(
-                        agent_default_value("structure_default", "AVOIDED_CREDIT_SHARE", 0.25) * fu_amt, 6
-                    ),
-                    unit="kg",
-                    avoided=True,
-                    source=f"agent recycling substitution credit (-{credit_factor:g} kg CO2e/kg; {credit_src})",
-                    data_type="estimated",
-                )
-            )
-        changes.append("Added avoided substitution credit node (-25% FU recycled recovery placeholder).")
+        mass = req.recovered_kg * req.substitution_ratio
+        nodes.append(Node(id=credit_id, type="source", name=f"Displaced {req.displaced_flow}",
+                          stage=main_proc.stage, ghg_scope="scope_3", source=req.evidence))
+        edges.append(Edge(id="e_recycling_substitution", source_node=credit_id, target_node=main_proc.id,
+                          flow=req.displaced_flow, kind="material", amount=mass, unit="kg", avoided=True,
+                          source=f"{req.recovered_kg:g} kg × {req.substitution_ratio:g}: {req.evidence}", data_type="estimated"))
+        changes.append(f"Substitution: {mass:g} kg of {req.displaced_flow} displaced per process batch.")
 
     elif req.operation == "add_stage" and req.stage is not None:
         st = req.stage
@@ -1012,70 +857,18 @@ def apply_structure_edit(
         )
         nodes.insert(max(0, len(nodes) - 2), new_node)
         flow_id, kind, unit = _pick_stage_flow(st)
-        fu_amt = float(project.functional_unit.amount)
-
-        if st.node_type in {"source", "transport"} and main_proc is not None:
-            edges.append(
-                Edge(
-                    id=f"e_add_{nid}",
-                    **{"from": nid, "to": main_proc.id},
-                    flow=flow_id,
-                    kind=kind,  # type: ignore[arg-type]
-                    amount=max(
-                        0.01,
-                        agent_default_value("structure_default", "DEFAULT_ADDED_STAGE_MASS", 0.1) * fu_amt,
-                    ),
-                    unit=unit,
-                    source="agent added stage default",
-                    data_type="estimated",
-                )
-            )
-        elif st.node_type == "waste" and main_proc is not None:
-            edges.append(
-                Edge(
-                    id=f"e_add_{nid}",
-                    **{"from": main_proc.id, "to": nid},
-                    flow=flow_id,
-                    kind="material",
-                    amount=max(0.05, 0.05 * fu_amt),
-                    unit=unit,
-                    source="agent added waste stage",
-                    data_type="estimated",
-                )
-            )
+        if st.node_type in {"source", "transport", "waste"}:
+            raise ValueError(f"Add {st.name} on the canvas with its measured or estimated quantity in {unit}. No quantity was assumed.")
         elif st.node_type == "process" and main_proc is not None and prod_node is not None:
             # Wire new process upstream of final product cleanly without breaking existing chain
-            rebound = False
-            for edge in edges:
-                if edge.target_node == prod_node.id:
-                    edge.source_node = nid
-                    rebound = True
-                    break
-            edges.append(
-                Edge(
-                    id=f"e_chain_{nid}",
-                    **{"from": main_proc.id, "to": nid},
-                    flow="intermediate_material",
-                    kind="material",
-                    amount=fu_amt,
-                    unit=project.functional_unit.unit,
-                    source="agent inserted process chain",
-                    data_type="estimated",
-                )
-            )
-            if not rebound:
-                edges.append(
-                    Edge(
-                        id=f"e_out_{nid}",
-                        **{"from": nid, "to": prod_node.id},
-                        flow="finished_product",
-                        kind="material",
-                        amount=fu_amt,
-                        unit=project.functional_unit.unit,
-                        source="agent added process output",
-                        data_type="estimated",
-                    )
-                )
+            delivery = next((e for e in edges if e.target_node == prod_node.id), None)
+            if delivery is None:
+                raise ValueError("Connect the product output before inserting another process.")
+            edges.append(delivery.model_copy(update={
+                "id": f"e_chain_{nid}", "target_node": nid, "flow": "intermediate_material",
+                "source": "Inserted stage: pass-through until yield and inputs are supplied", "data_type": "estimated",
+            }))
+            delivery.source_node = nid
         changes.append(f"Added stage '{st.name}' ({st.node_type}).")
 
     elif req.operation == "remove_stage" and req.stage_id:
@@ -1105,30 +898,10 @@ def apply_structure_edit(
                 changes.append(f"Renamed '{req.stage_id}' to '{n.name}'.")
 
     updated = ProjectDiagram(project=project, nodes=nodes, edges=edges, parameters=diagram.parameters)
-    return assign_layout_coordinates(updated), changes
+    return updated, changes
 
 
 def reingest_user_diagram(session: AgentSession, diagram: ProjectDiagram) -> ProjectDiagram:
     """Normalize a user-edited ProjectDiagram from the canvas without discarding user edits."""
-    cleaned_edges: list[Edge] = []
-    for e in diagram.edges:
-        upd: dict[str, object] = {}
-        if not e.source:
-            upd["source"] = "user canvas edit"
-        if not e.data_type:
-            upd["data_type"] = "estimated"
-        cleaned_edges.append(e.model_copy(update=upd) if upd else e)
-
-    proj_upd: dict[str, object] = {}
-    if session.data_mode == "no_database":
-        cleaned_nodes = [
-            n.model_copy(update={"sub_diagram": None}) if n.sub_diagram is not None else n
-            for n in diagram.nodes
-        ]
-    else:
-        cleaned_nodes = list(diagram.nodes)
-
-    updated = diagram.model_copy(update={"nodes": cleaned_nodes, "edges": cleaned_edges})
-    if proj_upd:
-        updated = updated.model_copy(update={"project": updated.project.model_copy(update=proj_upd)})
-    return assign_layout_coordinates(updated)
+    # A recheck is read-only. Do not rewrite evidence, layout or nested models.
+    return diagram.model_copy(deep=True)
