@@ -220,7 +220,7 @@
         "unit": "t",
         "source": "Functional unit 1 t digestate",
         "data_type": "calculated",
-        "include_if_scopes": ["cradle_to_gate", "gate_to_gate", "circular_recycling"]
+        "include_if_scopes": ["cradle_to_gate", "gate_to_gate", "cradle_to_cradle"]
       },
       {
         "from": "stabilization",

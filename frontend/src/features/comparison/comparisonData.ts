@@ -57,7 +57,7 @@ export const COMPARISON_ROWS: ComparisonRow[] = [
     id: "qa_checks",
     dimension: "Validation & QA",
     category: "transparency",
-    ecolens: "11 automated checks (mass/energy balance, units, CFs, A/B/C grade)",
+    ecolens: "Automated checks (reachability, mass/energy balance, units, factors and evidence)",
     openlca: "Built-in process & product-system validation checks",
     simapro: "Model checks plus Share & Collect review workflows",
     sphera: "Balance & scenario diagnostics",
@@ -130,5 +130,5 @@ export const ECOLENS_CAPABILITY_METRICS = [
   { label: "Lifecycle Scopes", value: "6", detail: "Cradle-to-gate, grave, gate-to-gate & circular" },
   { label: "Impact Indicators", value: "24", detail: "IPCC AR6, EF v3.1, ReCiPe 2016 & CML" },
   { label: "Agent BOM Routes", value: "54", detail: "8 archetypes, 6 playbooks & multi-hop DB" },
-  { label: "Agent QA Gates", value: "11", detail: "Units, balances, CFs, provenance & DB check" },
+  { label: "Core QA Gates", value: "12", detail: "Additional checks vary by study" },
 ] as const;

@@ -40,13 +40,20 @@
   background: rgba(13, 25, 19, 0.96);
   border-bottom: 1px solid var(--border);
   z-index: 10;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+.canvas-toolbar::-webkit-scrollbar {
+  display: none;
 }
 
 .canvas-toolbar-group {
   display: flex;
   align-items: center;
   gap: 4px;
-  min-width: 0;
+  flex-shrink: 0;
 }
 
 .canvas-icon-btn {

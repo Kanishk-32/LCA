@@ -13,12 +13,13 @@ from ecolens.models import ProjectDiagram
 
 
 def _normalize_db_climate_unit(score: float, unit: str) -> float:
-    low = (unit or "").lower()
-    if "gram" in low or low == "g co2 eq":
-        return score / 1000.0
-    if "metric ton" in low or low.startswith("t "):
-        return score * 1000.0
-    return score
+    low = unit.lower().strip().replace("₂", "2").replace(" ", "")
+    if "co2" not in low:
+        raise ValueError(f"Unrecognized climate score unit: {unit}")
+    for prefix, scale in (("kg", 1.), ("kilogram", 1.), ("g", 0.001), ("metricton", 1000.), ("t", 1000.)):
+        if low.startswith(prefix):
+            return score * scale
+    raise ValueError(f"Unrecognized mass unit: {unit}")
 
 
 def run_qa_gates(
@@ -31,7 +32,7 @@ def run_qa_gates(
     store: Optional[DatabaseStore] = None,
     run_mc: bool = True,
 ) -> QaSummary:
-    """Evaluate all 11 ISO-aligned quality & completeness gates and assign A/B/C/Blocked grade."""
+    """Evaluate core and sector-specific gates and assign A/B/C/Blocked grade."""
     gates: list[QaGateResult] = []
     reasons: list[str] = []
 
@@ -238,7 +239,11 @@ def run_qa_gates(
             if diagram.project.method == "gwp100_ar6"
             else all_missing
         )
-        if relevant_missing:
+        if not mf.total_biosphere_flows:
+            completeness_pct = 0.0
+            gates.append(QaGateResult(id="G-COMPLETE", status="na", message="No active emissions. Coverage is unavailable."))
+            reasons.append("No active biosphere flows; do not interpret this as a zero footprint.")
+        elif relevant_missing:
             gates.append(
                 QaGateResult(
                     id="G-COMPLETE",
@@ -283,6 +288,8 @@ def run_qa_gates(
             continue
         out_edges = [e for e in diagram.edges if e.source_node == node.id]
         if any(e.flow in bg_keys for e in out_edges):
+            if not all(e.flow in bg_keys for e in out_edges if e.kind != "emission"):
+                uncovered_sources.append(node.name)
             continue
         if any(e.kind == "emission" for e in out_edges):
             continue
@@ -354,7 +361,8 @@ def run_qa_gates(
                 message="Skipped (N/A) because session data_mode is 'no_database'.",
             )
         )
-    elif calc_res is not None and session.selected_db_ref is not None:
+    elif (calc_res is not None and session.selected_db_ref is not None
+          and diagram.project.method in {"gwp100_ar6", "ef31_climate_change"}):
         try:
             ref = session.selected_db_ref
             db_store = store or DatabaseStore()
@@ -377,7 +385,7 @@ def run_qa_gates(
                 )
                 climate_cat = next(
                     (c for c in db_sol.category_scores if "climate" in c.category_name.lower() or "gwp" in c.category_name.lower()),
-                    db_sol.category_scores[0] if db_sol.category_scores else None,
+                    None,
                 )
                 if climate_cat is not None and float(climate_cat.total_impact) != 0.0:
                     db_per_unit = _normalize_db_climate_unit(climate_cat.total_impact, climate_cat.unit)
@@ -388,11 +396,10 @@ def run_qa_gates(
                     # produce meaningless deltas.
                     db_unit = (ref.unit or "").strip()
                     fu_unit = (session.functional_unit.unit or "").strip()
-                    if db_unit and fu_unit and db_unit.lower() != fu_unit.lower():
-                        try:
-                            model_val = convert_agent_unit(model_val, fu_unit, db_unit)
-                        except Exception:
-                            pass
+                    if not db_unit or not fu_unit:
+                        raise ValueError("Missing reference unit")
+                    # Convert per-fu_unit impact to per-db_unit (e.g., kg CO2e/t × 0.001 t/kg = kg CO2e/kg).
+                    model_val *= convert_agent_unit(1.0, db_unit, fu_unit)
                     diff_pct = (abs(model_val - db_per_unit) / max(1e-9, abs(db_per_unit))) * 100.0
                     gates.append(
                         QaGateResult(
@@ -521,7 +528,9 @@ def run_qa_gates(
         has_bg_warn = any(g.id == "G-BACKGROUND" and g.status == "warn" for g in gates)
         has_complete_warn = any(g.id == "G-COMPLETE" and g.status == "warn" for g in gates)
         has_sanity_warn = any(g.id == "G-SANITY" and g.status == "warn" for g in gates)
-        if has_complete_warn or has_bg_warn or has_sanity_warn or high_assumptions >= 2:
+        if (has_complete_warn or has_bg_warn or has_sanity_warn or high_assumptions >= 2
+                or illustrative_flows or diagram.project.data_status == "synthetic"
+                or not completeness_pct or any(e.flow.startswith("unmapped_") for e in diagram.edges)):
             grade = "C"
         elif high_assumptions >= 1 or (cv_pct is not None and cv_pct >= 15.0) or missing_prov:
             grade = "B"
@@ -530,13 +539,18 @@ def run_qa_gates(
         # A fully screening/estimated model cannot earn an A grade: no primary measured
         # data means the result is an order-of-magnitude estimate by construction.
         data_types = {(e.data_type or "estimated") for e in diagram.edges}
-        if grade == "A" and "measured" not in data_types:
+        if grade == "A" and ("measured" not in data_types or any(g.status == "warn" for g in gates)
+                             or any(e.data_type == "measured" and not (e.source or "").strip() for e in diagram.edges)):
             grade = "B"
+        if (any(e.flow.startswith("unmapped_") or (e.source or "").startswith("LLM-proposed") for e in diagram.edges)
+                or any(n.sub_diagram and n.sub_diagram.get("provider_meta") for n in diagram.nodes)):
+            reasons.append("Check unverified flows or limited-depth provider inventories before reporting.")
+            grade = "C"
         if grade in {"A", "B"} and data_types and data_types <= {"generic"}:
             grade = "C"
 
     return QaSummary(
-        valid=val_report.valid and calc_res is not None,
+        valid=grade != "Blocked",
         completeness_pct=completeness_pct,
         grade=grade,  # type: ignore[arg-type]
         reasons=reasons,

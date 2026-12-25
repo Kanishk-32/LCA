@@ -316,6 +316,17 @@
       "unsure_policy": "use_default"
     },
     {
+      "id": "pv_assembly_electricity",
+      "text": "How much electricity does assembly use per m² of finished panel?",
+      "why": "Divide metered line consumption by saleable area for the same period.",
+      "type": "number",
+      "unit_options": ["kWh", "MWh"],
+      "default": { "value": 14.0, "unit": "kWh", "source": "Singh et al. (2024) Table 4" },
+      "required": true,
+      "impact_rank": 2,
+      "affects": ["ELEC_KWH_PER_M2"]
+    },
+    {
       "id": "glass_kg_m2",
       "text": "How much low-iron solar glass is used per m2 of module?",
       "term": "solar glass mass",
@@ -570,7 +581,7 @@
         "amount": 1.0,
         "source": "Singh et al. (2024) Functional unit: 1 m2 finished PV module",
         "data_type": "calculated",
-        "include_if_scopes": ["cradle_to_gate", "gate_to_gate", "circular_recycling"]
+        "include_if_scopes": ["cradle_to_gate", "gate_to_gate", "cradle_to_cradle"]
       }
     ]
   },

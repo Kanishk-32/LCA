@@ -114,7 +114,23 @@ export interface AgentExplanation {
   what_ifs?: string[];
 }
 
+export interface Measurement {
+  name: string;
+  current: number;
+  unit: string;
+  low: number;
+  high: number;
+  swing: number;
+  impact_unit: string;
+  source?: string;
+  basis: string;
+  parameter?: boolean;
+}
+
 export interface AgentTurnResponse {
+  diagram_changed: boolean;
+  review_questions: AgentQuestion[];
+  measurements: Measurement[];
   session: AgentSession;
   messages: AgentMessageItem[];
   question?: AgentQuestion | null;
@@ -125,7 +141,9 @@ export interface AgentTurnResponse {
 }
 
 export interface WorkspaceAgentBridge {
-  syncDiagram: (diagram: ProjectDiagram) => void;
+  syncDiagram: (diagram: ProjectDiagram, initial?: boolean) => void;
+  canApply: () => boolean;
+  getBaseline: () => ProjectDiagram | null;
   getActiveDiagram: () => ProjectDiagram | null;
   saveBaseline: () => void;
   notifyToast: (message: string) => void;

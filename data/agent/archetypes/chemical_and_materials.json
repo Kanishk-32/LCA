@@ -8,7 +8,7 @@
     "chemical", "ammonia", "urea", "hydrogen", "methanol", "cement", "concrete", "polymer", "plastic",
     "resin", "acid", "solvent", "synthesis", "reactor", "catalyst", "refinery", "bioplastic", "fermentation",
     "inhibitor", "additive", "stabilizer", "stabiliser", "volatilization", "volatization", "urease",
-    "nitrification", "nbpt", "dcd", "dicyandiamide", "surfactant", "adjuvant", "herbicide", "pesticide",
+    "nitrification", "nbpt", "dcd", "dicyandiamide", "dmpp", "dimethylpyrazole", "surfactant", "adjuvant", "herbicide", "pesticide",
     "fungicide", "emulsifier", "antioxidant", "plasticizer", "flocculant", "coagulant", "reagent", "precursor"
   ],
   "defaults": {

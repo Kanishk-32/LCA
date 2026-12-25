@@ -133,7 +133,7 @@ These seed a new or imported project; a project's own JSON always wins.
 | Variable | Default | Effect |
 |---|---|---|
 | `ECOLENS_RELEASE_BASE_URL` | `https://github.com/Kanishk-32/LCA/releases/latest/download` | Where installer links point; `none` disables them. |
-| `ECOLENS_DMG_FILENAME` / `ECOLENS_WIN_FILENAME` | `EcoLens-2.1.0-*` | Installer filenames. |
+| `ECOLENS_DMG_FILENAME` / `ECOLENS_WIN_FILENAME` | `EcoLens-2.2.0-*` | Installer filenames. |
 | `ECOLENS_DMG_URL` / `ECOLENS_WIN_URL` | derived | Explicit installer URLs; `none` hides the download. |
 
 The Electron shell (`desktop/main.js`) reads three more, meant for development

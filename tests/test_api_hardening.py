@@ -371,7 +371,11 @@ def test_agent_daily_budget_is_enforced(client: TestClient, monkeypatch) -> None
     monkeypatch.setenv("ECOLENS_AGENT_DAILY_LIMIT", "2")
     assert client.get("/api/agent/status").status_code == 200
     assert client.get("/api/agent/status").status_code == 200
-    blocked = client.get("/api/agent/status")
+    turn = {"action": "start", "user_input": "hi", "data_mode": "no_database"}
+    assert client.post("/api/agent/turn", json=turn).status_code == 200
+    assert client.post("/api/agent/turn", json=turn).status_code == 200
+    blocked = client.post("/api/agent/turn", json=turn)
+    assert client.get("/api/agent/status").status_code == 200
     assert blocked.status_code == 429
     assert "daily budget" in blocked.json()["detail"].lower()
 

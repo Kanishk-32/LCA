@@ -17,10 +17,17 @@ export function toggleAgentPanel(forceOpen = null) {
 
 export function initAgentPanel(canvas, _actions, onSyncComplete) {
   window.__ECOLENS_AGENT_BRIDGE__ = {
-    syncDiagram(diagram) {
-      const laidOut = autoLayoutDiagram(diagram) || diagram;
-      store.setDiagram(laidOut, { recordHistory: true });
-      canvas.fitToDiagram();
+    getBaseline() {
+      return store.baseline || null;
+    },
+    canApply() {
+      return !store.subStack.length;
+    },
+    syncDiagram(diagram, initial = false) {
+      if (store.subStack.length) throw new Error("Return to the parent canvas to apply this change.");
+      const next = initial ? autoLayoutDiagram(diagram) || diagram : diagram;
+      store.setDiagram(next, { recordHistory: true });
+      if (initial) canvas.fitToDiagram();
       if (onSyncComplete) onSyncComplete();
     },
     getActiveDiagram() {

@@ -21,7 +21,6 @@ from ecolens.agent import (
     parse_intent,
     process_turn,
     rank_db_candidates,
-    repair_diagram,
     run_qa_gates,
     tools,
 )
@@ -40,12 +39,8 @@ class AgentExplainRequest(BaseModel):
     session: Optional[AgentSession] = None
 
 
-def _agent_gate(route: str) -> None:
-    """Enforce the agent kill switch and the daily request budget.
-
-    The budget is per process unless a shared :class:`AgentBudget` is installed,
-    and it counts requests so a client cannot spend the operator's LLM quota.
-    """
+def _agent_gate(route: str, *, consume: bool = True) -> None:
+    """Enforce the kill switch; charge the daily budget only for modeling work."""
     if not config.agent_enabled():
         raise HTTPException(
             status_code=403,
@@ -54,6 +49,8 @@ def _agent_gate(route: str) -> None:
                 "Every calculation and export route still works."
             ),
         )
+    if not consume:
+        return
     limit = config.agent_daily_limit()
     allowed, used = get_agent_budget().consume(limit)
     if not allowed:
@@ -69,7 +66,7 @@ def _agent_gate(route: str) -> None:
 @router.get("/api/agent/status", response_model=AgentStatusResponse)
 def api_agent_status() -> AgentStatusResponse:
     """Return active LLM configuration and available archetypes/playbooks."""
-    _agent_gate("/api/agent/status")
+    _agent_gate("/api/agent/status", consume=False)
     archetypes = load_archetypes()
     playbooks = load_playbooks()
     return AgentStatusResponse(
@@ -89,7 +86,7 @@ def api_agent_status() -> AgentStatusResponse:
 @router.post("/api/agent/suggest", response_model=AgentSuggestResponse)
 def api_agent_suggest(request: AgentSuggestRequest) -> AgentSuggestResponse:
     """Return domain classification, DB-optional pipeline preview, and optional DB hits."""
-    _agent_gate("/api/agent/suggest")
+    _agent_gate("/api/agent/suggest", consume=False)
     archetypes = load_archetypes()
     playbooks = load_playbooks()
     intent = parse_intent(
@@ -151,10 +148,11 @@ def api_agent_turn(request: AgentTurnRequest) -> AgentTurnResponse:
 
 @router.post("/api/agent/explain")
 def api_agent_explain(request: AgentExplainRequest) -> dict[str, Any]:
-    """Repair (if needed), solve, QA-grade, and explain any EcoLens diagram in plain language."""
+    """Explain the submitted diagram without changing its physical inputs."""
     _agent_gate("/api/agent/explain")
     try:
-        repaired, val_report, _logs = repair_diagram(request.diagram)
+        repaired = request.diagram
+        val_report = tools.validate_project(repaired)
         if not val_report.valid:
             raise HTTPException(
                 status_code=422,
@@ -178,6 +176,7 @@ def api_agent_explain(request: AgentExplainRequest) -> dict[str, Any]:
             "diagram": repaired.model_dump(by_alias=True),
             "qa": qa.model_dump(),
             "explanation": explanation,
+            "repairs": [],
         }
     except HTTPException:
         raise

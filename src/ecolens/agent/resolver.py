@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from typing import Any, Optional
 
 from pydantic import BaseModel, Field
@@ -142,7 +143,7 @@ def _apply_choice_rule(
     """
     from ecolens.agent.loader import load_agent_defaults
 
-    src_tag = (f"user answer {qid}={choice_val}", "measured")
+    src_tag = (f"Screening preset: {qid}={choice_val}", "estimated")
     candidate_keys = [choice_val]
     if qid == "treatment_method":
         route = _TREATMENT_ROUTE_ALIASES.get(choice_val, choice_val)
@@ -167,6 +168,30 @@ def _apply_choice_rule(
             emission_flows[name] = flow
 
 
+def numeric_value(q: Question, ans: Answer) -> float:
+    """Validate in the unit displayed by the question before applying any route rules."""
+    try:
+        value = float(ans.value)
+    except (ValueError, TypeError):
+        raise ValueError(f"{q.text} Enter a number or choose the documented default.") from None
+    if isinstance(ans.value, bool) or not math.isfinite(value) or value < 0:
+        raise ValueError(f"{q.text} Enter a finite, non-negative quantity.")
+    unit = (q.default.unit if q.default else None) or next(iter(q.unit_options), "")
+    supplied = (ans.unit or unit).strip()
+    if supplied != unit:
+        if not supplied or not unit or unit == "%" or supplied == "%":
+            raise ValueError(f"{q.text} Expected {unit}, not {supplied}.")
+        try:
+            value = convert_agent_unit(value, supplied, unit)
+        except ValueError as exc:
+            raise ValueError(f"{q.text} Cannot convert {supplied} to {unit}.") from exc
+    if not math.isfinite(value) or (unit == "%" and value > 100):
+        raise ValueError(f"{q.text} Invalid value in {unit}.")
+    if ans.measured and not ans.evidence.strip():
+        raise ValueError("Name the meter, record or document for this measurement.")
+    return value
+
+
 def _apply_numeric_answer(
     q: Question,
     ans: Answer,
@@ -174,76 +199,44 @@ def _apply_numeric_answer(
     param_defs: dict[str, PlaybookParameter],
     sources: dict[str, tuple[str, str]],
 ) -> None:
-    try:
-        raw_val = float(ans.value)
-    except (TypeError, ValueError):
-        return
+    # Normalize to the questionnaire basis first (e.g. MJ per kg of product
+    # is entered in MJ, not as a conversion from energy to energy/mass).
+    raw_val = numeric_value(q, ans)
+    if ans.origin != "user":
+        src_tag = ((q.default.source if q.default else "") or f"Screening default: {q.id}", "estimated")
+    elif ans.measured and ans.evidence.strip():
+        src_tag = (f"Measured {q.id}: {ans.evidence.strip()}", "measured")
+    else:
+        src_tag = (f"User estimate {q.id}: {ans.evidence.strip() or 'unverified'}", "estimated")
 
-    src_tag = (f"user answer {q.id}", "measured")
-    unit_in = (ans.unit or (q.default.unit if q.default else "") or "").strip()
-
-    # Handle explicit percentage-to-complement/fraction mappings cleanly
-    if q.id == "moisture_pct":
-        params["DRY_SHARE"] = max(0.1, min(1.0, 1.0 - raw_val / 100.0))
-        sources["DRY_SHARE"] = src_tag
-        return
-    if q.id == "el_efficiency_pct":
-        params["EL_EFFICIENCY"] = max(0.0, min(0.95, raw_val / 100.0))
-        sources["EL_EFFICIENCY"] = src_tag
-        return
-    if q.id == "recovery_pct":
-        params["RECOVERY"] = max(0.05, min(1.0, raw_val / 100.0))
-        sources["RECOVERY"] = src_tag
-        return
-    if q.id == "conversion_efficiency_pct":
-        params["CONVERSION_EFFICIENCY"] = max(0.05, min(0.99, raw_val / 100.0))
-        sources["CONVERSION_EFFICIENCY"] = src_tag
-        return
-    if q.id == "food_loss_pct":
-        loss = max(0.0, min(0.90, raw_val / 100.0))
-        params["FEEDSTOCK_KG_PER_KG"] = round(1.0 / max(0.1, 1.0 - loss), 4)
-        sources["FEEDSTOCK_KG_PER_KG"] = src_tag
-        return
-    if q.id == "recycled_share_pct":
-        params["RECYCLED_SHARE"] = max(0.0, min(1.0, raw_val / 100.0))
-        sources["RECYCLED_SHARE"] = src_tag
-        return
-    if q.id == "energy_recovery_pct":
-        params["ENERGY_RECOVERY"] = max(0.0, min(0.95, raw_val / 100.0))
-        sources["ENERGY_RECOVERY"] = src_tag
-        return
-    if q.id == "direct_process_co2":
-        params["DIRECT_CO2_KG"] = max(0.0, raw_val)
-        sources["DIRECT_CO2_KG"] = src_tag
-        return
-    if q.id == "plant_electricity_kwh":
-        params["PROCESS_ELECTRICITY"] = max(0.0, raw_val)
-        sources["PROCESS_ELECTRICITY"] = src_tag
-        return
+    targets = [name for name in q.affects if name in param_defs]
+    unit_basis = (q.default.unit if q.default else None) or next(iter(q.unit_options), "")
+    if unit_basis == "%":
+        fraction = raw_val / 100.0
+        if q.id == "moisture_pct":
+            targets = ["DRY_SHARE"]
+            raw_val = 1.0 - fraction
+        elif q.id == "food_loss_pct":
+            if fraction >= 1:
+                raise ValueError("100% loss leaves no saleable output.")
+            targets = ["FEEDSTOCK_KG_PER_KG"]
+            raw_val = 1.0 / (1.0 - fraction)
+        else:
+            mapping = {"recycled_share_pct": "RECYCLED_SHARE", "energy_recovery_pct": "ENERGY_RECOVERY"}
+            if q.id in mapping:
+                targets = [mapping[q.id]]
+            if q.id in {"conversion_efficiency_pct", "recovery_pct"} and not fraction:
+                raise ValueError("A non-zero efficiency or recovery is required for this output.")
+            raw_val = fraction
+    if not targets and q.id == "direct_process_co2":
+        targets = ["DIRECT_CO2_KG"]
+    if not targets and q.id == "plant_electricity_kwh":
+        targets = ["PROCESS_ELECTRICITY"]
     if q.id.startswith("dyn_"):
-        key = f"DYN_{q.id.upper()}"
-        val = max(0.0, raw_val)
-        def_u = (q.default.unit if q.default else "") or ""
-        if unit_in and def_u and unit_in.lower() != def_u.lower():
-            try:
-                val = max(0.0, convert_agent_unit(val, unit_in, def_u))
-            except ValueError:
-                pass
-        params[key] = val
-        sources[key] = src_tag
-        return
-
-    for target in q.affects:
-        if target in param_defs:
-            pdef = param_defs[target]
-            val = raw_val
-            if unit_in and pdef.unit and unit_in.lower() != pdef.unit.lower():
-                try:
-                    val = convert_agent_unit(raw_val, unit_in, pdef.unit)
-                except ValueError:
-                    val = raw_val
-            params[target] = val
-            sources[target] = src_tag
+        targets = [f"DYN_{q.id.upper()}"]
+    for target in targets:
+        params[target] = raw_val
+        sources[target] = src_tag
 
 
 def _apply_fertilizer_field_physics(
@@ -289,7 +282,15 @@ def _apply_fertilizer_field_physics(
     for name, value in values.items():
         if name in params:
             params[name] = round(float(value), 6)
-            sources[name] = (_FERTILIZER_FIELD_SOURCE, "calculated")
+            provenance = _FERTILIZER_FIELD_SOURCE
+            quality = "calculated"
+            if "P_RUNOFF" in name or "PO4" in name or "PHOSPHATE" in name:
+                provenance = "Phosphate runoff placeholder (replace with catchment data)"
+                quality = "estimated"
+            elif profile and profile.inhibitor_mode != "none":
+                provenance += "; inhibitor reduction placeholder, verify with site data"
+                quality = "estimated"
+            sources[name] = (provenance, quality)
 
 
 def resolve_session_parameters(
@@ -327,7 +328,10 @@ def resolve_session_parameters(
     ans_map = _answer_map(session.answers)
 
     boundary_region = session.boundary.region
-    boundary_scope = session.boundary.scope
+    boundary_scope = {
+        "circular_recycling": "cradle_to_cradle",
+        "service_operations": "cradle_to_gate",
+    }.get(session.boundary.scope, session.boundary.scope)
     emission_flows: dict[str, str] = {}
     assumptions: list[Assumption] = []
     resolved_flows: list[ResolvedFlow] = []
@@ -417,6 +421,10 @@ def resolve_session_parameters(
         for tgt in q.affects:
             if tgt in param_defs:
                 answered_params.add(tgt)
+        if q.id == "plant_electricity_kwh":
+            answered_params.add("PROCESS_ELECTRICITY")
+        if q.id == "direct_process_co2":
+            answered_params.add("DIRECT_CO2_KG")
         if q.id.startswith("dyn_"):
             answered_params.add(f"DYN_{q.id.upper()}")
         _apply_numeric_answer(q, ans, params, param_defs, sources)
@@ -485,9 +493,7 @@ def resolve_session_parameters(
                     store=store,
                     limit=6,
                 )
-            min_auto = 0.80 if playbook is not None else 0.65
-            if candidates and candidates[0].score >= min_auto:
-                selected_db = candidates[0]
+            # Suggestions are not verified references. Selection requires explicit acceptance.
 
     # 3. Record resolved provenance trace entries
     for pname, pval in params.items():

@@ -126,7 +126,8 @@ def test_agent_turn_end_to_end_novel_no_database_lifecycle(monkeypatch) -> None:
     assert r6.status_code == 200
     b6 = r6.json()
     sess = b6["session"]
-    assert any(e.get("avoided") is True for e in b6["diagram"]["edges"])
+    assert not any(e.get("avoided") for e in b6["diagram"]["edges"])
+    assert not b6["diagram_changed"]
     assert b6["qa"]["valid"] is True
 
     # 6. Manual canvas recheck & clone_scenario
@@ -215,4 +216,4 @@ def test_agent_produces_distinct_models_and_detailed_breakdown() -> None:
     pv_stage_ids = {s["id"] for s in pv["session"]["plan"]["stages"]}
     assert {"pv_silicon_cells", "pv_tempered_glass", "pv_aluminum_frame", "pv_eva_backsheet"} <= pv_stage_ids
     assert pv["explanation"]["total_impact"] > solar["explanation"]["total_impact"]
-    assert pv["explanation"].get("sector_benchmark") is not None
+    assert pv["explanation"].get("sector_benchmark") is None  # no database-derived priors in standalone studies

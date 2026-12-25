@@ -101,6 +101,46 @@ def test_inhibitor_additives_are_recognized_without_urea_substring_collision() -
     assert synth.session.plan is not None
 
 
+def test_nitroprotec_nbpt_duo_and_dmpp_are_distinguished_cleanly() -> None:
+    # Standalone prompts describe the exact additive(s), not the wrong molecule.
+    nbpt_t = process_turn(AgentTurnRequest(action="start", user_input="1 t NitroProtec Volatilization Inhibitor (NBPT)", data_mode="no_database"))
+    assert "NBPT" in nbpt_t.messages[0].text and "DCD" not in nbpt_t.messages[0].text
+
+    duo_t = process_turn(AgentTurnRequest(action="start", user_input="1 t NitroProtec duo Volatilization and Nitrification Inhibitor (NBPT + DCD)", data_mode="no_database"))
+    assert "NBPT" in duo_t.messages[0].text and "DCD" in duo_t.messages[0].text
+    assert "dual" in duo_t.messages[0].text.lower()
+
+    dmpp_t = process_turn(AgentTurnRequest(action="start", user_input="1 t NitroProtec Pro Nitrification Inhibitor (DMPP)", data_mode="no_database"))
+    assert "DMPP" in dmpp_t.messages[0].text and "3,4-dimethylpyrazole" in dmpp_t.messages[0].text
+    assert "DCD" not in dmpp_t.messages[0].text
+
+    # Treated urea parses DMPP directly even without the words "nitrification inhibitor".
+    dmpp_urea = parse_intent("1 t granular urea with DMPP")
+    assert dmpp_urea.fertilizer_profile is not None
+    assert dmpp_urea.fertilizer_profile.inhibitor_mode == "dcd_nitrification"
+    assert dmpp_urea.scope == "cradle_to_grave"
+
+    duo_urea = parse_intent("1 t granular urea with NBPT + DMPP")
+    assert duo_urea.fertilizer_profile is not None
+    assert duo_urea.fertilizer_profile.inhibitor_mode == "double_inhibitor"
+    assert duo_urea.scope == "cradle_to_grave"
+
+
+def test_generic_chemical_synthesis_scales_per_kg_to_tonne_and_uses_thermal_energy() -> None:
+    kg_res = _build_solved_session("1 kg NBPT chemical synthesis cradle-to-gate (no database)")
+    t_res = _build_solved_session("1 t NBPT chemical synthesis cradle-to-gate (no database)")
+    assert kg_res.diagram is not None and t_res.diagram is not None
+    kg_val = float(kg_res.explanation["impact_per_unit"])
+    t_val = float(t_res.explanation["impact_per_unit"])
+    assert t_val == pytest.approx(kg_val * 1000.0, rel=1e-3)
+    # Must wire thermal_energy in MJ instead of falling back to FEEDSTOCK_RATIO m3 natural_gas.
+    assert any(e.flow == "thermal_energy" and e.unit == "MJ" for e in kg_res.diagram.edges)
+    assert not any(e.flow == "natural_gas" for e in kg_res.diagram.edges)
+    # Mass balance should be within 5% (1.05 kg raw_material -> 1.00 kg product).
+    bal_gate = next(g for g in kg_res.qa.gates if g.id == "G-BALANCE")
+    assert bal_gate.status == "pass"
+
+
 # --- Result-aware Q&A, what-if simulator & direct NL edits ------------------
 
 
@@ -208,7 +248,10 @@ def test_direct_nl_edits_mutate_resolve_and_report_delta() -> None:
 
     # 5. Add then remove recycling credit
     r_add = process_turn(
-        AgentTurnRequest(action="modify_structure", session=r_elec.session, user_input="Add recycling credit")
+        AgentTurnRequest(action="modify_structure", session=r_elec.session, structure_edit={
+            "operation": "add_credit", "recovered_kg": 0.5, "substitution_ratio": 0.6,
+            "displaced_flow": "aluminum_ingot", "evidence": "Test recycling log",
+        })
     )
     assert any(e.avoided for e in r_add.diagram.edges)
     r_rm = process_turn(

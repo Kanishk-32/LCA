@@ -130,7 +130,7 @@
       "choices": [
         { "id": "cradle_to_gate", "label": "Raw materials through factory gate (Cradle-to-Gate)", "hint": "Best when you do not control product end-of-life" },
         { "id": "cradle_to_grave", "label": "Full lifecycle including disposal (Cradle-to-Grave)", "hint": "Includes customer transport, use, and waste/recycling" },
-        { "id": "circular_recycling", "label": "Circular model with recycled feedstock & EoL recovery", "hint": "Credits closed/open-loop material recovery" }
+        { "id": "cradle_to_cradle", "label": "Circular model with recycled feedstock & recovery", "hint": "Recovery is modeled separately from any substitution credit" }
       ],
       "required": true,
       "impact_rank": 1,

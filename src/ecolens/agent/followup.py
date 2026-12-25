@@ -18,6 +18,7 @@ from ecolens.agent.intent import _detect_grid_region
 from ecolens.agent.schemas import AgentSession, ArchetypeSpec, PlaybookSpec, QaSummary
 from ecolens.api.schemas import CalculateResponse
 from ecolens.data_io import load_grid_factors
+from ecolens.engine.parameters import resolve_diagram_parameters
 from ecolens.models import ProjectDiagram
 
 # Friendly aliases -> canonical method ids in data/starter/methods/.
@@ -144,7 +145,7 @@ def _detect_scope_id(low: str) -> Optional[str]:
     if re.search(r"\bgate[\s\-]+to[\s\-]+gate\b", low):
         return "gate_to_gate"
     if re.search(r"\b(?:circular|cradle[\s\-]+to[\s\-]+cradle)\b", low):
-        return "circular_recycling"
+        return "cradle_to_cradle"
     return None
 
 
@@ -190,28 +191,24 @@ def _parse_scaling_factor(low: str) -> Optional[tuple[float, str]]:
 
 
 def _scale_matching_edges(diagram: ProjectDiagram, needles: tuple[str, ...], factor: float) -> tuple[ProjectDiagram, int]:
-    """Scale edges whose flow id or source/target node name matches any needle."""
-    node_names = {n.id: f"{n.id} {n.name}".lower() for n in diagram.nodes}
+    """Scale only matching exchanges, preserving parameter dependencies and unrelated flows."""
+    resolved = resolve_diagram_parameters(diagram)
     updated_edges = []
     matched = 0
-    for edge in diagram.edges:
-        hay = " ".join(
-            (
-                edge.flow.lower().replace("_", " "),
-                edge.flow.lower(),
-                node_names.get(edge.source_node, ""),
-                node_names.get(edge.target_node, ""),
-            )
-        )
-        # Skip direct elementary emission flows when scaling a utility/input keyword.
+    for edge in resolved.edges:
+        hay = edge.flow.lower().replace("_", " ")
         is_hit = any(re.search(rf"\b{re.escape(n)}\b", hay) for n in needles)
-        if is_hit and (edge.kind != "emission" or needles == ("ammonia", "nh3")):
-            new_amt = round(float(edge.amount) * factor, 6)
-            updated_edges.append(edge.model_copy(update={"amount": new_amt}))
+        if is_hit and edge.kind != "emission" and not edge.avoided and edge.amount > 0 and factor != 1:
+            new_amt = edge.amount * factor
+            formula = f"({edge.formula}) * {factor!r}" if edge.formula else None
+            updated_edges.append(edge.model_copy(update={
+                "amount": new_amt, "formula": formula, "data_type": "estimated",
+                "source": f"Scenario ×{factor:g} on {edge.source or edge.flow}",
+            }))
             matched += 1
         else:
             updated_edges.append(edge)
-    return diagram.model_copy(update={"edges": updated_edges}), matched
+    return resolve_diagram_parameters(diagram.model_copy(update={"edges": updated_edges})), matched
 
 
 def _grid_intensity_hint(region: str) -> str:
@@ -230,6 +227,14 @@ def format_impact_delta(before_calc: CalculateResponse, after_calc: CalculateRes
     b_tot = float(before_calc.result.solution.total_impact)
     a_tot = float(after_calc.result.solution.total_impact)
     unit = after_calc.result.solution.impact_unit
+    before = before_calc.result
+    after = after_calc.result
+    if before.solution.impact_unit != unit or before.solution.method_id != after.solution.method_id:
+        return f"{b_tot:,.4g} {before.solution.impact_unit} → {a_tot:,.4g} {unit}. Different methods; no reduction inferred."
+    if (before.functional_unit_unit, before.functional_unit_amount) != (after.functional_unit_unit, after.functional_unit_amount):
+        return (f"{b_tot:,.4g} → {a_tot:,.4g} {unit}. Different output quantities; compare intensities: "
+                f"{before.impact_per_unit:,.4g} {unit}/{before.functional_unit_unit} vs "
+                f"{after.impact_per_unit:,.4g} {unit}/{after.functional_unit_unit}.")
     diff = a_tot - b_tot
     if abs(b_tot) > 1e-12:
         pct = (diff / abs(b_tot)) * 100.0
@@ -243,13 +248,13 @@ def try_parse_followup_edit(diagram: ProjectDiagram, instruction: str) -> Option
     """Parse direct natural-language model edits (grid, method, FU, flow scaling, credit removal)."""
     raw = (instruction or "").strip()
     low = raw.lower()
-    if not raw or low.startswith(("what if ", "what would ", "if i ", "if we ", "compare ")):
+    if not raw or low.endswith("?") or low.startswith(("what if ", "what would ", "if i ", "if we ", "compare ", "how ", "why ", "would ", "can we ")):
         return None
 
     # Remove avoided recycling credit
     if re.search(r"\b(?:remove|delete|drop)\b.*\b(?:recycling\s+|avoided\s+)?credit\b", low):
         kept_nodes = [n for n in diagram.nodes if n.id != "avoided_recycling_credit"]
-        kept_edges = [e for e in diagram.edges if not e.avoided and e.source_node != "avoided_recycling_credit"]
+        kept_edges = [e for e in diagram.edges if e.source_node != "avoided_recycling_credit"]
         if len(kept_nodes) == len(diagram.nodes) and len(kept_edges) == len(diagram.edges):
             return None
         return FollowupEditResult(
@@ -294,7 +299,7 @@ def try_parse_followup_edit(diagram: ProjectDiagram, instruction: str) -> Option
             old_region = diagram.project.grid_region
             if region == old_region:
                 return None
-            proj = diagram.project.model_copy(update={"grid_region": region})
+            proj = diagram.project.model_copy(update={"grid_region": region, "custom_grid_co2_per_mwh": None, "custom_grid_source": None})
             label = _GRID_FACTOR_LABELS.get(region, region)
             return FollowupEditResult(
                 diagram=diagram.model_copy(update={"project": proj}),
@@ -342,7 +347,9 @@ def try_simulate_what_if(diagram: ProjectDiagram, question: str) -> Optional[Wha
     # 1. Counterfactual grid switch
     region = _detect_grid_in_followup(low)
     if region and region != diagram.project.grid_region:
-        candidate = candidate.model_copy(update={"project": candidate.project.model_copy(update={"grid_region": region})})
+        candidate = candidate.model_copy(update={"project": candidate.project.model_copy(update={
+            "grid_region": region, "custom_grid_co2_per_mwh": None, "custom_grid_source": None,
+        })})
         label = _GRID_FACTOR_LABELS.get(region, region)
         change_desc = f"switching electricity grid to {label}{_grid_intensity_hint(region)}"
 
@@ -358,7 +365,7 @@ def try_simulate_what_if(diagram: ProjectDiagram, question: str) -> Optional[Wha
                 change_desc = f"{label.replace('_', ' ')} {desc} ({count} flow(s))"
 
     # 3. Counterfactual functional unit scaling
-    if not change_desc:
+    if not change_desc and re.search(r"\b(?:scale|output|produce|quantity|functional unit|fu)\b", low):
         m_fu = re.search(
             r"\b(\d+(?:[.,]\d+)?)\s*(kg|g|gram|grams|t|tonne|tonnes|ton|kwh|mwh|mj|gj|l|liter|liters|m3|m2|sqm|tkm|km|item|items|unit|units)\b",
             low,
@@ -401,7 +408,8 @@ def try_simulate_what_if(diagram: ProjectDiagram, question: str) -> Optional[Wha
     b_tot = float(before_calc.result.solution.total_impact)
     a_tot = float(after_calc.result.solution.total_impact)
     unit = after_calc.result.solution.impact_unit
-    delta_txt = format_impact_delta(before_calc, after_calc)
+    delta_txt = (format_impact_delta(before_calc, after_calc) if diagram.project.scope == candidate.project.scope
+                 else f"{b_tot:,.4g} → {a_tot:,.4g} {unit}. Different boundaries; not a reduction.")
     reply = (
         f"**What-if simulation (canvas unchanged):** {change_desc}\n"
         f"• Impact: {delta_txt}\n"

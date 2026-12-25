@@ -12,7 +12,7 @@
     "functional_unit_amount": 1.0,
     "functional_unit_unit": "item",
     "functional_unit_product": "service unit / compute job",
-    "scope": "service_operations",
+    "scope": "cradle_to_gate",
     "method": "gwp100_ar6",
     "headline_category": "climate_change",
     "grid_region": "global_average"

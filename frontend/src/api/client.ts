@@ -12,8 +12,17 @@ export function resolveApiBase(): string {
 
 export async function requestJson<T>(path: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
   const base = resolveApiBase();
+  const timeoutMs = init?.timeoutMs ?? 28000;
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer = controller ? window.setTimeout(() => controller.abort(), init?.timeoutMs ?? 28000) : null;
+  const timer = controller
+    ? window.setTimeout(
+        () => controller.abort(new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s. Please retry.`)),
+        timeoutMs
+      )
+    : null;
+  const abort = () => controller?.abort();
+  if (init?.signal?.aborted) abort();
+  else init?.signal?.addEventListener("abort", abort, { once: true });
   try {
     const res = await fetch(`${base}${path}`, {
       ...init,
@@ -28,6 +37,7 @@ export async function requestJson<T>(path: string, init?: RequestInit & { timeou
     }
     return data as T;
   } finally {
+    init?.signal?.removeEventListener("abort", abort);
     if (timer !== null) window.clearTimeout(timer);
   }
 }
