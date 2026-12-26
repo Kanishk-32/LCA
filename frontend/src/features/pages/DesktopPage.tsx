@@ -1,12 +1,15 @@
 import { ArrowRight, CheckCircle2, Download, ShieldAlert } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { fetchAppConfig } from "../../api/client";
 import type { AppConfig } from "../../api/types";
 import { PageHero } from "../../components/site/PageHero";
 import { SiteFooter } from "../../components/site/SiteFooter";
+import { revealProps } from "../../components/site/motion";
 import { Badge, Button, Card } from "../../design-system";
 
 export function DesktopPage() {
+  const reduced = Boolean(useReducedMotion());
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [osTab, setOsTab] = useState<"mac" | "win">("mac");
 
@@ -40,8 +43,8 @@ export function DesktopPage() {
         }
       />
 
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 space-y-8">
-        <div className="grid gap-6 lg:grid-cols-12">
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 space-y-8">
+        <motion.div {...revealProps(reduced)} className="grid gap-6 lg:grid-cols-12">
           <Card className="lg:col-span-7 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Badge tone="emerald">Desktop Installers</Badge>
@@ -104,9 +107,9 @@ export function DesktopPage() {
                 type="button"
                 id="tab-install-mac"
                 onClick={() => setOsTab("mac")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   osTab === "mac"
-                    ? "bg-[#B7E47B] text-[#080B09] font-semibold"
+                    ? "bg-[var(--accent)] text-[var(--accent-contrast)] font-semibold"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
@@ -116,9 +119,9 @@ export function DesktopPage() {
                 type="button"
                 id="tab-install-win"
                 onClick={() => setOsTab("win")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   osTab === "win"
-                    ? "bg-[#B7E47B] text-[#080B09] font-semibold"
+                    ? "bg-[var(--accent)] text-[var(--accent-contrast)] font-semibold"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
@@ -140,27 +143,29 @@ export function DesktopPage() {
               </ol>
             )}
           </Card>
-        </div>
+        </motion.div>
 
-        <Card>
-          <h2 className="font-[var(--font-display)] text-lg font-bold">
-            Why Install Desktop vs. Web?
-          </h2>
-          <div className="mt-4 grid gap-4 md:grid-cols-3 text-xs text-[var(--text-secondary)]">
-            <div className="flex items-start gap-2">
-              <CheckCircle2 className="h-4 w-4 text-[var(--brand)] shrink-0 mt-0.5" />
-              <span>Bundled FastAPI + Leontief Python sidecar running offline on localhost</span>
+        <motion.div {...revealProps(reduced, 0.08)}>
+          <Card>
+            <h2 className="font-[var(--font-display)] text-lg font-bold">
+              Why Install Desktop vs. Web?
+            </h2>
+            <div className="mt-4 grid gap-4 md:grid-cols-3 text-xs text-[var(--text-secondary)]">
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 text-[var(--brand)] shrink-0 mt-0.5" />
+                <span>Bundled FastAPI + Leontief Python sidecar running offline on localhost</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 text-[var(--brand)] shrink-0 mt-0.5" />
+                <span>Import multi-GB EcoSpold v1 &amp; openLCA databases into local disk packs</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 text-[var(--brand)] shrink-0 mt-0.5" />
+                <span>Identical canvas interface and JSON-LD export compatibility with the web app</span>
+              </div>
             </div>
-            <div className="flex items-start gap-2">
-              <CheckCircle2 className="h-4 w-4 text-[var(--brand)] shrink-0 mt-0.5" />
-              <span>Import multi-GB EcoSpold v1 &amp; openLCA databases into local disk packs</span>
-            </div>
-            <div className="flex items-start gap-2">
-              <CheckCircle2 className="h-4 w-4 text-[var(--brand)] shrink-0 mt-0.5" />
-              <span>Identical canvas interface and JSON-LD export compatibility with the web app</span>
-            </div>
-          </div>
-        </Card>
+          </Card>
+        </motion.div>
       </section>
 
       <SiteFooter />

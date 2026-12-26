@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { PageHero } from "../../components/site/PageHero";
 import { SiteFooter } from "../../components/site/SiteFooter";
-import { CANOPY_EASE, revealProps } from "../../components/site/motion";
+import { CANOPY_EASE, MOTION_DURATIONS, revealProps } from "../../components/site/motion";
 import { Badge, Button, Card } from "../../design-system";
 import { WORKFLOW_STAGES } from "./pagesData";
 
@@ -37,7 +37,7 @@ export function HowItWorksPage() {
       />
 
       {/* Interactive 5-Stage Explorer */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <Badge tone="emerald">Interactive 5-Stage Journey</Badge>
@@ -81,7 +81,7 @@ export function HowItWorksPage() {
                 key={st.id}
                 type="button"
                 onClick={() => setStageIdx(idx)}
-                className={`rounded-xl border px-3 py-3 text-left transition-colors cursor-pointer ${
+                className={`rounded-xl border px-3 py-3 text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   active
                     ? "border-[var(--accent)] bg-[var(--bg-elevated)]"
                     : "border-[var(--border)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)]"
@@ -101,7 +101,7 @@ export function HowItWorksPage() {
           key={current.id}
           initial={reduced ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, ease: CANOPY_EASE }}
+          transition={{ duration: MOTION_DURATIONS.standard, ease: CANOPY_EASE }}
           className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-6 sm:p-8"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,8 +1,10 @@
 import { ArrowRight, BookOpen, Search } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { requestJson } from "../../api/client";
 import { PageHero } from "../../components/site/PageHero";
 import { SiteFooter } from "../../components/site/SiteFooter";
+import { revealProps } from "../../components/site/motion";
 import { Badge, Button, Card } from "../../design-system";
 import { LEARN_GUIDES } from "./pagesData";
 
@@ -13,6 +15,7 @@ interface GlossaryEntry {
 }
 
 export function LearnPage() {
+  const reduced = Boolean(useReducedMotion());
   const [terms, setTerms] = useState<GlossaryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -62,9 +65,9 @@ export function LearnPage() {
         }
       />
 
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 space-y-12">
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 space-y-12">
         {/* Core Guides */}
-        <div>
+        <motion.div {...revealProps(reduced)}>
           <Badge tone="emerald">Modeling Fundamentals</Badge>
           <h2 className="mt-3 font-[var(--font-display)] text-2xl sm:text-3xl font-extrabold">
             Four essential practices before running your first solve
@@ -83,10 +86,10 @@ export function LearnPage() {
               </Card>
             ))}
           </div>
-        </div>
+        </motion.div>
 
         {/* Live Searchable Glossary */}
-        <div>
+        <motion.div {...revealProps(reduced, 0.08)}>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <Badge tone="emerald">Live Matrix Dictionary</Badge>
@@ -103,7 +106,7 @@ export function LearnPage() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search terms (e.g. Functional Unit, Scope, Allocation)..."
                 aria-label="Search glossary terms"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--node-focus-ring)]"
               />
             </div>
           </div>
@@ -134,7 +137,7 @@ export function LearnPage() {
               </Card>
             ))}
           </div>
-        </div>
+        </motion.div>
       </section>
 
       <SiteFooter />

@@ -8,6 +8,13 @@ import { hasOpenModal } from "./ui/modal.js?v=20261206";
 import { arrayBufferToBase64, downloadTextFile, escapeHtml, formatNumber, isValidDiagramShape, showToast, slugifyId } from "./utils.js?v=20261206";
 import { openWizardModal } from "./wizard.js?v=20261206";
 
+let totalCountKey = "";
+let totalCountRaf = 0;
+
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+}
+
 export function syncTopbar() {
   if (!store.diagram) return;
   const titleInput = document.getElementById("project-name-input");
@@ -56,12 +63,47 @@ export function syncTopbar() {
       const fuAmt = res.functional_unit_amount ?? store.diagram.project.functional_unit.amount;
       const fuUnit = res.functional_unit_unit || store.diagram.project.functional_unit.unit;
       const perUnit = res.impact_per_unit ?? (fuAmt > 0 ? sol.total_impact / fuAmt : 0);
+      const key = `${sol.total_impact}|${sol.impact_unit}|${fuAmt}|${fuUnit}`;
+      const formatAt = (fraction) => {
+        const impact = sol.total_impact * fraction;
+        const per = perUnit * fraction;
+        return fuAmt !== 1
+          ? `Total: ${formatNumber(impact)} ${sol.impact_unit} (${formatNumber(per)}/${fuUnit})`
+          : `Total: ${formatNumber(impact)} ${sol.impact_unit}`;
+      };
       totalPill.classList.remove("hidden");
-      totalPill.textContent =
-        fuAmt !== 1
-          ? `Total: ${formatNumber(sol.total_impact)} ${sol.impact_unit} (${formatNumber(perUnit)}/${fuUnit})`
-          : `Total: ${formatNumber(sol.total_impact)} ${sol.impact_unit}`;
+      if (key !== totalCountKey) {
+        totalCountKey = key;
+        if (totalCountRaf) {
+          cancelAnimationFrame(totalCountRaf);
+          totalCountRaf = 0;
+        }
+        if (prefersReducedMotion()) {
+          totalPill.textContent = formatAt(1);
+        } else {
+          const start = performance.now();
+          const step = (now) => {
+            const progress = Math.min(1, (now - start) / 400);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            totalPill.textContent = formatAt(eased);
+            if (progress < 1) {
+              totalCountRaf = requestAnimationFrame(step);
+            } else {
+              totalCountRaf = 0;
+              totalPill.textContent = formatAt(1);
+            }
+          };
+          totalCountRaf = requestAnimationFrame(step);
+        }
+      } else if (!totalCountRaf) {
+        totalPill.textContent = formatAt(1);
+      }
     } else {
+      if (totalCountRaf) {
+        cancelAnimationFrame(totalCountRaf);
+        totalCountRaf = 0;
+      }
+      totalCountKey = "";
       totalPill.classList.add("hidden");
     }
   }
@@ -223,6 +265,65 @@ export function bindTopbarAndShortcuts(canvas, actions, onLibraryFilter) {
 
   const moreBtn = document.getElementById("btn-more-menu");
   const moreMenu = document.getElementById("more-menu");
+  const shortcutSheet = document.getElementById("shortcut-sheet");
+  let shortcutPrevFocus = null;
+  const isShortcutSheetOpen = () =>
+    Boolean(shortcutSheet && !shortcutSheet.classList.contains("hidden"));
+  const hasVisibleReactDialog = () =>
+    Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]')).some(
+      (el) => el !== shortcutSheet && !el.classList.contains("hidden") && el.getClientRects().length > 0
+    );
+  const isAnyModalOpen = () =>
+    hasOpenModal() || isShortcutSheetOpen() || hasVisibleReactDialog();
+  const openShortcutSheet = () => {
+    if (!shortcutSheet || isShortcutSheetOpen()) return;
+    const activeEl = document.activeElement;
+    if (activeEl instanceof HTMLElement && moreMenu?.contains(activeEl)) {
+      shortcutPrevFocus = moreBtn instanceof HTMLElement ? moreBtn : null;
+    } else {
+      shortcutPrevFocus = activeEl instanceof HTMLElement ? activeEl : null;
+    }
+    shortcutSheet.classList.remove("hidden");
+    document.getElementById("btn-close-shortcuts")?.focus();
+  };
+  const closeShortcutSheet = () => {
+    if (!isShortcutSheetOpen()) return;
+    shortcutSheet.classList.add("hidden");
+    if (shortcutPrevFocus && shortcutPrevFocus.isConnected && shortcutPrevFocus.getClientRects().length > 0) {
+      shortcutPrevFocus.focus();
+    } else if (moreBtn && moreBtn.getClientRects().length > 0) {
+      moreBtn.focus();
+    }
+    shortcutPrevFocus = null;
+  };
+  document.getElementById("menu-shortcuts")?.addEventListener("click", openShortcutSheet);
+  document.getElementById("btn-close-shortcuts")?.addEventListener("click", closeShortcutSheet);
+  shortcutSheet?.addEventListener("click", (event) => {
+    if (event.target === shortcutSheet) closeShortcutSheet();
+  });
+  const trapShortcutSheetTab = (event) => {
+    const focusables = Array.from(
+      shortcutSheet.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => el.getClientRects().length > 0);
+    if (!focusables.length) {
+      event.preventDefault();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (!shortcutSheet.contains(document.activeElement)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
   const closeMoreMenu = () => {
     moreMenu?.classList.add("hidden");
     moreBtn?.setAttribute("aria-expanded", "false");
@@ -326,6 +427,10 @@ export function bindTopbarAndShortcuts(canvas, actions, onLibraryFilter) {
   document.getElementById("library-search")?.addEventListener("input", onLibraryFilter);
 
   window.addEventListener("keydown", (event) => {
+    if (event.key === "Tab" && isShortcutSheetOpen()) {
+      trapShortcutSheetTab(event);
+      return;
+    }
     const active = document.activeElement;
     const tag = active?.tagName;
     const isTyping =
@@ -341,7 +446,7 @@ export function bindTopbarAndShortcuts(canvas, actions, onLibraryFilter) {
     }
 
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
-      if (isTyping || hasOpenModal()) return;
+      if (isTyping || isAnyModalOpen()) return;
       event.preventDefault();
       if (event.shiftKey) store.redo();
       else store.undo();
@@ -349,17 +454,51 @@ export function bindTopbarAndShortcuts(canvas, actions, onLibraryFilter) {
     }
 
     if (event.key === "Escape") {
+      if (isShortcutSheetOpen()) {
+        closeShortcutSheet();
+        return;
+      }
       if (moreMenu && !moreMenu.classList.contains("hidden")) {
         closeMoreMenu();
         return;
       }
-      if (hasOpenModal()) return;
+      if (isAnyModalOpen()) return;
       if (store.connectMode) store.setConnectMode(false, null);
       else store.clearSelection();
       return;
     }
 
-    if ((event.key === "Delete" || event.key === "Backspace") && !isTyping && !hasOpenModal() && store.viewMode === "editor") {
+    if (event.key === "?" && !isTyping && !isAnyModalOpen()) {
+      event.preventDefault();
+      openShortcutSheet();
+      return;
+    }
+
+    if (
+      store.viewMode === "editor" &&
+      !isTyping &&
+      !isAnyModalOpen() &&
+      store.selection.type === "node" &&
+      ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)
+    ) {
+      const node = store.diagram?.nodes?.find((n) => n.id === store.selection.id);
+      if (node) {
+        event.preventDefault();
+        const step = event.shiftKey ? 50 : 10;
+        const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
+        const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
+        store.mutate((draft) => {
+          const target = draft.nodes.find((n) => n.id === node.id);
+          if (target) {
+            target.x = Math.max(0, target.x + dx);
+            target.y = Math.max(0, target.y + dy);
+          }
+        });
+      }
+      return;
+    }
+
+    if ((event.key === "Delete" || event.key === "Backspace") && !isTyping && !isAnyModalOpen() && store.viewMode === "editor") {
       if (store.selection.type === "node") store.deleteNode(store.selection.id);
       else if (store.selection.type === "edge") store.deleteEdge(store.selection.id);
     }

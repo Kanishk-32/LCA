@@ -1,9 +1,46 @@
-import { getEdgeHeatThickness } from "../results/heatmap.js?v=20261206";
+import { getEdgeHeatThickness } from "../results/heatmap.js?v=20261226";
 import { store } from "../state.js?v=20261206";
 import { escapeHtml, formatNumber } from "../utils.js?v=20261206";
-import { NODE_HEIGHT, NODE_WIDTH } from "./nodes.js?v=20261221";
+import { NODE_HEIGHT, NODE_WIDTH } from "./nodes.js?v=20261226";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+const seenEdgeKeys = new Set();
+let initialEdgeRenderDone = false;
+let lastCometSignature = "";
+
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+}
+
+function animateEdgeDrawIn(pathEl) {
+  if (typeof pathEl.getTotalLength !== "function" || typeof pathEl.animate !== "function") return;
+  let len = 0;
+  try {
+    len = pathEl.getTotalLength();
+  } catch {
+    return;
+  }
+  if (!Number.isFinite(len) || len <= 0) return;
+  pathEl.classList.add("is-entering");
+  pathEl.animate(
+    [
+      { strokeDasharray: `${len} ${len}`, strokeDashoffset: `${len}` },
+      { strokeDasharray: `${len} ${len}`, strokeDashoffset: "0" },
+    ],
+    { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "none" }
+  );
+}
+
+function spawnComet(svg, d, kind) {
+  const comet = document.createElementNS(SVG_NS, "path");
+  comet.setAttribute("d", d);
+  comet.setAttribute("pathLength", "100");
+  comet.setAttribute("class", `edge-comet kind-${kind}`);
+  comet.setAttribute("aria-hidden", "true");
+  comet.addEventListener("animationend", () => comet.remove(), { once: true });
+  svg.appendChild(comet);
+}
 
 function anchorPoint(node, side, spread = 0) {
   const cx = node.x + NODE_WIDTH / 2;
@@ -235,8 +272,15 @@ export function renderEdges() {
   const labelsLayer = document.getElementById("canvas-edge-labels-layer");
   if (!svg || !labelsLayer || !store.diagram) return;
 
-  svg.querySelectorAll(".edge-path").forEach((el) => el.remove());
+  svg.querySelectorAll(".edge-path, .edge-hit").forEach((el) => el.remove());
   labelsLayer.innerHTML = "";
+
+  const reducedMotion = prefersReducedMotion();
+  const isFirstRender = !initialEdgeRenderDone;
+  const isBootRender = !window.__ECOLENS_READY__;
+  const edgeKeyCounts = new Map();
+  const cometEntries = [];
+  const currentKeys = new Set();
 
   const nodesById = new Map(store.diagram.nodes.map((n) => [n.id, n]));
   const nonBoundaryNodes = store.diagram.nodes.filter((n) => n.type !== "boundary");
@@ -278,6 +322,21 @@ export function renderEdges() {
         ? "emission"
         : edgeVisualKind(item.entries[0]?.edge || {}, src, dst);
 
+      const edgeKey = `group:${item.key}`;
+      currentKeys.add(edgeKey);
+      const isNewEdge = !isFirstRender && !isBootRender && !seenEdgeKeys.has(edgeKey);
+      seenEdgeKeys.add(edgeKey);
+
+      const hitEl = document.createElementNS(SVG_NS, "path");
+      hitEl.setAttribute("d", path);
+      hitEl.setAttribute("class", "edge-hit");
+      hitEl.dataset.edgeGroup = item.key;
+      hitEl.addEventListener("click", (event) => {
+        event.stopPropagation();
+        store.select("edge_group", item.key);
+      });
+      svg.appendChild(hitEl);
+
       const pathEl = document.createElementNS(SVG_NS, "path");
       pathEl.dataset.edgeGroup = item.key;
       pathEl.setAttribute("d", path);
@@ -288,6 +347,8 @@ export function renderEdges() {
         store.select("edge_group", item.key);
       });
       svg.appendChild(pathEl);
+      if (isNewEdge && !reducedMotion) animateEdgeDrawIn(pathEl);
+      cometEntries.push({ d: path, kind: groupKind });
 
       const pill = document.createElement("div");
       pill.dataset.edgeGroup = item.key;
@@ -320,6 +381,24 @@ export function renderEdges() {
         ? getEdgeHeatThickness(edge, store.calculation)
         : null;
 
+    const baseKey = `${edge.from}->${edge.to}:${edge.flow}:${edge.kind || "material"}`;
+    const keyCount = (edgeKeyCounts.get(baseKey) || 0) + 1;
+    edgeKeyCounts.set(baseKey, keyCount);
+    const edgeKey = `${baseKey}#${keyCount}`;
+    currentKeys.add(edgeKey);
+    const isNewEdge = !isFirstRender && !isBootRender && !seenEdgeKeys.has(edgeKey);
+    seenEdgeKeys.add(edgeKey);
+
+    const hitEl = document.createElementNS(SVG_NS, "path");
+    hitEl.dataset.edgeIndex = String(idx);
+    hitEl.setAttribute("d", path);
+    hitEl.setAttribute("class", "edge-hit");
+    hitEl.addEventListener("click", (event) => {
+      event.stopPropagation();
+      store.select("edge", idx);
+    });
+    svg.appendChild(hitEl);
+
     const pathEl = document.createElementNS(SVG_NS, "path");
     pathEl.dataset.edgeIndex = String(idx);
     pathEl.setAttribute("d", path);
@@ -336,6 +415,8 @@ export function renderEdges() {
       store.select("edge", idx);
     });
     svg.appendChild(pathEl);
+    if (isNewEdge && !reducedMotion) animateEdgeDrawIn(pathEl);
+    cometEntries.push({ d: path, kind: vKind });
 
     if (store.labelMode === "minimal" && !isSelected) return;
 
@@ -406,4 +487,24 @@ export function renderEdges() {
 
     labelsLayer.appendChild(pill);
   });
+
+  for (const key of [...seenEdgeKeys]) {
+    if (!currentKeys.has(key)) seenEdgeKeys.delete(key);
+  }
+  initialEdgeRenderDone = true;
+
+  // Calculated flow comets: two passes (1.2s) when a calculation completes or heatmap is enabled.
+  const cometSignature =
+    store.calculation && cometEntries.length
+      ? `${store.calculation?.result?.solution?.total_impact ?? ""}|${store.heatmapEnabled}|${cometEntries.length}|${store.diagram.edges.length}`
+      : "";
+  if (cometSignature !== lastCometSignature) {
+    svg.querySelectorAll(".edge-comet").forEach((el) => el.remove());
+    lastCometSignature = cometSignature;
+    if (cometSignature && !reducedMotion) {
+      for (const entry of cometEntries) {
+        spawnComet(svg, entry.d, entry.kind);
+      }
+    }
+  }
 }

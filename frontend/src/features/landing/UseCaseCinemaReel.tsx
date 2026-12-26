@@ -82,9 +82,31 @@ const CHAPTER_DURATION_MS = 5500;
 export function UseCaseCinemaReel() {
   const reduced = Boolean(useReducedMotion());
   const [idx, setIdx] = useState(0);
+  const [inView, setInView] = useState(true);
+  const [tabHidden, setTabHidden] = useState(false);
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const preloadedRef = useRef(false);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        setInView(Boolean(entries[0]?.isIntersecting));
+      },
+      { threshold: 0.15 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const onVisibility = () => setTabHidden(document.hidden);
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
 
   // Lazy-preload sector images only once the showcase approaches the viewport (prevents initial-load decode contention)
   useEffect(() => {
@@ -109,12 +131,12 @@ export function UseCaseCinemaReel() {
 
   // Gentle auto-advance across sector showcase without any progress bar clutter
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !inView || tabHidden) return;
     const timer = window.setTimeout(() => {
       setIdx((cur) => (cur + 1) % REEL_CHAPTERS.length);
     }, CHAPTER_DURATION_MS);
     return () => window.clearTimeout(timer);
-  }, [idx, reduced]);
+  }, [idx, reduced, inView, tabHidden]);
 
   const current = REEL_CHAPTERS[idx];
 
@@ -196,9 +218,9 @@ export function UseCaseCinemaReel() {
                 key={chap.id}
                 type="button"
                 onClick={() => setIdx(i)}
-                className={`rounded-full px-4 py-1.5 text-xs font-medium transition cursor-pointer ${
+                className={`rounded-full px-4 py-1.5 text-xs font-medium transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   active
-                    ? "bg-[#1E7550] text-[#F3F5EF] dark:bg-[#B7E47B] dark:text-[#050907] font-semibold shadow-sm"
+                    ? "bg-[var(--brand)] text-[var(--brand-contrast)] font-semibold shadow-sm"
                     : "border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >

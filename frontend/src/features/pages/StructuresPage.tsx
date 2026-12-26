@@ -1,9 +1,11 @@
 import { ArrowRight, Eye, Layers, Search } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { requestJson } from "../../api/client";
 import type { ProjectDiagram } from "../../api/types";
 import { PageHero } from "../../components/site/PageHero";
 import { SiteFooter } from "../../components/site/SiteFooter";
+import { revealProps } from "../../components/site/motion";
 import { Badge, Button, Card, Modal } from "../../design-system";
 
 interface BlueprintItem {
@@ -24,6 +26,7 @@ function structureGroup(bp: BlueprintItem): Exclude<StructureFilter, "all"> {
 }
 
 export function StructuresPage() {
+  const reduced = Boolean(useReducedMotion());
   const [blueprints, setBlueprints] = useState<BlueprintItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +79,7 @@ export function StructuresPage() {
         }
       />
 
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap gap-2">
             {(
@@ -91,9 +94,9 @@ export function StructuresPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setFilter(tab.id)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   filter === tab.id
-                    ? "bg-[#B7E47B] text-[#080B09] font-semibold"
+                    ? "bg-[var(--accent)] text-[var(--accent-contrast)] font-semibold"
                     : "border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
@@ -110,7 +113,7 @@ export function StructuresPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter structures..."
               aria-label="Filter starting structures"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--node-focus-ring)]"
             />
           </div>
         </div>
@@ -124,7 +127,7 @@ export function StructuresPage() {
           </div>
         )}
 
-        <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <motion.div {...revealProps(reduced)} className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {visible.map((bp) => {
             const nodeCount = bp.diagram?.nodes?.length || 0;
             const edgeCount = bp.diagram?.edges?.length || 0;
@@ -164,7 +167,7 @@ export function StructuresPage() {
               </Card>
             );
           })}
-        </div>
+        </motion.div>
 
         {!loading && visible.length === 0 && (
           <div className="mt-8 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-8 text-center text-xs text-[var(--text-secondary)]">

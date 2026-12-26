@@ -1,8 +1,30 @@
 import { store } from "../state.js?v=20261206";
-import { renderEdges } from "./edges.js?v=20261221";
-import { NODE_HEIGHT, NODE_WIDTH, renderNodes } from "./nodes.js?v=20261221";
+import { renderEdges } from "./edges.js?v=20261226";
+import { NODE_HEIGHT, NODE_WIDTH, renderNodes } from "./nodes.js?v=20261226";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+}
+
+function bezierCoord(t, p1, p2) {
+  const mt = 1 - t;
+  return 3 * mt * mt * t * p1 + 3 * mt * t * t * p2 + t * t * t;
+}
+
+function easeCanopy(progress) {
+  // cubic-bezier(0.22, 1, 0.36, 1)
+  let lo = 0;
+  let hi = 1;
+  let t = progress;
+  for (let i = 0; i < 8; i += 1) {
+    t = (lo + hi) / 2;
+    if (bezierCoord(t, 0.22, 0.36) < progress) lo = t;
+    else hi = t;
+  }
+  return bezierCoord(t, 1, 1);
+}
 
 export class FlowCanvas {
   constructor() {
@@ -11,15 +33,83 @@ export class FlowCanvas {
     this.svg = document.getElementById("canvas-edges-svg");
     this.zoomLabel = document.getElementById("zoom-label");
     this.hintEl = document.getElementById("canvas-hint");
+    this.liveRegion = document.getElementById("canvas-live-region");
 
     this.scale = 1;
     this.panX = 24;
     this.panY = 24;
     this.previewPath = null;
     this._onEnterSubDiagram = null;
+    this._tweenRaf = 0;
+    this._targetScale = null;
+    this._targetPanX = null;
+    this._targetPanY = null;
+    this._resultsPaused = false;
+    this._lastAnnounce = "";
 
     this.bindViewportEvents();
+    this.bindVisibilityPause();
     this.applyTransform();
+  }
+
+  bindVisibilityPause() {
+    document.addEventListener("visibilitychange", () => this.syncPausedState());
+    this.syncPausedState();
+  }
+
+  setSuspended(suspended) {
+    this._resultsPaused = Boolean(suspended);
+    this.syncPausedState();
+  }
+
+  syncPausedState() {
+    if (!this.viewport) return;
+    this.viewport.classList.toggle("is-paused", document.hidden || this._resultsPaused);
+  }
+
+  cancelTween() {
+    if (this._tweenRaf) {
+      cancelAnimationFrame(this._tweenRaf);
+      this._tweenRaf = 0;
+    }
+    this._targetScale = null;
+    this._targetPanX = null;
+    this._targetPanY = null;
+  }
+
+  animateTo({ panX, panY, scale }, duration = 280) {
+    this.cancelTween();
+    if (prefersReducedMotion() || duration <= 0) {
+      this.panX = panX;
+      this.panY = panY;
+      this.scale = scale;
+      this.applyTransform();
+      return;
+    }
+    this._targetPanX = panX;
+    this._targetPanY = panY;
+    this._targetScale = scale;
+    const fromX = this.panX;
+    const fromY = this.panY;
+    const fromScale = this.scale;
+    const start = performance.now();
+    const step = (now) => {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = easeCanopy(progress);
+      this.panX = fromX + (panX - fromX) * eased;
+      this.panY = fromY + (panY - fromY) * eased;
+      this.scale = fromScale + (scale - fromScale) * eased;
+      this.applyTransform();
+      if (progress < 1) {
+        this._tweenRaf = requestAnimationFrame(step);
+      } else {
+        this._tweenRaf = 0;
+        this._targetScale = null;
+        this._targetPanX = null;
+        this._targetPanY = null;
+      }
+    };
+    this._tweenRaf = requestAnimationFrame(step);
   }
 
   applyTransform() {
@@ -28,11 +118,19 @@ export class FlowCanvas {
     if (this.zoomLabel) {
       this.zoomLabel.textContent = `${Math.round(this.scale * 100)}%`;
     }
+    if (this.viewport) {
+      const lod = this.scale < 0.65 ? "far" : this.scale < 1 ? "mid" : "near";
+      this.viewport.dataset.lod = lod;
+      // Keep the dot grid locked to world coordinates so pan/zoom feel spatial.
+      this.viewport.style.backgroundPosition = `${this.panX}px ${this.panY}px`;
+      this.viewport.style.backgroundSize = `${24 * this.scale}px ${24 * this.scale}px`;
+    }
     this.syncHud();
   }
 
   panToWorld(wx, wy) {
     if (!this.viewport) return;
+    this.cancelTween();
     const rect = this.viewport.getBoundingClientRect();
     this.panX = rect.width / 2 - wx * this.scale;
     this.panY = rect.height / 2 - wy * this.scale;
@@ -45,8 +143,8 @@ export class FlowCanvas {
     window.__ECOLENS_CANVAS_BRIDGE__ = {
       panToWorld: (wx, wy) => this.panToWorld(wx, wy),
       fit: () => this.fitToDiagram(),
-      zoomIn: () => this.setZoom(this.scale * 1.15),
-      zoomOut: () => this.setZoom(this.scale * 0.85),
+      zoomIn: () => this.zoomBy(1.15),
+      zoomOut: () => this.zoomBy(0.85),
     };
     const payload = {
       nodes: store.diagram?.nodes || [],
@@ -77,6 +175,7 @@ export class FlowCanvas {
   }
 
   setZoom(nextScale, anchorX = null, anchorY = null) {
+    this.cancelTween();
     const clamped = Math.min(2.0, Math.max(0.35, nextScale));
     if (anchorX !== null && anchorY !== null) {
       const rect = this.viewport.getBoundingClientRect();
@@ -89,13 +188,18 @@ export class FlowCanvas {
     this.applyTransform();
   }
 
-  fitToDiagram() {
+  zoomBy(factor) {
+    const baseScale = this._targetScale ?? this.scale;
+    const basePanX = this._targetPanX ?? this.panX;
+    const basePanY = this._targetPanY ?? this.panY;
+    const target = Math.min(2.0, Math.max(0.35, baseScale * factor));
+    this.animateTo({ scale: target, panX: basePanX, panY: basePanY }, 280);
+  }
+
+  fitToDiagram(animate = true) {
     if (!this.viewport) return;
     if (!store.diagram?.nodes?.length) {
-      this.scale = 1;
-      this.panX = 0;
-      this.panY = 0;
-      this.applyTransform();
+      this.animateTo({ scale: 1, panX: 0, panY: 0 }, animate ? 280 : 0);
       return;
     }
     const minX = Math.min(...store.diagram.nodes.map((n) => n.x));
@@ -112,19 +216,22 @@ export class FlowCanvas {
     const padY = 44;
     const scaleX = (rect.width - padX * 2) / Math.max(200, maxX - minX);
     const scaleY = (rect.height - padY * 2) / Math.max(200, maxY - minY);
-    this.scale = Math.min(1.12, Math.max(0.45, Math.min(scaleX, scaleY)));
-    this.panX = (rect.width - (maxX - minX) * this.scale) / 2 - minX * this.scale;
-    this.panY = (rect.height - (maxY - minY) * this.scale) / 2 - minY * this.scale;
-    this.applyTransform();
+    const targetScale = Math.min(1.12, Math.max(0.45, Math.min(scaleX, scaleY)));
+    const targetPanX = (rect.width - (maxX - minX) * targetScale) / 2 - minX * targetScale;
+    const targetPanY = (rect.height - (maxY - minY) * targetScale) / 2 - minY * targetScale;
+    this.animateTo(
+      { scale: targetScale, panX: targetPanX, panY: targetPanY },
+      animate ? 280 : 0
+    );
   }
 
   focusNode(nodeId) {
     const node = store.diagram?.nodes?.find((n) => n.id === nodeId);
     if (!node || !this.viewport) return;
     const rect = this.viewport.getBoundingClientRect();
-    this.panX = rect.width / 2 - (node.x + NODE_WIDTH / 2) * this.scale;
-    this.panY = rect.height / 2 - (node.y + NODE_HEIGHT / 2) * this.scale;
-    this.applyTransform();
+    const targetPanX = rect.width / 2 - (node.x + NODE_WIDTH / 2) * this.scale;
+    const targetPanY = rect.height / 2 - (node.y + NODE_HEIGHT / 2) * this.scale;
+    this.animateTo({ scale: this.scale, panX: targetPanX, panY: targetPanY }, 280);
     store.select("node", nodeId);
   }
 
@@ -255,6 +362,14 @@ export class FlowCanvas {
 
     const startX = srcNode.x + NODE_WIDTH;
     const startY = srcNode.y + NODE_HEIGHT / 2;
+    let snapTarget = null;
+
+    const setSnapTarget = (el) => {
+      if (snapTarget === el) return;
+      snapTarget?.classList.remove("is-snap-target");
+      snapTarget = el;
+      snapTarget?.classList.add("is-snap-target");
+    };
 
     const onMouseMove = (moveEvent) => {
       const pt = this.screenToWorld(moveEvent.clientX, moveEvent.clientY);
@@ -263,12 +378,17 @@ export class FlowCanvas {
         "d",
         `M ${startX} ${startY} C ${startX + dx} ${startY}, ${pt.x - dx} ${pt.y}, ${pt.x} ${pt.y}`
       );
+      const hovered = document
+        .elementFromPoint(moveEvent.clientX, moveEvent.clientY)
+        ?.closest('.flow-node:not([data-type="boundary"])');
+      setSnapTarget(hovered && hovered.dataset.nodeId !== fromNodeId ? hovered : null);
     };
 
     const onMouseUp = (upEvent) => {
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
       this.clearPreview();
+      setSnapTarget(null);
 
       const targetEl = document
         .elementFromPoint(upEvent.clientX, upEvent.clientY)
@@ -293,14 +413,23 @@ export class FlowCanvas {
   updateHint() {
     if (!this.hintEl || !this.viewport) return;
     this.viewport.classList.toggle("is-connecting", store.connectMode);
+    let announcement = "";
     if (!store.connectMode) {
       this.hintEl.classList.add("hidden");
-      return;
+      if (this._lastAnnounce) announcement = "Connect mode off.";
+    } else {
+      this.hintEl.classList.remove("hidden");
+      this.hintEl.textContent = store.connectFromNodeId
+        ? "Click a target box to connect the flow (Esc to cancel)"
+        : "Click a source box, then a target box to connect (Esc to cancel)";
+      announcement = store.connectFromNodeId
+        ? "Source selected. Choose a target step to connect. Press Escape to cancel."
+        : "Connect mode on. Select a source step, then a target step. Press Escape to cancel.";
     }
-    this.hintEl.classList.remove("hidden");
-    this.hintEl.textContent = store.connectFromNodeId
-      ? "Click a target box to connect the flow (Esc to cancel)"
-      : "Click a source box, then a target box to connect (Esc to cancel)";
+    if (announcement && announcement !== this._lastAnnounce && this.liveRegion) {
+      this.liveRegion.textContent = announcement;
+    }
+    this._lastAnnounce = announcement;
   }
 
   syncSelection() {
@@ -353,6 +482,7 @@ export class FlowCanvas {
     if (typeof onEnterSubDiagram === "function") {
       this._onEnterSubDiagram = onEnterSubDiagram;
     }
+    this.setSuspended(store.viewMode === "results");
     this.updateHint();
     renderNodes({
       getScale: () => this.scale,
@@ -367,10 +497,13 @@ export class FlowCanvas {
 
   bindViewportEvents() {
     if (!this.viewport) return;
+    // Any direct manipulation cancels an in-flight view tween (drag/wheel stay 1:1).
+    this.viewport.addEventListener("pointerdown", () => this.cancelTween(), { capture: true });
 
     this.viewport.addEventListener("mousedown", (event) => {
       if (event.button !== 0) return;
       if (event.target.closest(".flow-node") || event.target.closest(".edge-pill")) return;
+      this.cancelTween();
       store.clearSelection();
 
       const startX = event.clientX;
@@ -399,6 +532,7 @@ export class FlowCanvas {
       "wheel",
       (event) => {
         event.preventDefault();
+        this.cancelTween();
         const factor = event.deltaY < 0 ? 1.08 : 0.92;
         this.setZoom(this.scale * factor, event.clientX, event.clientY);
       },
@@ -430,8 +564,8 @@ export class FlowCanvas {
       }
     });
 
-    document.getElementById("btn-zoom-in")?.addEventListener("click", () => this.setZoom(this.scale * 1.15));
-    document.getElementById("btn-zoom-out")?.addEventListener("click", () => this.setZoom(this.scale * 0.85));
+    document.getElementById("btn-zoom-in")?.addEventListener("click", () => this.zoomBy(1.15));
+    document.getElementById("btn-zoom-out")?.addEventListener("click", () => this.zoomBy(0.85));
     document.getElementById("btn-zoom-fit")?.addEventListener("click", () => this.fitToDiagram());
   }
 }

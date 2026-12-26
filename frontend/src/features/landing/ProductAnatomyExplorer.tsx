@@ -610,9 +610,9 @@ export function ProductAnatomyExplorer() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => handleSelectDomain(dom.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                     active
-                      ? "bg-[#1E7550] text-[#F3F5EF] dark:bg-[#B7E47B] dark:text-[#050907] font-semibold"
+                      ? "bg-[var(--brand)] text-[var(--brand-contrast)] font-semibold"
                       : "border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   }`}
                 >
@@ -650,7 +650,7 @@ export function ProductAnatomyExplorer() {
                   aria-label={`Inspect ${spot.label}`}
                   onClick={() => setSelectedSpotId(spot.id)}
                   style={{ left: `${spot.xPct}%`, top: `${spot.yPct}%` }}
-                  className="group absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none"
+                  className="group absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                 >
                   <span
                     className={`relative flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold shadow-lg transition-all ${

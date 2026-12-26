@@ -23,12 +23,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/app-dist/assets/style.css" />
-  <link rel="stylesheet" href="/css/base.css?v=20261216" />
-  <link rel="stylesheet" href="/css/layout.css?v=20261221f" />
-  <link rel="stylesheet" href="/css/components.css?v=20261216" />
-  <link rel="stylesheet" href="/css/editor.css?v=20261221f" />
-  <link rel="stylesheet" href="/css/agent.css?v=20261216" />
-  <link rel="stylesheet" href="/css/print.css?v=20261206" />
+  <link rel="stylesheet" href="/css/base.css?v=20261226" />
+  <link rel="stylesheet" href="/css/layout.css?v=20261226" />
+  <link rel="stylesheet" href="/css/components.css?v=20261226" />
+  <link rel="stylesheet" href="/css/editor.css?v=20261226" />
+  <link rel="stylesheet" href="/css/agent.css?v=20261226" />
+  <link rel="stylesheet" href="/css/print.css?v=20261226" />
 </head>
 <body class="app-shell">
   <header class="topbar">
@@ -84,6 +84,7 @@
           <button class="dropdown-item" id="menu-import-tabular" type="button">Import CSV / Excel</button>
           <button class="dropdown-item" id="menu-import-parameters" type="button">Import Parameters</button>
           <button class="dropdown-item" id="menu-save-baseline" type="button">Save as Baseline</button>
+          <button class="dropdown-item" id="menu-shortcuts" type="button">Keyboard Shortcuts (?)</button>
           <button class="dropdown-item" id="menu-new-blank" type="button">New Blank Project</button>
         </div>
       </div>
@@ -158,25 +159,26 @@
             <button id="btn-exit-subdiagram" class="btn btn-sm btn-primary" type="button">← Back &amp; Save</button>
           </div>
           <div id="canvas-hint" class="canvas-hint hidden"></div>
+          <div id="canvas-live-region" class="sr-only" aria-live="polite" aria-atomic="true"></div>
           <div id="canvas-viewport" class="canvas-viewport">
             <div id="canvas-world" class="canvas-world">
               <div id="canvas-boundaries-layer" class="canvas-boundaries-layer"></div>
               <svg id="canvas-edges-svg" class="canvas-edges-svg">
                 <defs>
                   <marker id="arrow-material" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-                    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#16a34a"></path>
+                    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="var(--flow-material)"></path>
                   </marker>
                   <marker id="arrow-intermediate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-                    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#7c3aed"></path>
+                    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="var(--flow-intermediate)"></path>
                   </marker>
                   <marker id="arrow-energy" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-                    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#d97706"></path>
+                    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="var(--flow-energy)"></path>
                   </marker>
                   <marker id="arrow-emission" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-                    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#dc2626"></path>
+                    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="var(--flow-emission)"></path>
                   </marker>
                   <marker id="arrow-preview" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-                    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#10b981"></path>
+                    <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="var(--flow-preview)"></path>
                   </marker>
                 </defs>
               </svg>
@@ -227,13 +229,30 @@
   </footer>
 
   <div id="databases-modal-root" class="no-print"></div>
+  <div id="shortcut-sheet" class="shortcut-sheet hidden no-print" role="dialog" aria-modal="true" aria-labelledby="shortcut-sheet-title">
+    <div class="shortcut-sheet-card">
+      <div class="shortcut-sheet-head">
+        <span id="shortcut-sheet-title" class="shortcut-sheet-title">Keyboard shortcuts</span>
+        <button id="btn-close-shortcuts" class="btn btn-sm btn-ghost" type="button" aria-label="Close shortcuts">✕</button>
+      </div>
+      <ul class="shortcut-sheet-list">
+        <li><span>Undo</span><kbd>Ctrl/Cmd + Z</kbd></li>
+        <li><span>Redo</span><kbd>Ctrl/Cmd + Shift + Z</kbd></li>
+        <li><span>Open LCA Agent</span><kbd>Ctrl/Cmd + K</kbd></li>
+        <li><span>Nudge selected step</span><kbd>Arrow keys · Shift = 50px</kbd></li>
+        <li><span>Delete selected step / flow</span><kbd>Delete / Backspace</kbd></li>
+        <li><span>Cancel connect mode or selection</span><kbd>Esc</kbd></li>
+        <li><span>Open this shortcut sheet</span><kbd>?</kbd></li>
+      </ul>
+    </div>
+  </div>
   <div id="toast-container"></div>
   <script type="module" src="/app-dist/assets/workspaceAgent.js"></script>
   <script type="module" src="/app-dist/assets/workspaceResults.js"></script>
   <script type="module" src="/app-dist/assets/workspaceCanvasHud.js"></script>
   <script type="module" src="/app-dist/assets/workspaceDatabases.js"></script>
   <script type="module" src="/app-dist/assets/workspaceSidebars.js"></script>
-  <script type="module" src="/js/main.js?v=20261221b"></script>
+  <script type="module" src="/js/main.js?v=20261226"></script>
   <script>
     window.setTimeout(function () {
       if (window.__ECOLENS_BOOTED__) return;

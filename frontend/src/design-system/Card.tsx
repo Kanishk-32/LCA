@@ -15,7 +15,7 @@ export function Card({
 }: CardProps) {
   const surface = elevated ? "bg-[var(--bg-elevated)]" : "bg-[var(--bg-surface)]";
   const hover = interactive
-    ? "transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)]"
+    ? "cursor-pointer transition-[transform,border-color,box-shadow,background-color] duration-[var(--motion-fast)] ease-[var(--ease-canopy)] hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)] focus-within:border-[var(--accent)] focus-within:shadow-[0_0_0_3px_var(--node-focus-ring)] active:translate-y-0"
     : "";
   return (
     <div

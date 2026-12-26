@@ -1,9 +1,13 @@
 import { ArrowRight, CheckCircle2, FileSpreadsheet, ShieldCheck } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { PageHero } from "../../components/site/PageHero";
 import { SiteFooter } from "../../components/site/SiteFooter";
+import { revealProps } from "../../components/site/motion";
 import { Badge, Button, Card } from "../../design-system";
 
 export function MethodologyPage() {
+  const reduced = Boolean(useReducedMotion());
+
   return (
     <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)]">
       <PageHero
@@ -28,8 +32,8 @@ export function MethodologyPage() {
         }
       />
 
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 space-y-8">
-        <div className="grid gap-6 lg:grid-cols-3">
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 space-y-8">
+        <motion.div {...revealProps(reduced)} className="grid gap-6 lg:grid-cols-3">
           <Card>
             <Badge tone="emerald">01 · Technosphere &amp; Scaling</Badge>
             <h2 className="mt-3 font-[var(--font-display)] text-lg font-bold">
@@ -70,9 +74,9 @@ export function MethodologyPage() {
               physical dimensions and flags mismatches or unbalanced nodes prior to reporting.
             </p>
           </Card>
-        </div>
+        </motion.div>
 
-        <div className="grid gap-6 md:grid-cols-2">
+        <motion.div {...revealProps(reduced, 0.08)} className="grid gap-6 md:grid-cols-2">
           <Card>
             <div className="flex items-center gap-2">
               <FileSpreadsheet className="h-4 w-4 text-[var(--material)]" />
@@ -111,7 +115,7 @@ export function MethodologyPage() {
               rely on SHA-256 checksums without commercial Apple/Microsoft Authenticode signatures.
             </p>
           </Card>
-        </div>
+        </motion.div>
       </section>
 
       <SiteFooter />

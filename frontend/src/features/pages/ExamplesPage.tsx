@@ -1,9 +1,11 @@
 import { ArrowRight, Eye, Search } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { requestJson } from "../../api/client";
 import type { ProjectDiagram } from "../../api/types";
 import { PageHero } from "../../components/site/PageHero";
 import { SiteFooter } from "../../components/site/SiteFooter";
+import { revealProps } from "../../components/site/motion";
 import { Badge, Button, Card, Modal } from "../../design-system";
 
 interface TemplateItem {
@@ -15,6 +17,7 @@ interface TemplateItem {
 }
 
 export function ExamplesPage() {
+  const reduced = Boolean(useReducedMotion());
   const [templates, setTemplates] = useState<TemplateItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +79,7 @@ export function ExamplesPage() {
         }
       />
 
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap gap-2">
             {scopes.map((sc) => (
@@ -84,9 +87,9 @@ export function ExamplesPage() {
                 key={sc}
                 type="button"
                 onClick={() => setScopeFilter(sc)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer capitalize transition-colors ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer capitalize transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   scopeFilter === sc
-                    ? "bg-[#B7E47B] text-[#080B09] font-semibold"
+                    ? "bg-[var(--accent)] text-[var(--accent-contrast)] font-semibold"
                     : "border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
@@ -103,7 +106,7 @@ export function ExamplesPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search worked examples..."
               aria-label="Search worked examples"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--node-focus-ring)]"
             />
           </div>
         </div>
@@ -117,7 +120,7 @@ export function ExamplesPage() {
           </div>
         )}
 
-        <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <motion.div {...revealProps(reduced)} className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {visible.map((tmpl) => {
             const fu = tmpl.diagram?.project?.functional_unit;
             const nodeCount = tmpl.diagram?.nodes?.length || 0;
@@ -164,7 +167,7 @@ export function ExamplesPage() {
               </Card>
             );
           })}
-        </div>
+        </motion.div>
       </section>
 
       <Modal
