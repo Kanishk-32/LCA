@@ -39,6 +39,8 @@ export function SiteNav({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState<"product" | "solutions" | "resources" | null>(null);
   const navRef = useRef<HTMLElement | null>(null);
+  const menuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const mobilePanelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36);
@@ -46,6 +48,59 @@ export function SiteNav({
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const panel = mobilePanelRef.current;
+    const menuBtn = menuBtnRef.current;
+    const focusables = () => {
+      const items = panel
+        ? Array.from(
+            panel.querySelectorAll<HTMLElement>(
+              'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
+            ),
+          )
+        : [];
+      if (menuBtn) items.unshift(menuBtn);
+      return items;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setMobileOpen(false);
+        menuBtn?.focus();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = focusables();
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    const mq = window.matchMedia?.("(min-width: 1024px)");
+    const onMqChange = (e: MediaQueryListEvent) => {
+      if (e.matches) setMobileOpen(false);
+    };
+    if (mq?.matches) {
+      setMobileOpen(false);
+      return;
+    }
+    mq?.addEventListener?.("change", onMqChange);
+    document.addEventListener("keydown", onKey);
+    const firstLink = panel?.querySelector<HTMLElement>("a[href], button");
+    firstLink?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      mq?.removeEventListener?.("change", onMqChange);
+    };
+  }, [mobileOpen]);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -101,7 +156,7 @@ export function SiteNav({
     : "border-b border-[var(--border)] bg-[var(--bg-surface)]/[0.98] text-[var(--text-primary)] shadow-sm transition-colors duration-300";
 
   const linkClass = (isAct: boolean) =>
-    `inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+    `inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
       isHeroOverlay
         ? isAct
           ? "text-[#B7E47B] font-semibold"
@@ -135,7 +190,7 @@ export function SiteNav({
                 key={item.label}
                 href={item.href}
                 onClick={() => setOpenMenu(null)}
-                className="block rounded-xl px-3 py-2 transition-colors hover:bg-[var(--bg-elevated)]"
+                className="block rounded-xl px-3 py-2 transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               >
                 <div className="text-xs font-semibold text-[var(--text-primary)]">{item.label}</div>
                 <div className="mt-0.5 text-[11px] leading-snug text-[var(--text-secondary)]">{item.desc}</div>
@@ -148,7 +203,7 @@ export function SiteNav({
                   setOpenMenu(null);
                   item.onClick?.();
                 }}
-                className="block w-full rounded-xl px-3 py-2 text-left transition-colors hover:bg-[var(--bg-elevated)] cursor-pointer"
+                className="block w-full rounded-xl px-3 py-2 text-left transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
               >
                 <div className="text-xs font-semibold text-[var(--text-primary)]">{item.label}</div>
                 <div className="mt-0.5 text-[11px] leading-snug text-[var(--text-secondary)]">{item.desc}</div>
@@ -169,7 +224,7 @@ export function SiteNav({
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
         <a
           href="/index.html"
-          className="flex items-center gap-2.5 font-[var(--font-display)] text-sm font-bold tracking-tight"
+          className="flex items-center gap-2.5 rounded-lg font-[var(--font-display)] text-sm font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
         >
           <span className="site-brand-mark inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[rgba(190,215,190,0.22)] bg-[#101A14] p-1">
             <img src="/assets/logo-64.png" alt="EcoLens logo" width="24" height="24" className="h-full w-full object-contain" />
@@ -212,12 +267,14 @@ export function SiteNav({
             </Button>
           </a>
           <button
+            ref={menuBtnRef}
             id="btn-mobile-menu"
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
             aria-label="Toggle navigation menu"
             aria-expanded={mobileOpen}
-            className={`lg:hidden inline-flex h-8 w-8 items-center justify-center rounded-lg border cursor-pointer ${
+            aria-controls="mobile-nav"
+            className={`lg:hidden inline-flex h-8 w-8 items-center justify-center rounded-lg border cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
               isHeroOverlay
                 ? "border-white/20 bg-[#101A14]/85 text-[#F3F5EF]"
                 : "border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
@@ -229,29 +286,33 @@ export function SiteNav({
       </div>
 
       {mobileOpen && (
-        <div className="lg:hidden border-t border-[var(--border)] bg-[var(--bg-surface)] px-4 py-4 text-[var(--text-primary)] grid gap-2.5 text-sm shadow-xl">
-          <a href="/index.html" onClick={() => setMobileOpen(false)} className="font-medium py-1">
+        <div
+          ref={mobilePanelRef}
+          id="mobile-nav"
+          className="lg:hidden border-t border-[var(--border)] bg-[var(--bg-surface)] px-4 py-4 text-[var(--text-primary)] grid gap-2.5 text-sm shadow-xl"
+        >
+          <a href="/index.html" onClick={() => setMobileOpen(false)} className="rounded-lg font-medium py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
             Home
           </a>
-          <a href="/product/" onClick={() => setMobileOpen(false)} className="py-1 text-[var(--text-secondary)]">
+          <a href="/product/" onClick={() => setMobileOpen(false)} className="rounded-lg py-1 text-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
             Product Architecture
           </a>
-          <a href="/how-it-works/" onClick={() => setMobileOpen(false)} className="py-1 text-[var(--text-secondary)]">
+          <a href="/how-it-works/" onClick={() => setMobileOpen(false)} className="rounded-lg py-1 text-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
             How It Works
           </a>
-          <a href="/use-cases/" onClick={() => setMobileOpen(false)} className="py-1 text-[var(--text-secondary)]">
+          <a href="/use-cases/" onClick={() => setMobileOpen(false)} className="rounded-lg py-1 text-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
             Solutions &amp; Use Cases
           </a>
-          <a href="/structures/" onClick={() => setMobileOpen(false)} className="py-1 text-[var(--text-secondary)]">
+          <a href="/structures/" onClick={() => setMobileOpen(false)} className="rounded-lg py-1 text-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
             Starting Structures
           </a>
-          <a href="/examples/" onClick={() => setMobileOpen(false)} className="py-1 text-[var(--text-secondary)]">
+          <a href="/examples/" onClick={() => setMobileOpen(false)} className="rounded-lg py-1 text-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
             Worked Examples
           </a>
-          <a href="/why-ecolens.html" onClick={() => setMobileOpen(false)} className="py-1 font-semibold text-[var(--brand)] dark:text-[#B7E47B]">
+          <a href="/why-ecolens.html" onClick={() => setMobileOpen(false)} className="rounded-lg py-1 font-semibold text-[var(--brand)] dark:text-[#B7E47B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
             Why EcoLens
           </a>
-          <a href="/desktop/" data-desktop-hide onClick={() => setMobileOpen(false)} className="py-1 text-[var(--text-secondary)]">
+          <a href="/desktop/" data-desktop-hide onClick={() => setMobileOpen(false)} className="rounded-lg py-1 text-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
             Desktop Application
           </a>
           {onOpenGlossary && (
@@ -262,7 +323,7 @@ export function SiteNav({
                 setMobileOpen(false);
                 onOpenGlossary();
               }}
-              className="py-1 text-left text-[var(--text-secondary)] cursor-pointer"
+              className="rounded-lg py-1 text-left text-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
             >
               LCA Glossary
             </button>

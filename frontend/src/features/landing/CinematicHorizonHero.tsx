@@ -362,6 +362,18 @@ interface DustParticle {
   isSpark: boolean;
 }
 
+function detectDeviceBudget() {
+  if (typeof window === "undefined") return { saveData: false, mobile: false };
+  const nav = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  };
+  const conn = nav.connection;
+  const saveData = Boolean(conn?.saveData) || /(^|-)2g$/.test(conn?.effectiveType || "");
+  const mobile =
+    Boolean(window.matchMedia?.("(pointer: coarse)")?.matches) || window.innerWidth < 768;
+  return { saveData, mobile };
+}
+
 export function CinematicHorizonEarth() {
   const glCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fxCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -427,6 +439,12 @@ export function CinematicHorizonEarth() {
   useEffect(() => {
     const canvas = glCanvasRef.current;
     if (!canvas) return;
+    const { saveData, mobile } = detectDeviceBudget();
+    // Save-Data: keep the static dual-theme plates and skip the GPU shader entirely.
+    if (saveData) {
+      canvas.style.opacity = "0";
+      return;
+    }
     let cancelled = false;
     let rafId = 0;
 
@@ -478,13 +496,13 @@ export function CinematicHorizonEarth() {
                 let source = srcCanvasOrImg;
                 if (srcCanvasOrImg instanceof HTMLImageElement) {
                   const pot = document.createElement("canvas");
-                  pot.width = 2048;
-                  pot.height = 1024;
+                  pot.width = mobile ? 1024 : 2048;
+                  pot.height = mobile ? 512 : 1024;
                   const pctx = pot.getContext("2d");
                   if (pctx) {
                     pctx.imageSmoothingEnabled = true;
                     pctx.imageSmoothingQuality = "high";
-                    pctx.drawImage(srcCanvasOrImg, 0, 0, 2048, 1024);
+                    pctx.drawImage(srcCanvasOrImg, 0, 0, pot.width, pot.height);
                   }
                   source = pot;
                 }
@@ -521,8 +539,9 @@ export function CinematicHorizonEarth() {
                   nightMixRef.current = Math.abs(diff) < 0.002 ? targetNightRef.current : nightMixRef.current + diff * Math.min(1, dt * 2.1);
                 }
 
-                // Native 1x CSS pixel scale keeps Retina scroll smooth (>55% less GPU fragment load)
-                const dpr = Math.min(1.0, window.devicePixelRatio || 1);
+                // Cap DPR (1x desktop, 0.75x mobile) — keeps Retina scroll smooth with far less GPU fragment load
+                const maxDpr = mobile ? 0.75 : 1.0;
+                const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
                 const cw = Math.max(320, canvas.clientWidth || 1280);
                 const ch = Math.max(480, canvas.clientHeight || 720);
                 const tw = Math.round(cw * dpr);
@@ -612,6 +631,8 @@ export function CinematicHorizonEarth() {
   useEffect(() => {
     const fxCanvas = fxCanvasRef.current;
     if (!fxCanvas || reduced) return;
+    const { saveData, mobile } = detectDeviceBudget();
+    if (saveData) return;
     const ctx = fxCanvas.getContext("2d");
     if (!ctx) return;
 
@@ -636,8 +657,10 @@ export function CinematicHorizonEarth() {
     const spriteDay = makeGlowSprite("253, 234, 156");
     const spriteNight = makeGlowSprite("192, 226, 255");
 
+    const sparkCount = mobile ? 12 : 24;
+    const moteCount = mobile ? 10 : 20;
     const particles: DustParticle[] = [
-      ...Array.from({ length: 24 }, (_, i) => ({
+      ...Array.from({ length: sparkCount }, (_, i) => ({
         x: 0.20 + ((i * 0.029 + (i % 3) * 0.014) % 0.60),
         y: 0.72 + ((i * 0.039) % 0.22),
         r: 0.8 + (i % 3) * 0.45,
@@ -647,7 +670,7 @@ export function CinematicHorizonEarth() {
         vy: 0,
         isSpark: true,
       })),
-      ...Array.from({ length: 20 }, (_, i) => ({
+      ...Array.from({ length: moteCount }, (_, i) => ({
         x: ((i * 0.15) % 0.92) + 0.04,
         y: ((i * 0.18) % 0.82) + 0.05,
         r: i < 7 ? 2.4 + (i % 3) * 0.9 : 1.0 + (i % 3) * 0.5,

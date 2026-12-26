@@ -34,7 +34,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       type="button"
       onClick={() => setTheme(isLight ? "dark" : "light")}
       aria-label={isLight ? "Switch to Canopy Night dark theme" : "Switch to Botanical Stone light theme"}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors cursor-pointer ${className}`}
+      className={`inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${className}`}
     >
       {isLight ? <Moon className="h-3.5 w-3.5 text-[var(--brand)]" /> : <Sun className="h-3.5 w-3.5 text-[var(--accent)]" />}
       <span>{isLight ? "Dark" : "Light"}</span>

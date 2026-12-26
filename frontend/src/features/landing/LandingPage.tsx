@@ -211,6 +211,50 @@ export function LandingPage() {
   }, []);
 
   useEffect(() => {
+    const root = document.documentElement;
+    const onVis = () => root.setAttribute("data-motion-paused", document.hidden ? "true" : "false");
+    onVis();
+    document.addEventListener("visibilitychange", onVis);
+
+    const animated = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        ".animate-canopy-a, .animate-canopy-b, .animate-sunray, .animate-aaa-breathe, .landing-ribbon-bg svg",
+      ),
+    );
+    const visibleByHost = new Map<Element, Set<Element>>();
+    const touchedHosts = new Set<Element>();
+    let io: IntersectionObserver | undefined;
+    if (animated.length && typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            const host = entry.target.closest("section") || entry.target.parentElement;
+            if (!host) continue;
+            touchedHosts.add(host);
+            let visible = visibleByHost.get(host);
+            if (!visible) {
+              visible = new Set<Element>();
+              visibleByHost.set(host, visible);
+            }
+            if (entry.isIntersecting) visible.add(entry.target);
+            else visible.delete(entry.target);
+            host.setAttribute("data-motion-paused", visible.size > 0 ? "false" : "true");
+          }
+        },
+        { threshold: 0.01 },
+      );
+      animated.forEach((el) => io?.observe(el));
+    }
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      io?.disconnect();
+      root.removeAttribute("data-motion-paused");
+      touchedHosts.forEach((host) => host.removeAttribute("data-motion-paused"));
+    };
+  }, []);
+
+  useEffect(() => {
     setSavedName(loadSavedProjectName());
     const desktopFlag = Boolean(
       (window as unknown as { ecolensDesktop?: { isDesktop?: boolean } }).ecolensDesktop?.isDesktop,

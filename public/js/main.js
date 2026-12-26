@@ -2,14 +2,14 @@ import { createWorkspaceActions } from "./actions.js?v=20261206";
 import { initAgentPanel, toggleAgentPanel } from "./agent/agent-panel.js?v=20261214";
 import { initChecksToggle, renderChecksDock, runChecksNow, scheduleLiveCheck } from "./checks.js?v=20261206";
 import { initCursorFlow } from "./cursor-flow.js?v=20261206";
-import { FlowCanvas } from "./editor/canvas.js?v=20261221";
+import { FlowCanvas } from "./editor/canvas.js?v=20261226";
 import { getLibraryTab, renderLibraryPanel } from "./editor/library-panel.js?v=20261206";
 import { renderPropertiesPanel } from "./editor/properties.js?v=20261221";
 import { buildOfflineLibrary, createInitialDiagram } from "./offline-library.js?v=20261209b";
 import { renderResultsView } from "./results/results-view.js?v=20261206";
 import { store } from "./state.js?v=20261206";
 import { initThemeToggle } from "./theme.js?v=20261206";
-import { bindTopbarAndShortcuts, syncTopbar } from "./topbar.js?v=20261221b";
+import { bindTopbarAndShortcuts, syncTopbar } from "./topbar.js?v=20261226";
 import { escapeHtml } from "./utils.js?v=20261206";
 
 const canvas = new FlowCanvas();
@@ -139,14 +139,14 @@ async function initApp() {
   userEditedSinceBoot = false;
   isBooting = false;
   renderLibraryPanel(libraryHandlers);
-  canvas.fitToDiagram();
+  canvas.fitToDiagram(false);
 
   const ok = await actions.loadLibraryFromApi();
   if (ok) {
     const params = new URLSearchParams(window.location.search);
     if (!userEditedSinceBoot && (startBlank || params.get("blueprint") || params.get("template") || !saved)) {
       await actions.loadInitialDiagram();
-      canvas.fitToDiagram();
+      canvas.fitToDiagram(false);
     }
     await runChecksNow();
   }

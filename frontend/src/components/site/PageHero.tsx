@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { CANOPY_EASE } from "./motion";
+import { CANOPY_EASE, MOTION_DURATIONS } from "./motion";
 import { SiteNav, type NavActiveKey } from "./SiteNav";
 
 interface PageHeroProps {
@@ -43,6 +43,8 @@ export function PageHero({
         <img
           src={imageSrc}
           alt={imageAlt}
+          loading="eager"
+          decoding="async"
           className="h-full w-full object-cover opacity-15 dark:opacity-30"
         />
         <div
@@ -54,7 +56,7 @@ export function PageHero({
         <motion.div
           initial={reduced ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: CANOPY_EASE }}
+          transition={{ duration: MOTION_DURATIONS.expressive, ease: CANOPY_EASE }}
           className="max-w-3xl"
         >
           <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)]/85 px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-[var(--brand)] dark:text-[#B7E47B]">

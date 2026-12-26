@@ -137,7 +137,7 @@ export function ResultsOverlay() {
 
   return (
     <motion.div
-      className="mx-auto flex w-full max-w-6xl flex-col gap-5 pb-12"
+      className="results-enter mx-auto flex w-full max-w-6xl flex-col gap-5 pb-12"
       initial={reduced ? false : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
@@ -333,15 +333,23 @@ export function ResultsOverlay() {
               key={t.id}
               type="button"
               data-res-tab={t.id}
+              aria-pressed={isActive}
               onClick={() => bridge?.setResultsTab(t.id)}
-              className={`btn btn-sm inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
+              className={`relative inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-transparent bg-transparent px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                 isActive
-                  ? "is-active border-[var(--border-strong)] bg-[var(--brand-soft)] text-[var(--text-primary)] shadow-sm"
-                  : "border-transparent bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                  ? "text-[var(--text-primary)]"
+                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
-              <span>{t.label}</span>
+              {isActive && (
+                <motion.span
+                  layoutId="results-tab-indicator"
+                  className="absolute inset-0 rounded-xl border border-[var(--border-strong)] bg-[var(--brand-soft)]"
+                  transition={{ duration: reduced ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                />
+              )}
+              <Icon className="relative h-3.5 w-3.5" />
+              <span className="relative">{t.label}</span>
             </button>
           );
         })}

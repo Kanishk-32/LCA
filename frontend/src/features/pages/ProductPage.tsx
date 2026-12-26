@@ -48,7 +48,7 @@ export function ProductPage() {
       <ProductShowcase />
 
       {/* Architecture Index + Deep Dive Sections */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20">
         <div className="grid gap-8 lg:grid-cols-12">
           <aside className="lg:col-span-3">
             <div className="sticky top-24 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-4">
@@ -60,7 +60,7 @@ export function ProductPage() {
                   <a
                     key={m.id}
                     href={`#${m.id}`}
-                    className="rounded-lg px-2.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] transition-colors"
+                    className="rounded-lg px-2.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                   >
                     {m.eyebrow}
                   </a>
@@ -107,6 +107,8 @@ export function ProductPage() {
                     <img
                       src={mod.image}
                       alt={mod.imageAlt}
+                      loading="lazy"
+                      decoding="async"
                       className="h-56 w-full object-cover"
                     />
                   </div>

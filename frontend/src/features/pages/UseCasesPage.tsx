@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { PageHero } from "../../components/site/PageHero";
 import { SiteFooter } from "../../components/site/SiteFooter";
-import { CANOPY_EASE } from "../../components/site/motion";
+import { CANOPY_EASE, MOTION_DURATIONS } from "../../components/site/motion";
 import { Badge, Button, Card } from "../../design-system";
 import { USE_CASE_DETAILS } from "./pagesData";
 
@@ -31,7 +31,7 @@ export function UseCasesPage() {
         }
       />
 
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20">
         <div className="flex flex-wrap gap-2">
           {USE_CASE_DETAILS.map((uc) => {
             const active = uc.id === selected.id;
@@ -40,9 +40,9 @@ export function UseCasesPage() {
                 key={uc.id}
                 type="button"
                 onClick={() => setActiveId(uc.id)}
-                className={`rounded-full px-4 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                className={`rounded-full px-4 py-2 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   active
-                    ? "bg-[#B7E47B] text-[#080B09] font-semibold"
+                    ? "bg-[var(--accent)] text-[var(--accent-contrast)] font-semibold"
                     : "border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
@@ -56,7 +56,7 @@ export function UseCasesPage() {
           key={selected.id}
           initial={reduced ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, ease: CANOPY_EASE }}
+          transition={{ duration: MOTION_DURATIONS.standard, ease: CANOPY_EASE }}
           className="mt-6 grid gap-6 lg:grid-cols-12 items-start"
         >
           <Card className="lg:col-span-7 space-y-5">
@@ -131,6 +131,8 @@ export function UseCasesPage() {
             <img
               src={selected.image}
               alt={selected.sector}
+              loading="lazy"
+              decoding="async"
               className="h-72 w-full object-cover"
             />
             <div className="p-5 text-xs leading-relaxed text-[var(--text-secondary)]">

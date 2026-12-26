@@ -1,9 +1,23 @@
-import { getNodeHeatInfo } from "../results/heatmap.js?v=20261206";
+import { getNodeHeatInfo } from "../results/heatmap.js?v=20261226";
 import { store } from "../state.js?v=20261206";
 import { escapeHtml, formatNumber } from "../utils.js?v=20261206";
 
 export const NODE_WIDTH = 186;
 export const NODE_HEIGHT = 76;
+
+const seenNodeIds = new Set();
+let initialRenderDone = false;
+let lastHeatSignature = "";
+
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+}
+
+function heatSignature() {
+  if (!store.heatmapEnabled || !store.calculation) return "";
+  const total = store.calculation?.result?.solution?.total_impact ?? "";
+  return `${total}|${store.heatmapEnabled}`;
+}
 
 const DEFAULT_STAGE_BY_TYPE = {
   source: "cradle",
@@ -19,7 +33,7 @@ const GEAR_SVG = `<svg class="pn-icon-gear" viewBox="0 0 24 24" width="14" heigh
 
 const TRUCK_SVG = `<svg class="pn-icon-truck" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>`;
 
-const CLOUD_SVG = `<svg class="pn-cloud-svg" viewBox="0 0 48 34" width="42" height="30" fill="none" aria-hidden="true"><path d="M13 29h23a9 9 0 0 0 1.3-17.9A12.5 12.5 0 0 0 13.7 9.6 8.5 8.5 0 0 0 13 29Z" fill="var(--pn-cloud-fill)" stroke="var(--pn-cloud-stroke)" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
+const CLOUD_SVG = `<svg class="pn-cloud-svg" viewBox="0 0 48 34" width="42" height="30" fill="none" aria-hidden="true"><path d="M13 29h23a9 9 0 0 0 1.3-17.9A12.5 12.5 0 0 0 13.7 9.6 8.5 8.5 0 0 0 13 29Z" fill="var(--cloud-fill)" stroke="var(--cloud-stroke)" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
 
 function isNodeInScope(node) {
   const scopeId = store.diagram?.project?.scope;
@@ -90,6 +104,16 @@ export function renderNodes({
   const fu = store.diagram.project.functional_unit || null;
   const fuNodeId = fu?.node;
   const allEdges = store.diagram.edges || [];
+  const isFirstRender = !initialRenderDone;
+  const isBootRender = !window.__ECOLENS_READY__;
+  const reducedMotion = prefersReducedMotion();
+  const currentHeatSig = heatSignature();
+  const heatChanged = currentHeatSig !== "" && currentHeatSig !== lastHeatSignature;
+  let heatIndex = 0;
+  const currentIds = new Set(store.diagram.nodes.map((n) => n.id));
+  for (const id of [...seenNodeIds]) {
+    if (!currentIds.has(id)) seenNodeIds.delete(id);
+  }
 
   for (const node of store.diagram.nodes) {
     const el = document.createElement("div");
@@ -97,6 +121,8 @@ export function renderNodes({
     const severity = nodeIssueSeverity(node.id);
     const inScope = isNodeInScope(node);
     const isBoundary = node.type === "boundary";
+    const isNewNode = !isFirstRender && !isBootRender && !seenNodeIds.has(node.id);
+    seenNodeIds.add(node.id);
     const boundaryClass = isBoundary
       ? /foreground/i.test(node.name)
         ? "is-foreground"
@@ -111,6 +137,7 @@ export function renderNodes({
       severity ? `is-${severity}` : "",
       !inScope ? "is-out-of-scope" : "",
       boundaryClass,
+      isNewNode && !reducedMotion ? "is-entering" : "",
     ]
       .filter(Boolean)
       .join(" ");
@@ -244,7 +271,13 @@ export function renderNodes({
         ? getNodeHeatInfo(node.id, store.calculation)
         : null;
     if (heat && (node.type === "process" || node.type === "transport")) {
-      el.style.background = heat.bg;
+      el.style.setProperty("--heat-bg", heat.bg);
+      el.classList.add("has-heat");
+      if (heatChanged && !reducedMotion) {
+        el.classList.add("is-heat-enter");
+        el.style.setProperty("--heat-delay", String(Math.min(heatIndex, 11) * 30));
+        heatIndex += 1;
+      }
       if (!isSelected && !severity) el.style.borderColor = heat.border;
     }
     const subNodesCount = node.sub_diagram?.nodes?.length || 0;
@@ -350,6 +383,27 @@ export function renderNodes({
       `;
     }
 
+    el.querySelectorAll(".port").forEach((port) => {
+      port.tabIndex = 0;
+      port.setAttribute("role", "button");
+      port.setAttribute(
+        "aria-label",
+        port.dataset.port === "out"
+          ? `Connect from ${node.name}`
+          : `Connect into ${node.name}`
+      );
+      port.addEventListener("keydown", (keyEvent) => {
+        if (keyEvent.key !== "Enter" && keyEvent.key !== " ") return;
+        keyEvent.preventDefault();
+        keyEvent.stopPropagation();
+        if (port.dataset.port === "out") {
+          store.setConnectMode(true, node.id);
+        } else if (store.connectMode && store.connectFromNodeId && store.connectFromNodeId !== node.id) {
+          onCompleteConnect(store.connectFromNodeId, node.id);
+        }
+      });
+    });
+
     el.addEventListener("dblclick", (event) => {
       if (event.target.closest("[data-action]") || event.target.closest(".port")) return;
       if ((node.type === "process" || subNodesCount > 0) && onEnterSubDiagram) {
@@ -435,4 +489,7 @@ export function renderNodes({
 
     layer.appendChild(el);
   }
+
+  initialRenderDone = true;
+  lastHeatSignature = currentHeatSig;
 }
