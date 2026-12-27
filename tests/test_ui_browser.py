@@ -558,21 +558,37 @@ def test_system_boundary_is_movable_and_resizable_in_browser(
     browser.wait_for("window.__ECOLENS_READY__ === true")
     browser.wait_for("document.querySelectorAll('#canvas-boundaries-layer .flow-node[data-type=\"boundary\"]').length >= 2")
 
-    # Grab the left drag strip of fg_boundary and move it into open space (left & up, away from urea_synthesis)
+    # Grab an unobstructed point on the left drag strip of fg_boundary and move it
+    # into open space (left & up, away from urea_synthesis and crossing SVG edges).
     before = browser.eval_js(
         """(() => {
           const el = document.querySelector('#canvas-boundaries-layer .flow-node[data-node-id="fg_boundary"]');
-          const strip = el.querySelector('.boundary-drag-left').getBoundingClientRect();
+          const stripEl = el.querySelector('.boundary-drag-left');
+          const strip = stripEl.getBoundingClientRect();
+          const sx = strip.left + strip.width / 2;
+          let sy = strip.top + strip.height / 2;
+          let hitStrip = document.elementFromPoint(sx, sy) === stripEl;
+          if (!hitStrip) {
+            for (let y = strip.bottom - 6; y >= strip.top + 6; y -= 6) {
+              if (document.elementFromPoint(sx, y) === stripEl) {
+                sy = y;
+                hitStrip = true;
+                break;
+              }
+            }
+          }
           return {
             x: parseFloat(el.style.left),
             y: parseFloat(el.style.top),
             w: parseFloat(el.style.width),
             h: parseFloat(el.style.height),
-            sx: strip.left + strip.width / 2,
-            sy: strip.top + strip.height / 2,
+            sx,
+            sy,
+            hitStrip,
           };
         })()"""
     )
+    assert before["hitStrip"] is True
     browser.drag(before["sx"], before["sy"], before["sx"] - 40, before["sy"] - 30)
     after_move = browser.eval_js(
         """(() => {
