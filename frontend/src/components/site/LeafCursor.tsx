@@ -106,9 +106,10 @@ export function LeafCursor() {
       ripple.style.left = `${e.clientX}px`;
       ripple.style.top = `${e.clientY}px`;
       ripple.classList.remove("is-rippling");
-      // Force CSS keyframe restart on pooled ring
-      void ripple.offsetWidth;
-      ripple.classList.add("is-rippling");
+      // Restart CSS animation on the next frame without forcing synchronous layout
+      window.requestAnimationFrame(() => {
+        ripple.classList.add("is-rippling");
+      });
     };
 
     const onLeave = () => {

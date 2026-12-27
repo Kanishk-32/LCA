@@ -1,5 +1,33 @@
 @import "tailwindcss";
 
+/* Self-hosted SIL OFL variable fonts (served under strict 'self' CSP) */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/assets/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 600 800;
+  font-display: swap;
+  src: url("/assets/fonts/manrope-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/assets/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 .skip-link {
   position: fixed;
   top: -100px;
@@ -12,7 +40,7 @@
   font-size: 0.84rem;
   font-weight: 700;
   text-decoration: none;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 20px rgba(30, 117, 80, 0.36);
   transition: top 0.14s ease;
 }
 
@@ -33,7 +61,7 @@
   #workspace-dock a,
   #use-case-reel button,
   #use-case-reel a,
-  #product-anatomy button,
+  #product-anatomy button:not(.anatomy-pin),
   #product-anatomy [role="tab"],
   #landing-agent-input,
   #btn-landing-agent {
@@ -132,8 +160,8 @@
   --node-place-hover-bg: rgba(255, 255, 255, 0.04);
   --node-place-hover-border: rgba(183, 228, 123, 0.3);
   --node-focus-ring: rgba(183, 228, 123, 0.28);
-  --node-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  --node-shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --node-shadow: 0 2px 8px rgba(8, 11, 9, 0.36);
+  --node-shadow-hover: 0 6px 18px rgba(8, 11, 9, 0.48);
 
   --ring-input: #22c55e;
   --ring-input-bg: #0c2317;
@@ -181,11 +209,11 @@
   --heat-neutral-bg: rgba(52, 211, 153, 0.14);
   --heat-neutral-border: #34d399;
 
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.48);
-  --shadow-lg: 0 20px 54px rgba(0, 0, 0, 0.65);
+  --shadow-sm: 0 2px 8px rgba(8, 11, 9, 0.36);
+  --shadow-md: 0 10px 28px rgba(8, 11, 9, 0.5);
+  --shadow-lg: 0 20px 54px rgba(8, 11, 9, 0.66);
 
-  --modal-backdrop: rgba(4, 4, 10, 0.74);
+  --modal-backdrop: rgba(8, 11, 9, 0.74);
 }
 
 :root[data-theme="light"] {
@@ -215,7 +243,7 @@
   --product: #2563eb;
   --product-soft: #dbeafe;
   --emission: #e11d48;
-  --credit: #4d7c0f;
+  --credit: #3f6212;
 
   --ok: #16a34a;
   --ok-soft: #dcfce7;
@@ -224,12 +252,12 @@
   --err: #dc2626;
   --err-soft: #fee2e2;
 
-  --canvas-bg: #ffffff;
-  --canvas-grid: rgba(148, 163, 184, 0.22);
-  --canvas-frame: #ffffff;
-  --canvas-toolbar-bg: #ffffff;
-  --canvas-chrome-bg: #f8fafc;
-  --canvas-hint-bg: rgba(255, 255, 255, 0.96);
+  --canvas-bg: #fcfbf7;
+  --canvas-grid: rgba(16, 35, 29, 0.14);
+  --canvas-frame: #fcfbf7;
+  --canvas-toolbar-bg: #fcfbf7;
+  --canvas-chrome-bg: #f2f4ef;
+  --canvas-hint-bg: rgba(252, 251, 247, 0.96);
   --canvas-hint-fg: #10231d;
 
   --node-process-bg: #f2f7ef;
@@ -241,8 +269,8 @@
   --node-transport-border: #d97706;
   --node-transport-icon: #b45309;
   --node-transport-icon-bg: rgba(217, 119, 6, 0.14);
-  --node-place-hover-bg: rgba(15, 23, 42, 0.03);
-  --node-place-hover-border: rgba(148, 163, 184, 0.45);
+  --node-place-hover-bg: rgba(16, 35, 29, 0.04);
+  --node-place-hover-border: rgba(85, 104, 94, 0.42);
   --node-focus-ring: rgba(30, 117, 80, 0.24);
   --node-shadow: 0 1px 3px rgba(16, 35, 29, 0.08);
   --node-shadow-hover: 0 8px 20px rgba(16, 35, 29, 0.14);
@@ -280,9 +308,9 @@
   --boundary-bg-chip-fg: #1d4ed8;
   --boundary-bg-chip-border: #93c5fd;
 
-  --edge-pill-bg: rgba(255, 255, 255, 0.96);
-  --edge-pill-border: #cbd5e1;
-  --edge-pill-minimal-bg: rgba(255, 255, 255, 0.92);
+  --edge-pill-bg: rgba(252, 251, 247, 0.96);
+  --edge-pill-border: #c5d1c9;
+  --edge-pill-minimal-bg: rgba(252, 251, 247, 0.92);
 
   --heat-low-bg: #f0fdfa;
   --heat-low-border: #0d9488;
@@ -297,7 +325,7 @@
   --shadow-md: 0 8px 24px rgba(16, 35, 29, 0.1);
   --shadow-lg: 0 18px 42px rgba(16, 35, 29, 0.16);
 
-  --modal-backdrop: rgba(15, 23, 42, 0.45);
+  --modal-backdrop: rgba(16, 35, 29, 0.45);
 }
 
 :focus-visible {
@@ -319,23 +347,23 @@
 }
 .ds-badge--emerald {
   background: color-mix(in srgb, var(--brand) 18%, transparent);
-  color: var(--material);
-  border-color: color-mix(in srgb, var(--material) 32%, transparent);
+  color: var(--flow-material);
+  border-color: color-mix(in srgb, var(--flow-material) 34%, transparent);
 }
 .ds-badge--lime {
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--credit);
-  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
 }
 .ds-badge--amber {
-  background: color-mix(in srgb, var(--energy) 14%, transparent);
-  color: var(--energy);
-  border-color: color-mix(in srgb, var(--energy) 32%, transparent);
+  background: color-mix(in srgb, var(--energy) 15%, transparent);
+  color: var(--flow-energy);
+  border-color: color-mix(in srgb, var(--flow-energy) 34%, transparent);
 }
 .ds-badge--coral {
   background: color-mix(in srgb, var(--emission) 14%, transparent);
-  color: var(--emission);
-  border-color: color-mix(in srgb, var(--emission) 32%, transparent);
+  color: var(--flow-emission);
+  border-color: color-mix(in srgb, var(--flow-emission) 34%, transparent);
 }
 .ds-badge--blue {
   background: color-mix(in srgb, var(--product) 14%, transparent);
@@ -372,11 +400,61 @@
   animation: ds-modal-in var(--motion-standard) var(--ease-canopy) both;
 }
 
+@keyframes agent-flash-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+  55% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 20%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+.agent-input-flash {
+  animation: agent-flash-ring 620ms var(--ease-canopy);
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   background-color: var(--bg-app);
   color: var(--text-primary);
   font-family: var(--font-sans);
+  font-weight: 400;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Slashed zeros & tabular digits across all code and numeric readouts */
+code,
+pre,
+kbd,
+samp,
+.mono,
+.font-mono {
+  font-variant-numeric: slashed-zero tabular-nums;
+  font-feature-settings: "zero" 1, "tnum" 1;
+}
+
+/* Hang opening/closing quote marks outside the text edge */
+blockquote,
+q,
+.quote {
+  hanging-punctuation: first last;
+}
+
+blockquote > p:first-child {
+  text-indent: -0.45em;
+}
+
+/* Keep overlapping fading layers composited as a single group */
+.fade-group {
+  isolation: isolate;
 }
 
 @keyframes canopy-sway-a {
@@ -439,22 +517,18 @@ body {
 
 .leaf-cursor-aura {
   border: 1px solid rgba(183, 228, 123, 0.36);
-  background: radial-gradient(circle, rgba(183, 228, 123, 0.16) 0%, transparent 72%);
-  transition: transform 0ms, width 160ms ease, height 160ms ease, margin 160ms ease, border-color 160ms ease, opacity 150ms ease;
+  background: radial-gradient(circle, rgba(183, 228, 123, 0.16) 0%, rgba(183, 228, 123, 0.08) 38%, rgba(183, 228, 123, 0.02) 64%, transparent 80%);
+  transition: transform 0ms, border-color 160ms var(--ease-canopy), opacity 150ms var(--ease-canopy);
 }
 
 .leaf-cursor-aura[data-hover="1"] {
-  width: 42px;
-  height: 42px;
-  margin-left: -21px;
-  margin-top: -21px;
   border-color: rgba(204, 246, 107, 0.78);
-  background: radial-gradient(circle, rgba(204, 246, 107, 0.22) 0%, transparent 72%);
+  background: radial-gradient(circle, rgba(204, 246, 107, 0.22) 0%, rgba(204, 246, 107, 0.1) 40%, rgba(204, 246, 107, 0.02) 66%, transparent 82%);
 }
 
 :root[data-theme="light"] .leaf-cursor-aura {
   border-color: rgba(30, 117, 80, 0.42);
-  background: radial-gradient(circle, rgba(30, 117, 80, 0.14) 0%, transparent 72%);
+  background: radial-gradient(circle, rgba(30, 117, 80, 0.14) 0%, rgba(30, 117, 80, 0.06) 40%, rgba(30, 117, 80, 0.015) 66%, transparent 82%);
 }
 
 @keyframes leaf-click-ripple {

@@ -20,7 +20,7 @@ const ENERGY_TO_MWH: Record<string, number> = {
   gj: 1 / 3.6,
 };
 
-const DONUT_COLORS = ["#3b82f6", "#06b6d4", "#22c55e", "#f59e0b", "#94a3b8"];
+const DONUT_COLORS = ["#3b82f6", "#06b6d4", "#22c55e", "#f59e0b", "#7a8f84"];
 
 function fmtCompact(v: number, digits = 1): string {
   if (!Number.isFinite(v)) return "0";

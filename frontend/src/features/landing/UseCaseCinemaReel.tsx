@@ -1,6 +1,6 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Button } from "../../design-system";
 
 export interface ReelChapter {
@@ -139,6 +139,18 @@ export function UseCaseCinemaReel() {
   }, [idx, reduced, inView, tabHidden]);
 
   const current = REEL_CHAPTERS[idx];
+  const goPrev = () => setIdx((cur) => (cur - 1 + REEL_CHAPTERS.length) % REEL_CHAPTERS.length);
+  const goNext = () => setIdx((cur) => (cur + 1) % REEL_CHAPTERS.length);
+
+  const onTabKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const delta = e.key === "ArrowRight" ? 1 : -1;
+    const next = (idx + delta + REEL_CHAPTERS.length) % REEL_CHAPTERS.length;
+    setIdx(next);
+    const tabs = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    tabs[next]?.focus();
+  };
 
   return (
     <section
@@ -146,7 +158,7 @@ export function UseCaseCinemaReel() {
       id="use-case-reel"
       className="bg-[var(--bg-subtle)] py-20 px-4 sm:px-6 text-[var(--text-primary)] border-t border-[var(--border)]"
     >
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="mx-auto max-w-7xl space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1.5">
             <div className="font-mono text-xs uppercase tracking-widest text-[var(--brand)] dark:text-[#B7E47B]">
@@ -157,71 +169,107 @@ export function UseCaseCinemaReel() {
             </h2>
           </div>
 
-          <a href={`/app.html?template=${encodeURIComponent(current.templateId)}`}>
-            <Button variant="lime" size="sm">
-              <span>Open Sector Model</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
-          </a>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-xs text-[var(--text-secondary)]">
+              {String(idx + 1).padStart(2, "0")} / {String(REEL_CHAPTERS.length).padStart(2, "0")}
+            </span>
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label="Previous sector"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] active:scale-95 transition-[border-color,transform,background-color] duration-[var(--motion-fast)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label="Next sector"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] active:scale-95 transition-[border-color,transform,background-color] duration-[var(--motion-fast)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            <a href={`/app.html?template=${encodeURIComponent(current.templateId)}`}>
+              <Button variant="lime" size="sm">
+                <span>Open Sector Model</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </a>
+          </div>
         </div>
 
         {/* Crystal-Clear Edge-to-Edge Widescreen Frame with True Concurrent Crossfade */}
-        <div className="relative aspect-[16/9] sm:aspect-[21/9] w-full overflow-hidden rounded-3xl border border-[var(--border-strong)] bg-[#080B09] shadow-2xl">
-          <AnimatePresence initial={false}>
-            <motion.img
-              key={current.id}
-              src={current.image}
-              srcSet={`${current.image.replace(/\.jpg$/, "-640.jpg")} 640w, ${current.image} 1280w`}
-              sizes="(max-width: 1024px) 100vw, 1200px"
-              alt={current.imageAlt}
-              initial={reduced ? false : { opacity: 0, scale: 1.02 }}
-              animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1.06 }}
-              exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.35, ease: "easeInOut" } }}
-              transition={{
-                opacity: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
-                scale: { duration: 5.5, ease: "linear" },
+        <div className="relative overflow-hidden rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] sm:bg-[#080B09] shadow-[var(--shadow-lg)]">
+          <div className="fade-group relative aspect-[16/9] sm:aspect-[21/9] w-full overflow-hidden bg-[#080B09]">
+            <AnimatePresence initial={false}>
+              <motion.img
+                key={current.id}
+                src={current.image}
+                srcSet={`${current.image.replace(/\.jpg$/, "-640.jpg")} 640w, ${current.image} 1280w`}
+                sizes="(max-width: 1024px) 100vw, 1200px"
+                width={1280}
+                height={720}
+                alt={current.imageAlt}
+                initial={reduced ? false : { opacity: 0, scale: 1.02 }}
+                animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1.05 }}
+                exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.35, ease: "easeInOut" } }}
+                transition={{
+                  opacity: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
+                  scale: { duration: 5.5, ease: "linear" },
+                }}
+                decoding="async"
+                loading="lazy"
+                className="absolute inset-0 h-full w-full object-cover brightness-[1.05] contrast-[1.04]"
+              />
+            </AnimatePresence>
+
+            {/* Bottom scrim only on sm+ where caption overlays the photo */}
+            <div
+              className="pointer-events-none hidden sm:block absolute inset-x-0 bottom-0 h-44"
+              style={{
+                background:
+                  "linear-gradient(to top, rgba(8,11,9,0.88) 0%, rgba(8,11,9,0.68) 28%, rgba(8,11,9,0.38) 56%, rgba(8,11,9,0.12) 80%, transparent 100%)",
               }}
-              decoding="async"
-              loading="lazy"
-              className="absolute inset-0 h-full w-full object-cover brightness-[1.05] contrast-[1.04]"
             />
-          </AnimatePresence>
+          </div>
 
-          {/* Subtle gradient strictly at bottom third so upper/center image stays sharp & natural */}
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-44"
-            style={{
-              background:
-                "linear-gradient(to top, rgba(5,9,7,0.88) 0%, rgba(5,9,7,0.48) 55%, transparent 100%)",
-            }}
-          />
-
-          <div className="pointer-events-none absolute inset-x-5 bottom-5 z-10 sm:inset-x-8 sm:bottom-6 space-y-2 text-[#F3F5EF]">
-            <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-[#B7E47B]">
+          {/* Single caption block: sits cleanly below photo on mobile (< sm), overlays bottom third on sm+ */}
+          <div className="bg-[var(--bg-surface)] px-5 py-4 text-[var(--text-primary)] border-t border-[var(--border)] sm:border-t-0 sm:bg-transparent sm:p-0 sm:pointer-events-none sm:absolute sm:inset-x-8 sm:bottom-6 sm:z-10 sm:text-[#F3F5EF] space-y-1.5 sm:space-y-2">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3 font-mono text-[11px] text-[var(--brand)] dark:text-[#B7E47B] sm:text-[#B7E47B]">
               <span>0{idx + 1} / 0{REEL_CHAPTERS.length} · {current.sector}</span>
               <span className="hidden sm:inline text-white/40">·</span>
               <span className="hidden sm:inline text-[#DCE5D9]">{current.flowLine}</span>
             </div>
-            <h3 className="font-[var(--font-display)] text-2xl sm:text-3xl font-extrabold">
+            <h3 className="font-[var(--font-display)] text-lg sm:text-3xl font-extrabold leading-snug">
               {current.headline}
             </h3>
-            <p className="max-w-2xl text-xs sm:text-sm text-[#DCE5D9]">{current.summary}</p>
+            <p className="max-w-2xl text-xs sm:text-sm text-[var(--text-secondary)] sm:text-[#DCE5D9]">
+              {current.summary}
+            </p>
           </div>
         </div>
 
-        {/* Clean Sector Selector Pills */}
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+        {/* Clean Sector Selector Pills with Keyboard Arrow Navigation */}
+        <div
+          className="flex flex-wrap items-center justify-center gap-2 pt-1"
+          role="tablist"
+          aria-label="Choose industry sector"
+          onKeyDown={onTabKeyDown}
+        >
           {REEL_CHAPTERS.map((chap, i) => {
             const active = i === idx;
             return (
               <button
                 key={chap.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
+                tabIndex={active ? 0 : -1}
                 onClick={() => setIdx(i)}
-                className={`rounded-full px-4 py-1.5 text-xs font-medium transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                className={`whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] active:translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   active
-                    ? "bg-[var(--brand)] text-[var(--brand-contrast)] font-semibold shadow-sm"
-                    : "border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    ? "bg-[var(--brand)] text-[var(--brand-contrast)] font-semibold shadow-[0_4px_14px_rgba(30,117,80,0.28)]"
+                    : "border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 {chap.sector}

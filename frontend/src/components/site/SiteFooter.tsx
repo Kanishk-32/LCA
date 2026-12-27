@@ -11,7 +11,7 @@ export function SiteFooter({
             href="/index.html"
             className="inline-flex items-center gap-2.5 font-[var(--font-display)] text-sm font-bold text-[var(--text-primary)]"
           >
-            <img src="/assets/logo-64.png" alt="EcoLens" className="h-6 w-6 rounded-md" />
+            <img src="/assets/logo-64.png" alt="EcoLens" width={24} height={24} className="h-6 w-6 rounded-md" />
             <span>EcoLens</span>
           </a>
           <p className="max-w-sm text-xs leading-relaxed">

@@ -88,7 +88,7 @@ export function Modal({
   return (
     <div
       id={backdropId}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--modal-backdrop)] p-3 sm:p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--modal-backdrop)] p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -99,7 +99,7 @@ export function Modal({
       <div
         ref={cardRef}
         tabIndex={-1}
-        className={`ds-modal-card focus:outline-none ${
+        className={`ds-modal-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
           cardClassName ||
           `w-full ${maxWidthClass} max-h-[88vh] flex flex-col overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl`
         }`}

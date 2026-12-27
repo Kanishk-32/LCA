@@ -67,8 +67,8 @@
   --node-place-hover-bg: rgba(255, 255, 255, 0.04);
   --node-place-hover-border: rgba(183, 228, 123, 0.3);
   --node-focus-ring: rgba(183, 228, 123, 0.28);
-  --node-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  --node-shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --node-shadow: 0 2px 8px rgba(8, 11, 9, 0.36);
+  --node-shadow-hover: 0 6px 18px rgba(8, 11, 9, 0.48);
   --node-heat-mix: 1;
 
   /* Place & sink rings */
@@ -125,9 +125,9 @@
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.48);
-  --shadow-lg: 0 20px 54px rgba(0, 0, 0, 0.65);
+  --shadow-sm: 0 2px 8px rgba(8, 11, 9, 0.36);
+  --shadow-md: 0 10px 28px rgba(8, 11, 9, 0.5);
+  --shadow-lg: 0 20px 54px rgba(8, 11, 9, 0.66);
 
   --font-display: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -137,7 +137,7 @@
   --glass-border: rgba(183, 228, 123, 0.16);
   --glass-highlight: inset 0 1px 0 rgba(246, 245, 239, 0.12);
   --spotlight-color: rgba(183, 228, 123, 0.12);
-  --modal-backdrop: rgba(4, 4, 10, 0.74);
+  --modal-backdrop: rgba(8, 11, 9, 0.74);
 }
 
 :root[data-theme="light"] {
@@ -178,12 +178,12 @@
   --err: #dc2626;
   --err-soft: #fee2e2;
 
-  --canvas-bg: #ffffff;
-  --canvas-grid: rgba(148, 163, 184, 0.22);
-  --canvas-frame: #ffffff;
-  --canvas-toolbar-bg: #ffffff;
-  --canvas-chrome-bg: #f8fafc;
-  --canvas-hint-bg: rgba(255, 255, 255, 0.96);
+  --canvas-bg: #fcfbf7;
+  --canvas-grid: rgba(16, 35, 29, 0.14);
+  --canvas-frame: #fcfbf7;
+  --canvas-toolbar-bg: #fcfbf7;
+  --canvas-chrome-bg: #f2f4ef;
+  --canvas-hint-bg: rgba(252, 251, 247, 0.96);
   --canvas-hint-fg: #10231d;
 
   --node-process-bg: #f2f7ef;
@@ -195,8 +195,8 @@
   --node-transport-border: #d97706;
   --node-transport-icon: #b45309;
   --node-transport-icon-bg: rgba(217, 119, 6, 0.14);
-  --node-place-hover-bg: rgba(15, 23, 42, 0.03);
-  --node-place-hover-border: rgba(148, 163, 184, 0.45);
+  --node-place-hover-bg: rgba(16, 35, 29, 0.04);
+  --node-place-hover-border: rgba(85, 104, 94, 0.42);
   --node-focus-ring: rgba(30, 117, 80, 0.24);
   --node-shadow: 0 1px 3px rgba(16, 35, 29, 0.08);
   --node-shadow-hover: 0 8px 20px rgba(16, 35, 29, 0.14);
@@ -234,9 +234,9 @@
   --boundary-bg-chip-fg: #1d4ed8;
   --boundary-bg-chip-border: #93c5fd;
 
-  --edge-pill-bg: rgba(255, 255, 255, 0.96);
-  --edge-pill-border: #cbd5e1;
-  --edge-pill-minimal-bg: rgba(255, 255, 255, 0.92);
+  --edge-pill-bg: rgba(252, 251, 247, 0.96);
+  --edge-pill-border: #c5d1c9;
+  --edge-pill-minimal-bg: rgba(252, 251, 247, 0.92);
 
   --heat-low-bg: #f0fdfa;
   --heat-low-border: #0d9488;
@@ -255,7 +255,7 @@
   --glass-border: rgba(30, 117, 80, 0.18);
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
   --spotlight-color: rgba(30, 117, 80, 0.09);
-  --modal-backdrop: rgba(15, 23, 42, 0.45);
+  --modal-backdrop: rgba(16, 35, 29, 0.45);
 }
 
 :root[data-theme="light"] .project-bulb-wrap {
@@ -340,7 +340,7 @@
 }
 
 :root[data-theme="light"] .modal-backdrop {
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(16, 35, 29, 0.45);
 }
 
 :root[data-theme="light"] .modal-card,
@@ -384,7 +384,9 @@ body {
   margin: 0;
   padding: 0;
   height: 100%;
+  overflow-x: clip;
   font-family: var(--font-sans);
+  font-weight: 400;
   color: var(--text-primary);
   background: var(--bg-app);
   -webkit-font-smoothing: antialiased;
@@ -408,8 +410,25 @@ a {
   text-decoration: none;
 }
 
-.mono {
+code,
+pre,
+kbd,
+samp,
+.mono,
+.font-mono {
   font-family: var(--font-mono);
+  font-variant-numeric: slashed-zero tabular-nums;
+  font-feature-settings: "zero" 1, "tnum" 1;
+}
+
+blockquote,
+q,
+.quote {
+  hanging-punctuation: first last;
+}
+
+blockquote > p:first-child {
+  text-indent: -0.45em;
 }
 
 .hidden {
@@ -610,8 +629,10 @@ a {
   background: radial-gradient(
     circle,
     rgba(183, 228, 123, 0.14) 0%,
-    rgba(30, 117, 80, 0.08) 38%,
-    transparent 72%
+    rgba(106, 173, 101, 0.09) 28%,
+    rgba(30, 117, 80, 0.05) 50%,
+    rgba(30, 117, 80, 0.015) 70%,
+    transparent 84%
   );
   transition: opacity 0.25s ease;
   will-change: transform;
@@ -621,7 +642,7 @@ a {
   position: fixed;
   inset: 0;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   pointer-events: none;
   z-index: 9999;
 }

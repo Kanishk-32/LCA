@@ -9,7 +9,7 @@ export function MethodologyPage() {
   const reduced = Boolean(useReducedMotion());
 
   return (
-    <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)]">
+    <div className="min-h-[100svh] bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)] overflow-x-clip">
       <PageHero
         active="resources"
         eyebrow="Scientific Methodology"

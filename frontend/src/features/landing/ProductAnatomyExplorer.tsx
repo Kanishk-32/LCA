@@ -1,6 +1,6 @@
 import { ArrowRight, Bot, Layers } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { useState } from "react";
+import { type KeyboardEvent, useRef, useState } from "react";
 import { CANOPY_EASE } from "../../components/site/motion";
 import { Button } from "../../design-system";
 
@@ -32,7 +32,7 @@ export const ANATOMY_DOMAINS: AnatomyDomain[] = [
   {
     id: "ev",
     name: "Electric Vehicle (7 Parts)",
-    subtitle: "Click any component on the 3D cutaway chassis to inspect its LCI flows, Scope role, and recovery credits.",
+    subtitle: "Click any component on the 3D cutaway chassis to inspect its LCI flows, Scope role, and recovery\u00a0credits.",
     image: "/assets/ev-cutaway-3d.jpg",
     imageAlt: "Isometric 3D cutaway of electric vehicle battery, aluminum chassis, twin drive motors, wheels, and charging bay",
     defaultTemplate: "ev_battery_cradle_to_grave",
@@ -571,9 +571,13 @@ export function ProductAnatomyExplorer() {
   const [domainId, setDomainId] = useState<string>("ev");
   const domain = ANATOMY_DOMAINS.find((d) => d.id === domainId) ?? ANATOMY_DOMAINS[0];
   const [selectedSpotId, setSelectedSpotId] = useState<string>(domain.hotspots[0].id);
+  const tabListRef = useRef<HTMLDivElement | null>(null);
 
-  const selectedSpot =
-    domain.hotspots.find((h) => h.id === selectedSpotId) ?? domain.hotspots[0];
+  const selectedSpotIndex = Math.max(
+    0,
+    domain.hotspots.findIndex((h) => h.id === selectedSpotId),
+  );
+  const selectedSpot = domain.hotspots[selectedSpotIndex] ?? domain.hotspots[0];
 
   const handleSelectDomain = (nextId: string) => {
     const nextDomain = ANATOMY_DOMAINS.find((d) => d.id === nextId) ?? ANATOMY_DOMAINS[0];
@@ -581,12 +585,31 @@ export function ProductAnatomyExplorer() {
     setSelectedSpotId(nextDomain.hotspots[0].id);
   };
 
+  const handleDomainKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const curIndex = Math.max(
+      0,
+      ANATOMY_DOMAINS.findIndex((d) => d.id === domain.id),
+    );
+    const delta = e.key === "ArrowRight" ? 1 : -1;
+    const nextIdx = (curIndex + delta + ANATOMY_DOMAINS.length) % ANATOMY_DOMAINS.length;
+    handleSelectDomain(ANATOMY_DOMAINS[nextIdx].id);
+    const tabs = tabListRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    tabs?.[nextIdx]?.focus();
+  };
+
+  const handleNextPart = () => {
+    const nextIndex = (selectedSpotIndex + 1) % domain.hotspots.length;
+    setSelectedSpotId(domain.hotspots[nextIndex].id);
+  };
+
   return (
     <section
       id="product-anatomy"
       className="bg-[var(--bg-app)] py-20 px-4 sm:px-6 text-[var(--text-primary)] border-t border-[var(--border)]"
     >
-      <div className="mx-auto max-w-6xl space-y-8">
+      <div className="mx-auto max-w-7xl space-y-8">
         <div className="space-y-4">
           <div className="space-y-2 max-w-2xl">
             <div className="font-mono text-xs uppercase tracking-widest text-[var(--brand)] dark:text-[#B7E47B]">
@@ -595,12 +618,18 @@ export function ProductAnatomyExplorer() {
             <h2 className="font-[var(--font-display)] text-3xl font-extrabold tracking-tight sm:text-4xl">
               Click any part. Inspect its lifecycle.
             </h2>
-            <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+            <p className="text-sm leading-relaxed text-[var(--text-secondary)] text-pretty">
               {domain.subtitle}
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Switch product domain">
+          <div
+            ref={tabListRef}
+            className="flex flex-wrap gap-2"
+            role="tablist"
+            aria-label="Switch product domain"
+            onKeyDown={handleDomainKeyDown}
+          >
             {ANATOMY_DOMAINS.map((dom) => {
               const active = dom.id === domain.id;
               return (
@@ -609,11 +638,12 @@ export function ProductAnatomyExplorer() {
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  tabIndex={active ? 0 : -1}
                   onClick={() => handleSelectDomain(dom.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                  className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] active:translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                     active
-                      ? "bg-[var(--brand)] text-[var(--brand-contrast)] font-semibold"
-                      : "border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      ? "bg-[var(--brand)] text-[var(--brand-contrast)] font-semibold shadow-[0_4px_14px_rgba(30,117,80,0.28)]"
+                      : "border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   {dom.name}
@@ -623,48 +653,93 @@ export function ProductAnatomyExplorer() {
           </div>
         </div>
 
-        <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center min-w-0">
           {/* Crystal-Clear Interactive Image Stage */}
-          <div className="lg:col-span-7 relative aspect-video overflow-hidden rounded-3xl border border-[var(--border-strong)] bg-[#080B09] shadow-2xl">
-            <motion.img
-              key={domain.image}
-              src={domain.image}
-              srcSet={`${domain.image.replace(/\.jpg$/, "-640.jpg")} 640w, ${domain.image} 1280w`}
-              sizes="(max-width: 1024px) 100vw, 60vw"
-              alt={domain.imageAlt}
-              initial={reduced ? false : { opacity: 0.45, scale: 1.02 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.45, ease: CANOPY_EASE }}
-              decoding="async"
-              loading="lazy"
-              className="h-full w-full object-cover object-center brightness-[1.05] contrast-[1.04]"
-            />
+          <div className="min-w-0 lg:col-span-7 space-y-3">
+            <div className="relative aspect-video overflow-hidden rounded-3xl border border-[var(--border-strong)] bg-[#080B09] shadow-[var(--shadow-lg)]">
+              <motion.img
+                key={domain.image}
+                src={domain.image}
+                srcSet={`${domain.image.replace(/\.jpg$/, "-640.jpg")} 640w, ${domain.image} 1280w`}
+                sizes="(max-width: 1024px) 100vw, 60vw"
+                width={1280}
+                height={domain.image === "/assets/canopy-lab.jpg" ? 853 : 720}
+                alt={domain.imageAlt}
+                initial={reduced ? false : { opacity: 0.45, scale: 1.02 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.45, ease: CANOPY_EASE }}
+                decoding="async"
+                loading="lazy"
+                className="h-full w-full object-cover object-center brightness-[1.05] contrast-[1.04]"
+              />
 
-            {domain.hotspots.map((spot) => {
-              const isSelected = spot.id === selectedSpot.id;
-              return (
-                <button
-                  key={spot.id}
-                  type="button"
-                  aria-pressed={isSelected}
-                  aria-label={`Inspect ${spot.label}`}
-                  onClick={() => setSelectedSpotId(spot.id)}
-                  style={{ left: `${spot.xPct}%`, top: `${spot.yPct}%` }}
-                  className="group absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-                >
-                  <span
-                    className={`relative flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold shadow-lg transition-all ${
+              {domain.hotspots.map((spot, spotIdx) => {
+                const isSelected = spot.id === selectedSpot.id;
+                const numLabel = String(spotIdx + 1).padStart(2, "0");
+                return (
+                  <button
+                    key={spot.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    aria-label={`Inspect ${spot.label}`}
+                    onClick={() => setSelectedSpotId(spot.id)}
+                    style={{ left: `${spot.xPct}%`, top: `${spot.yPct}%` }}
+                    className="anatomy-pin group absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                  >
+                    {/* Compact numbered dot on mobile (< sm) so the cutaway photo stays clean */}
+                    <span
+                      className={`sm:hidden relative flex h-7 w-7 items-center justify-center rounded-full border font-mono text-[10px] font-bold shadow-md transition-[transform,border-color,background-color] duration-150 ${
+                        isSelected
+                          ? "border-[#B7E47B] bg-[#1E7550] text-[#F3F5EF] scale-110 shadow-[0_0_16px_rgba(183,228,123,0.55)]"
+                          : "border-white/50 bg-[#080B09]/85 text-[#F3F5EF]"
+                      }`}
+                    >
+                      {numLabel}
+                    </span>
+
+                    {/* Full labeled pill on sm+ */}
+                    <span
+                      className={`hidden sm:flex relative items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold shadow-lg transition-[transform,border-color,background-color,box-shadow] duration-150 ${
+                        isSelected
+                          ? "border-[#B7E47B] bg-[#1E7550] text-[#F3F5EF] shadow-[0_0_24px_rgba(183,228,123,0.55)] scale-105"
+                          : "border-white/35 bg-black/82 text-[#F3F5EF] hover:border-[#B7E47B]"
+                      }`}
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#B7E47B]" />
+                      <span className="whitespace-nowrap">{spot.shortTag}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Mobile-only labeled part picker chips below the photo */}
+            <div
+              className="flex sm:hidden w-full max-w-full min-w-0 gap-1.5 overflow-x-auto pb-1"
+              aria-label="Select component part"
+            >
+              {domain.hotspots.map((spot, spotIdx) => {
+                const isSelected = spot.id === selectedSpot.id;
+                return (
+                  <button
+                    key={`chip-${spot.id}`}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedSpotId(spot.id)}
+                    className={`anatomy-pin inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-2 text-xs font-medium transition-[background-color,border-color,color] duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                       isSelected
-                        ? "border-[#B7E47B] bg-[#1E7550] text-[#F3F5EF] shadow-[0_0_24px_rgba(183,228,123,0.55)] scale-105"
-                        : "border-white/35 bg-black/82 text-[#F3F5EF] hover:border-[#B7E47B]"
+                        ? "border-[var(--brand)] bg-[var(--brand)] text-[var(--brand-contrast)] font-semibold"
+                        : "border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
                     }`}
                   >
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#B7E47B]" />
-                    <span className="whitespace-nowrap">{spot.shortTag}</span>
-                  </span>
-                </button>
-              );
-            })}
+                    <span className="font-mono text-[10px] opacity-80">
+                      {String(spotIdx + 1).padStart(2, "0")}
+                    </span>
+                    <span>{spot.shortTag}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Theme-Aware Clean Component Inspector */}
@@ -673,11 +748,16 @@ export function ProductAnatomyExplorer() {
             initial={reduced ? false : { opacity: 0, x: 8 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.25, ease: CANOPY_EASE }}
-            className="lg:col-span-5 space-y-5"
+            className="min-w-0 lg:col-span-5 space-y-5"
           >
-            <div className="space-y-2">
-              <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--brand)] dark:text-[#B7E47B]">
-                {selectedSpot.stage}
+            <div className="space-y-2 min-w-0">
+              <div className="flex items-start sm:items-center justify-between gap-2 min-w-0">
+                <div className="min-w-0 font-mono text-[11px] uppercase tracking-wider text-[var(--brand)] dark:text-[#B7E47B]">
+                  {selectedSpot.stage}
+                </div>
+                <span className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                  Part {String(selectedSpotIndex + 1).padStart(2, "0")} / {String(domain.hotspots.length).padStart(2, "0")}
+                </span>
               </div>
               <h3 className="font-[var(--font-display)] text-2xl sm:text-3xl font-extrabold leading-tight">
                 {selectedSpot.label}
@@ -722,6 +802,15 @@ export function ProductAnatomyExplorer() {
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Button>
               </a>
+              <Button
+                variant="ghost"
+                size="md"
+                onClick={handleNextPart}
+                aria-label="Inspect next part"
+              >
+                <span>Next part</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
             </div>
           </motion.div>
         </div>

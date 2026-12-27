@@ -47,7 +47,7 @@ export function LearnPage() {
   }, [terms, query]);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)]">
+    <div className="min-h-[100svh] bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)] overflow-x-clip">
       <PageHero
         active="resources"
         eyebrow="Learn & Glossary"
@@ -106,7 +106,7 @@ export function LearnPage() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search terms (e.g. Functional Unit, Scope, Allocation)..."
                 aria-label="Search glossary terms"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--node-focus-ring)]"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               />
             </div>
           </div>
@@ -115,8 +115,8 @@ export function LearnPage() {
             <div className="mt-6 text-xs text-[var(--text-secondary)]">Loading glossary terms...</div>
           )}
           {error && (
-            <div className="mt-6 rounded-xl border border-[var(--danger)]/40 bg-[var(--bg-surface)] p-4 text-xs text-[var(--danger)]">
-              {error}
+            <div role="alert" className="mt-6 rounded-xl border border-[var(--err)]/40 bg-[var(--err-soft)] p-4 text-xs text-[var(--flow-emission)]">
+              <strong>Error:</strong> {error}
             </div>
           )}
 

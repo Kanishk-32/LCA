@@ -6,8 +6,8 @@
   flex-direction: column;
   overflow-x: clip;
   background:
-    radial-gradient(ellipse 80% 55% at 50% 24%, rgba(92, 52, 168, 0.28), transparent 68%),
-    radial-gradient(circle at 18% 72%, rgba(56, 32, 110, 0.22), transparent 55%),
+    radial-gradient(ellipse 80% 55% at 50% 24%, rgba(92, 52, 168, 0.24) 0%, rgba(92, 52, 168, 0.14) 28%, rgba(92, 52, 168, 0.05) 52%, transparent 74%),
+    radial-gradient(circle at 18% 72%, rgba(56, 32, 110, 0.18) 0%, rgba(56, 32, 110, 0.09) 28%, rgba(56, 32, 110, 0.03) 50%, transparent 70%),
     var(--bg-app);
 }
 
@@ -85,7 +85,7 @@
 
 .hero-wordmark-light {
   letter-spacing: 0.04em;
-  background: linear-gradient(180deg, #ffffff 20%, #cbd5e1 100%);
+  background: linear-gradient(180deg, #f6f5ef 15%, #dce5d9 58%, #b4c2ba 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -101,7 +101,7 @@
 }
 
 :root[data-theme="light"] .hero-wordmark-light {
-  background: linear-gradient(180deg, #0f172a 20%, #334155 100%);
+  background: linear-gradient(180deg, #10231d 18%, #253d34 62%, #41564d 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -127,13 +127,13 @@
   position: relative;
   border-radius: 14px;
   border: 1px solid var(--border);
-  background: rgba(7, 7, 14, 0.52);
+  background: rgba(8, 11, 9, 0.52);
   padding: 14px 12px;
   overflow: hidden;
 }
 
 :root[data-theme="light"] .hero-flow-visual {
-  background: rgba(248, 250, 252, 0.85);
+  background: rgba(242, 244, 239, 0.85);
 }
 
 .hero-flow-svg {
@@ -424,8 +424,8 @@
 /* Light Mode Layout Overrides */
 :root[data-theme="light"] .landing-shell {
   background:
-    radial-gradient(ellipse 80% 55% at 50% 20%, rgba(30, 117, 80, 0.1), transparent 68%),
-    radial-gradient(circle at 18% 72%, rgba(154, 191, 99, 0.14), transparent 55%),
+    radial-gradient(ellipse 80% 55% at 50% 20%, rgba(30, 117, 80, 0.09) 0%, rgba(30, 117, 80, 0.04) 34%, rgba(30, 117, 80, 0.01) 58%, transparent 76%),
+    radial-gradient(circle at 18% 72%, rgba(154, 191, 99, 0.12) 0%, rgba(154, 191, 99, 0.05) 32%, rgba(154, 191, 99, 0.012) 55%, transparent 74%),
     var(--bg-app);
 }
 
@@ -620,7 +620,7 @@
 }
 
 :root[data-theme="light"] .step-card-badge {
-  background: rgba(15, 23, 42, 0.05);
+  background: rgba(16, 35, 29, 0.06);
   color: var(--text-secondary);
 }
 
