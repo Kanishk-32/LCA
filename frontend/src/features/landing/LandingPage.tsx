@@ -1,10 +1,13 @@
 import {
   ArrowRight,
   Bot,
+  CornerDownLeft,
   Download,
   Eye,
   Layers,
   ShieldAlert,
+  Sparkles,
+  X,
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -53,6 +56,20 @@ interface GlossaryEntry {
 
 type StructureFilter = "all" | "boundary" | "circular" | "operations";
 
+const QUICK_PROMPTS = [
+  "1 t granular urea",
+  "1 m² solar PV panel",
+  "1 kg CEM I cement",
+  "1 cotton shirt",
+] as const;
+
+const STRUCTURE_FILTERS: Array<[StructureFilter, string]> = [
+  ["all", "All Structures"],
+  ["boundary", "Cradle & Gate"],
+  ["circular", "Circular"],
+  ["operations", "Facility / Service"],
+];
+
 const STORAGE_KEY = "ecolens_active_project_v1";
 
 function loadSavedProjectName(): string | null {
@@ -98,6 +115,11 @@ function dataStatusText(status?: string): string | null {
     structural: "Structural scaffold",
   };
   return map[String(status || "").toLowerCase()] || null;
+}
+
+function formatFuAmount(value?: number): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return value == null ? "—" : String(value);
+  return value.toLocaleString("en-US");
 }
 
 function structureGroup(bp: BlueprintItem): Exclude<StructureFilter, "all"> {
@@ -200,10 +222,31 @@ export function LandingPage() {
   const [glossaryTerms, setGlossaryTerms] = useState<GlossaryEntry[] | null>(null);
   const [glossaryErr, setGlossaryErr] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [agentQuery, setAgentQuery] = useState("");
+  const [agentFlash, setAgentFlash] = useState(false);
 
   const agentInputRef = useRef<HTMLInputElement | null>(null);
   const agentNoDbRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
+
+  const applyQuickPrompt = useCallback((promptText: string) => {
+    setAgentQuery(promptText);
+    if (agentInputRef.current) {
+      agentInputRef.current.value = promptText;
+      agentInputRef.current.focus();
+    }
+    setAgentFlash(false);
+    if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+    window.requestAnimationFrame(() => setAgentFlash(true));
+    flashTimerRef.current = window.setTimeout(() => setAgentFlash(false), 680);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+    };
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -313,7 +356,7 @@ export function LandingPage() {
 
   const handleAgentQuickLaunch = (e: FormEvent) => {
     e.preventDefault();
-    const promptVal = (agentInputRef.current?.value || "").trim();
+    const promptVal = (agentInputRef.current?.value || agentQuery || "").trim();
     const noDb = Boolean(agentNoDbRef.current?.checked);
     const modeParam = noDb ? "&data_mode=no_database" : "";
     const promptParam = promptVal ? `&prompt=${encodeURIComponent(promptVal)}` : "";
@@ -343,7 +386,7 @@ export function LandingPage() {
   const winFile = config?.desktop_win_filename || "EcoLens-2.2.0-win-x64.exe";
 
   return (
-    <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)] overflow-x-clip">
+    <div className="min-h-[100svh] bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)] overflow-x-clip">
       <input
         ref={fileInputRef}
         id="landing-file-input"
@@ -382,7 +425,7 @@ export function LandingPage() {
         tabIndex={-1}
         aria-label="EcoLens overview"
         style={{ colorScheme: "dark" }}
-        className="relative overflow-hidden bg-[#040E08] dark:bg-[#030710] transition-colors duration-1000 text-[#F3F5EF] px-4 sm:px-6 min-h-[640px] h-[min(calc(100vh-3.5rem),58vw)] max-h-[880px] flex flex-col items-center justify-start pt-10 sm:pt-14"
+        className="relative overflow-hidden bg-[#040E08] dark:bg-[#030710] transition-colors duration-1000 text-[#F3F5EF] px-4 sm:px-6 min-h-[640px] h-[min(calc(100svh-3.5rem),58vw)] max-h-[880px] flex flex-col items-center justify-start pt-10 sm:pt-14"
       >
         <CinematicHorizonEarth />
 
@@ -398,16 +441,16 @@ export function LandingPage() {
           <span className="relative mx-auto inline-flex items-center justify-center">
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -inset-4 rounded-full blur-xl opacity-90"
+              className="pointer-events-none absolute -inset-5 rounded-full opacity-90"
               style={{
                 background:
-                  "radial-gradient(circle, rgba(204,246,107,0.52) 0%, rgba(74,222,128,0.18) 55%, transparent 76%)",
+                  "radial-gradient(circle, rgba(204,246,107,0.42) 0%, rgba(145,235,116,0.22) 32%, rgba(74,222,128,0.08) 60%, transparent 82%)",
               }}
             />
             <EcoLensEmblem className="relative h-14 w-14 sm:h-16 sm:w-16 drop-shadow-[0_0_24px_rgba(204,246,107,0.78)]" variant="hero" />
           </span>
 
-          <h1 className="font-[var(--font-display)] text-5xl sm:text-[4.25rem] font-extrabold tracking-tight leading-none drop-shadow-[0_4px_24px_rgba(0,0,0,0.45)]">
+          <h1 className="font-[var(--font-display)] text-5xl sm:text-[4.25rem] font-extrabold tracking-tight leading-none drop-shadow-[0_4px_24px_rgba(8,11,9,0.45)]">
             <span className="text-white">ECO </span>
             <span className="text-[#A4EC68]">Lens</span>
           </h1>
@@ -465,62 +508,118 @@ export function LandingPage() {
         id="workspace-dock"
         className="border-y border-[var(--border)] bg-[var(--bg-app)] px-4 sm:px-6 py-4 text-[var(--text-primary)]"
       >
-        <div className="mx-auto max-w-7xl flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-1 text-xs text-[var(--text-secondary)]">
-              <span className="h-2 w-2 rounded-full bg-[var(--brand)] dark:bg-[#B7E47B]" />
-              <span id="landing-project-pill">
-                {savedName ? `Saved Project: ${savedName}` : "Universal Visual LCA Workspace"}
+        <div className="mx-auto max-w-7xl space-y-2.5">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-1 text-xs text-[var(--text-secondary)]">
+                <span className="h-2 w-2 rounded-full bg-[var(--brand)] dark:bg-[#B7E47B]" />
+                <span id="landing-project-pill">
+                  {savedName ? `Saved Project: ${savedName}` : "Universal Visual LCA Workspace"}
+                </span>
               </span>
-            </span>
-            <Button id="btn-try-demo" variant="secondary" size="sm" onClick={launchPrimaryBlueprint}>
-              Start Cradle-to-Gate
-            </Button>
-            <Button id="btn-new-blank" variant="secondary" size="sm" onClick={openBlankCanvas}>
-              Blank Canvas
-            </Button>
-            <Button
-              id="btn-resume-saved"
-              variant="secondary"
-              size="sm"
-              disabled={!savedName}
-              onClick={() => {
-                window.location.href = "/app.html";
-              }}
+              <Button id="btn-try-demo" variant="secondary" size="sm" onClick={launchPrimaryBlueprint}>
+                Start Cradle-to-Gate
+              </Button>
+              <Button id="btn-new-blank" variant="secondary" size="sm" onClick={openBlankCanvas}>
+                Blank Canvas
+              </Button>
+              <Button
+                id="btn-resume-saved"
+                variant="secondary"
+                size="sm"
+                disabled={!savedName}
+                onClick={() => {
+                  window.location.href = "/app.html";
+                }}
+              >
+                Resume Saved Work
+              </Button>
+            </div>
+
+            <form
+              id="landing-agent-form"
+              action="/app.html"
+              method="get"
+              onSubmit={handleAgentQuickLaunch}
+              className={`flex flex-col sm:flex-row sm:items-center gap-2 lg:flex-1 lg:max-w-[560px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-2 sm:py-1.5 shadow-[var(--shadow-sm)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--accent)] ${
+                agentFlash ? "agent-input-flash border-[var(--brand)]" : ""
+              }`}
+              aria-label="Ask LCA Agent quick launcher"
             >
-              Resume Saved Work
-            </Button>
+              <input type="hidden" name="agent" value="1" />
+              <div className="flex flex-1 min-w-0 items-center gap-1.5">
+                <Bot className="ml-1 h-4 w-4 shrink-0 text-[var(--brand)] dark:text-[#B7E47B]" />
+                <input
+                  ref={agentInputRef}
+                  id="landing-agent-input"
+                  name="prompt"
+                  type="text"
+                  value={agentQuery}
+                  onChange={(e) => setAgentQuery(e.target.value)}
+                  placeholder="Draft an LCA (e.g. EV battery)..."
+                  aria-describedby="landing-agent-hint"
+                  className="min-w-0 w-full sm:min-w-[235px] flex-1 bg-transparent px-1.5 py-1 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:outline-none"
+                />
+                {agentQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAgentQuery("");
+                      agentInputRef.current?.focus();
+                    }}
+                    aria-label="Clear prompt"
+                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                <label
+                  className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1.5 sm:px-2 sm:py-1 text-xs text-[var(--text-secondary)]"
+                  title="Build strictly from your inputs without database lookups"
+                >
+                  <input ref={agentNoDbRef} id="landing-agent-nodb" name="data_mode" value="no_database" type="checkbox" />
+                  <span>No DB</span>
+                </label>
+                <Button id="btn-landing-agent" variant="primary" size="sm" type="submit">
+                  Ask LCA Agent →
+                </Button>
+              </div>
+            </form>
           </div>
 
-          <form
-            id="landing-agent-form"
-            action="/app.html"
-            method="get"
-            onSubmit={handleAgentQuickLaunch}
-            className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1.5"
-            aria-label="Ask LCA Agent quick launcher"
-          >
-            <input type="hidden" name="agent" value="1" />
-            <Bot className="ml-1 h-4 w-4 shrink-0 text-[var(--brand)] dark:text-[#B7E47B]" />
-            <input
-              ref={agentInputRef}
-              id="landing-agent-input"
-              name="prompt"
-              type="text"
-              placeholder="Draft any LCA (e.g. EV battery, farm)..."
-              className="min-w-[190px] flex-1 bg-transparent px-2 py-1 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-            />
-            <label
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] px-2 py-1 text-xs text-[var(--text-secondary)]"
-              title="Build strictly from your inputs without database lookups"
-            >
-              <input ref={agentNoDbRef} id="landing-agent-nodb" name="data_mode" value="no_database" type="checkbox" />
-              <span>No DB</span>
-            </label>
-            <Button id="btn-landing-agent" variant="primary" size="sm" type="submit">
-              Ask LCA Agent →
-            </Button>
-          </form>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Starter prompt suggestions">
+              <span className="inline-flex items-center gap-1 text-[var(--text-muted)] mr-0.5">
+                <Sparkles className="h-3 w-3 text-[var(--brand)] dark:text-[#B7E47B]" />
+                Try:
+              </span>
+              {QUICK_PROMPTS.map((chip) => {
+                const isSelected = agentQuery === chip;
+                return (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => applyQuickPrompt(chip)}
+                    className={`whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] active:translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                      isSelected
+                        ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--text-primary)] font-semibold"
+                        : "border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {chip}
+                  </button>
+                );
+              })}
+            </div>
+            <span id="landing-agent-hint" className="hidden sm:inline-flex items-center gap-1 text-[var(--text-muted)]">
+              <kbd className="inline-flex items-center gap-0.5 rounded border border-[var(--border)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
+                Enter <CornerDownLeft className="h-2.5 w-2.5" />
+              </kbd>
+              <span>to launch</span>
+            </span>
+          </div>
         </div>
       </section>
 
@@ -544,40 +643,80 @@ export function LandingPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {(
-                [
-                  ["all", "All Structures"],
-                  ["boundary", "Cradle & Gate"],
-                  ["circular", "Circular"],
-                  ["operations", "Facility / Service"],
-                ] as Array<[StructureFilter, string]>
-              ).map(([fid, label]) => (
+              <div
+                className="flex flex-wrap items-center gap-2"
+                role="tablist"
+                aria-label="Filter starting structures"
+                onKeyDown={(e) => {
+                  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                  e.preventDefault();
+                  const curIdx = Math.max(
+                    0,
+                    STRUCTURE_FILTERS.findIndex(([id]) => id === structFilter),
+                  );
+                  const delta = e.key === "ArrowRight" ? 1 : -1;
+                  const nextIdx = (curIdx + delta + STRUCTURE_FILTERS.length) % STRUCTURE_FILTERS.length;
+                  setStructFilter(STRUCTURE_FILTERS[nextIdx][0]);
+                  const tabs = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+                  tabs[nextIdx]?.focus();
+                }}
+              >
+                {STRUCTURE_FILTERS.map(([fid, label]) => (
+                  <button
+                    key={fid}
+                    type="button"
+                    role="tab"
+                    aria-selected={structFilter === fid}
+                    tabIndex={structFilter === fid ? 0 : -1}
+                    onClick={() => setStructFilter(fid)}
+                    className={`whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] active:translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                      structFilter === fid
+                        ? "border-[var(--brand)] bg-[var(--brand)] text-[#F3F5EF] shadow-[0_4px_12px_rgba(30,117,80,0.24)]"
+                        : "border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {structFilter !== "all" && (
                 <button
-                  key={fid}
                   type="button"
-                  onClick={() => setStructFilter(fid)}
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                    structFilter === fid
-                      ? "border-[var(--brand)] bg-[var(--brand)] text-[#F3F5EF]"
-                      : "border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
-                  }`}
+                  onClick={() => setStructFilter("all")}
+                  className="inline-flex whitespace-nowrap items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                 >
-                  {label}
+                  <X className="h-3 w-3" />
+                  <span>Clear filter</span>
                 </button>
-              ))}
+              )}
               <span id="blueprint-status" className="rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-1 font-mono text-xs text-[var(--text-secondary)]">
-                {loadError ? "API error" : `${blueprints.length + 1} structures ready`}
+                {loadError
+                  ? "API error"
+                  : `Showing ${visibleBlueprints.length + (structFilter === "all" ? 1 : 0)} of ${blueprints.length + 1} structures`}
               </span>
             </div>
           </div>
 
           <div id="blueprint-grid" className="starter-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleBlueprints.length === 0 && structFilter !== "all" && (
+              <div className="sm:col-span-2 lg:col-span-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-8 text-center space-y-3">
+                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                  No starting structures match this filter.
+                </p>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Clear the active filter to browse all available lifecycle scaffolds and the blank canvas.
+                </p>
+                <Button variant="secondary" size="sm" onClick={() => setStructFilter("all")}>
+                  Clear filter
+                </Button>
+              </div>
+            )}
             {visibleBlueprints.map((bp) => {
               const status = dataStatusText(bp.data_status);
               return (
                 <article
                   key={bp.id}
-                  className="group card flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--border-strong)]"
+                  className="group card flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-sm)] transition-[transform,border-color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-canopy)] hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[0_12px_28px_rgba(30,117,80,0.14)]"
                 >
                   <div>
                     <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[#080B09]">
@@ -610,7 +749,7 @@ export function LandingPage() {
                       onClick={() => {
                         window.location.href = `/app.html?blueprint=${encodeURIComponent(bp.id)}`;
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#1E7550] px-3 py-1.5 text-xs font-semibold text-[#F3F5EF] hover:bg-[#248a5f] cursor-pointer"
+                      className="inline-flex whitespace-nowrap items-center gap-1 rounded-lg bg-[#1E7550] px-3 py-1.5 text-xs font-semibold text-[#F3F5EF] hover:bg-[#248a5f] active:translate-y-px transition-[background-color,transform] duration-[var(--motion-fast)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                     >
                       Use structure →
                     </button>
@@ -669,9 +808,12 @@ export function LandingPage() {
           </div>
 
           {loadError ? (
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-app)] p-6">
-              <strong>Could not load worked examples from API.</strong>
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">{loadError}</p>
+            <div role="alert" className="flex items-start gap-2.5 rounded-2xl border border-[var(--err)]/40 bg-[var(--err-soft)] p-6 text-[var(--text-primary)]">
+              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[var(--err)]" />
+              <div>
+                <strong>Error: Could not load worked examples from API.</strong>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">{loadError}</p>
+              </div>
             </div>
           ) : (
             <div id="template-grid" className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -680,7 +822,7 @@ export function LandingPage() {
                 return (
                   <article
                     key={tmpl.id}
-                    className="group flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg-app)] p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--border-strong)]"
+                    className="group flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg-app)] p-5 shadow-[var(--shadow-sm)] transition-[transform,border-color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-canopy)] hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[0_12px_28px_rgba(30,117,80,0.14)]"
                   >
                     <div>
                       <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[#080B09]">
@@ -699,14 +841,14 @@ export function LandingPage() {
                     </div>
                     <div className="mt-5 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
                       <span className="font-mono text-xs text-[var(--text-muted)]">
-                        FU: {tmpl.diagram?.project?.functional_unit?.amount} {tmpl.diagram?.project?.functional_unit?.unit}
+                        FU: {formatFuAmount(tmpl.diagram?.project?.functional_unit?.amount)} {tmpl.diagram?.project?.functional_unit?.unit}
                       </span>
                       <button
                         type="button"
                         onClick={() => {
                           window.location.href = `/app.html?template=${encodeURIComponent(tmpl.id)}`;
                         }}
-                        className="rounded-lg bg-[#1E7550] px-3 py-1.5 text-xs font-semibold text-[#F3F5EF] hover:bg-[#248a5f] cursor-pointer"
+                        className="whitespace-nowrap rounded-lg bg-[#1E7550] px-3 py-1.5 text-xs font-semibold text-[#F3F5EF] hover:bg-[#248a5f] active:translate-y-px transition-[background-color,transform] duration-[var(--motion-fast)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                       >
                         Explore example →
                       </button>
@@ -780,7 +922,7 @@ export function LandingPage() {
               <div className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-[var(--text-secondary)]">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
                 <span>
-                  Community desktop installers are unsigned; inspect SHA-256 checksums (`SHA256SUMS-mac.txt` / `SHA256SUMS-win.txt`) on the GitHub release before installing.
+                  Community desktop installers are unsigned; inspect SHA-256 checksums (<code className="font-mono text-[11px]">SHA256SUMS-mac.txt</code> / <code className="font-mono text-[11px]">SHA256SUMS-win.txt</code>) on the GitHub release before installing.
                 </span>
               </div>
             </div>
@@ -788,16 +930,29 @@ export function LandingPage() {
             <div className="lg:col-span-6 rounded-2xl border border-[var(--border)] bg-[var(--bg-app)] p-6 shadow-sm">
               <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
                 <h3 className="font-[var(--font-display)] text-base font-bold">Installation Steps</h3>
-                <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-0.5" role="tablist">
+                <div
+                  className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-0.5"
+                  role="tablist"
+                  aria-label="Choose desktop operating system"
+                  onKeyDown={(e) => {
+                    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                    e.preventDefault();
+                    const next = installOs === "mac" ? "win" : "mac";
+                    setInstallOs(next);
+                    const nextBtn = document.getElementById(next === "mac" ? "tab-install-mac" : "tab-install-win");
+                    nextBtn?.focus();
+                  }}
+                >
                   <button
                     id="tab-install-mac"
                     type="button"
                     role="tab"
                     aria-selected={installOs === "mac"}
                     aria-controls="install-steps-mac"
+                    tabIndex={installOs === "mac" ? 0 : -1}
                     onClick={() => setInstallOs("mac")}
-                    className={`rounded-lg px-3 py-1 text-xs font-semibold cursor-pointer ${
-                      installOs === "mac" ? "bg-[#1E7550] text-[#F3F5EF]" : "text-[var(--text-secondary)]"
+                    className={`whitespace-nowrap rounded-lg px-3 py-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                      installOs === "mac" ? "bg-[#1E7550] text-[#F3F5EF]" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                     }`}
                   >
                     macOS (.dmg)
@@ -808,9 +963,10 @@ export function LandingPage() {
                     role="tab"
                     aria-selected={installOs === "win"}
                     aria-controls="install-steps-win"
+                    tabIndex={installOs === "win" ? 0 : -1}
                     onClick={() => setInstallOs("win")}
-                    className={`rounded-lg px-3 py-1 text-xs font-semibold cursor-pointer ${
-                      installOs === "win" ? "bg-[#1E7550] text-[#F3F5EF]" : "text-[var(--text-secondary)]"
+                    className={`whitespace-nowrap rounded-lg px-3 py-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                      installOs === "win" ? "bg-[#1E7550] text-[#F3F5EF]" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                     }`}
                   >
                     Windows (.exe)
@@ -922,7 +1078,7 @@ export function LandingPage() {
               <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5">
                 <div className="text-[var(--text-muted)]">Functional Unit</div>
                 <div className="font-mono font-bold">
-                  {previewBp.diagram?.project?.functional_unit?.amount}{" "}
+                  {formatFuAmount(previewBp.diagram?.project?.functional_unit?.amount)}{" "}
                   {previewBp.diagram?.project?.functional_unit?.unit}
                 </div>
               </div>
@@ -954,7 +1110,9 @@ export function LandingPage() {
         maxWidthClass="max-w-3xl"
       >
         {glossaryErr ? (
-          <p className="text-sm text-[#fb7185]">{glossaryErr}</p>
+          <p role="alert" className="rounded-lg border border-[var(--err)]/40 bg-[var(--err-soft)] px-3 py-2 text-sm text-[var(--flow-emission)]">
+            <strong>Error:</strong> {glossaryErr}
+          </p>
         ) : glossaryTerms === null ? (
           <p className="text-sm text-[var(--text-secondary)]">Loading glossary...</p>
         ) : (
@@ -982,7 +1140,11 @@ export function LandingPage() {
       </Modal>
 
       {toastMsg && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-medium text-[var(--text-primary)] shadow-2xl">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-medium text-[var(--text-primary)] shadow-[var(--shadow-lg)]"
+        >
           {toastMsg}
         </div>
       )}

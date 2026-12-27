@@ -19,7 +19,7 @@ export function HeroWorkspacePreview() {
       initial={reduced ? false : { opacity: 0, y: 18, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.55, delay: 0.16, ease: CANOPY_EASE }}
-      className="relative rounded-2xl border border-[rgba(190,215,190,0.22)] bg-[#101A14]/90 p-4 shadow-2xl backdrop-blur-md"
+      className="relative rounded-2xl border border-[rgba(190,215,190,0.22)] bg-[#101A14]/96 p-4 shadow-[0_18px_48px_rgba(8,11,9,0.55)]"
     >
       <div className="flex items-center justify-between border-b border-white/10 pb-2.5 text-[11px] text-[#A7B2A6]">
         <div className="flex items-center gap-2">
@@ -247,11 +247,34 @@ export function ProductShowcase() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="tablist"
+            aria-label="Product showcase steps"
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+              e.preventDefault();
+              const delta = e.key === "ArrowRight" ? 1 : -1;
+              const next = (((step - 1 + delta + 4) % 4) + 1) as DemoStage;
+              setStep(next);
+              if (next === 1) setSelectedNode("feedstock");
+              if (next === 2) setSelectedNode("process");
+              if (next === 3) setSelectedNode("product");
+              if (next === 4) setSelectedNode("emissions");
+              const tabs = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+              tabs[next - 1]?.focus();
+            }}
+          >
+            <span className="font-mono text-xs text-[var(--text-muted)] mr-1">
+              0{step} / 04
+            </span>
             {([1, 2, 3, 4] as DemoStage[]).map((s) => (
               <button
                 key={s}
                 type="button"
+                role="tab"
+                aria-selected={step === s}
+                tabIndex={step === s ? 0 : -1}
                 onClick={() => {
                   setStep(s);
                   if (s === 1) setSelectedNode("feedstock");
@@ -259,7 +282,7 @@ export function ProductShowcase() {
                   if (s === 3) setSelectedNode("product");
                   if (s === 4) setSelectedNode("emissions");
                 }}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                className={`whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] active:translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   step === s
                     ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--text-primary)]"
                     : "border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -279,7 +302,7 @@ export function ProductShowcase() {
               onClick={() => {
                 setStep((cur) => (cur === 4 ? 1 : ((cur + 1) as DemoStage)));
               }}
-              className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-app)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="inline-flex whitespace-nowrap items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-app)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:translate-y-px transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               title="Advance preview step"
             >
               {step === 4 ? <RotateCcw className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}

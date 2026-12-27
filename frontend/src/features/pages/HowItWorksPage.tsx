@@ -13,7 +13,7 @@ export function HowItWorksPage() {
   const current = WORKFLOW_STAGES[stageIdx];
 
   return (
-    <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)]">
+    <div className="min-h-[100svh] bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)] overflow-x-clip">
       <PageHero
         active="how-it-works"
         eyebrow="Flow-to-Matrix Pipeline"

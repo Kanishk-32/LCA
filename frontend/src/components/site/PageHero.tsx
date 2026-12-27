@@ -39,7 +39,7 @@ export function PageHero({
         onOpenGlossary={onOpenGlossary}
       />
 
-      <div className="absolute inset-0 pointer-events-none">
+      <div className="fade-group absolute inset-0 pointer-events-none">
         <img
           src={imageSrc}
           alt={imageAlt}
@@ -48,11 +48,15 @@ export function PageHero({
           className="h-full w-full object-cover opacity-15 dark:opacity-30"
         />
         <div
-          className="absolute inset-0 bg-gradient-to-br from-[var(--bg-app)]/95 via-[var(--bg-app)]/85 to-[var(--bg-subtle)]/92"
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(135deg, color-mix(in srgb, var(--bg-app) 96%, transparent) 0%, color-mix(in srgb, var(--bg-app) 90%, transparent) 38%, color-mix(in srgb, var(--bg-app) 84%, transparent) 68%, color-mix(in srgb, var(--bg-subtle) 92%, transparent) 100%)",
+          }}
         />
       </div>
 
-      <div id="main-content" tabIndex={-1} className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 focus:outline-none">
+      <div id="main-content" tabIndex={-1} className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
         <motion.div
           initial={reduced ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}

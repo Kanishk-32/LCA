@@ -25,7 +25,7 @@ export function DesktopPage() {
   const winFilename = config?.desktop_win_filename || "EcoLens-win-x64.exe";
 
   return (
-    <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)]">
+    <div className="min-h-[100svh] bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)] overflow-x-clip">
       <PageHero
         active="resources"
         eyebrow="Standalone Desktop Runtime"

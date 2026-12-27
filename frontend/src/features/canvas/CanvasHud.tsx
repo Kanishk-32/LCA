@@ -200,7 +200,7 @@ export function CanvasHud() {
         <button
           type="button"
           onClick={() => setCollapsed(false)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-3 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] shadow-lg backdrop-blur-md hover:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)]/96 px-3 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] shadow-[var(--shadow-md)] hover:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
           title="Open Canopy Canvas Minimap"
         >
           <Compass className="h-3.5 w-3.5 text-[var(--accent)]" />
@@ -211,7 +211,7 @@ export function CanvasHud() {
   }
 
   return (
-    <div className="pointer-events-auto absolute right-3.5 bottom-3 z-[9] w-[218px] max-sm:hidden overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/92 p-2 shadow-xl backdrop-blur-md">
+    <div className="pointer-events-auto absolute right-3.5 bottom-3 z-[9] w-[218px] max-sm:hidden overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/96 p-2 shadow-[var(--shadow-md)]">
       <div className="mb-1.5 flex items-center justify-between gap-1 px-1 text-[9px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
         <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[var(--text-secondary)]">
           <Compass className="h-3 w-3 shrink-0 text-[var(--accent)]" />

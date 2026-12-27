@@ -156,7 +156,7 @@ export function SiteNav({
     : "border-b border-[var(--border)] bg-[var(--bg-surface)]/[0.98] text-[var(--text-primary)] shadow-sm transition-colors duration-300";
 
   const linkClass = (isAct: boolean) =>
-    `inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+    `inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
       isHeroOverlay
         ? isAct
           ? "text-[#B7E47B] font-semibold"
@@ -172,9 +172,17 @@ export function SiteNav({
     items: NavDropdownItem[],
     isAct: boolean,
   ) => (
-    <div className="relative">
+    <div
+      className="relative"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setOpenMenu((cur) => (cur === key ? null : cur));
+        }
+      }}
+    >
       <button
         type="button"
+        aria-haspopup="menu"
         aria-expanded={openMenu === key}
         onClick={() => setOpenMenu((cur) => (cur === key ? null : key))}
         className={linkClass(isAct)}
@@ -183,11 +191,15 @@ export function SiteNav({
         <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-150 ${openMenu === key ? "rotate-180" : ""}`} />
       </button>
       {openMenu === key && (
-        <div className="absolute left-0 top-full z-50 mt-2 w-72 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-2 text-[var(--text-primary)] shadow-2xl backdrop-blur-lg">
+        <div
+          role="menu"
+          className="absolute left-0 top-full z-50 mt-2 w-72 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-2 text-[var(--text-primary)] shadow-[var(--shadow-lg)]"
+        >
           {items.map((item) =>
             item.href ? (
               <a
                 key={item.label}
+                role="menuitem"
                 href={item.href}
                 onClick={() => setOpenMenu(null)}
                 className="block rounded-xl px-3 py-2 transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
@@ -198,6 +210,7 @@ export function SiteNav({
             ) : (
               <button
                 key={item.label}
+                role="menuitem"
                 type="button"
                 onClick={() => {
                   setOpenMenu(null);
@@ -234,31 +247,41 @@ export function SiteNav({
 
         <nav className="hidden lg:flex items-center gap-2" aria-label="Primary navigation">
           {renderDropdown("product", "Product", productItems, active === "product")}
-          <a href="/how-it-works/" className={linkClass(active === "how-it-works")}>
+          <a
+            href="/how-it-works/"
+            aria-current={active === "how-it-works" ? "page" : undefined}
+            className={linkClass(active === "how-it-works")}
+          >
             How It Works
           </a>
           {renderDropdown("solutions", "Solutions", solutionsItems, active === "solutions")}
           {renderDropdown("resources", "Resources", resourcesItems, active === "resources")}
-          <a href="/why-ecolens.html" className={linkClass(active === "why-ecolens")}>
+          <a
+            href="/why-ecolens.html"
+            aria-current={active === "why-ecolens" ? "page" : undefined}
+            className={linkClass(active === "why-ecolens")}
+          >
             Why EcoLens
           </a>
         </nav>
 
         <div className="flex items-center gap-2">
-          <ThemeToggle />
+          <ThemeToggle onDarkHeader={isHeroOverlay} />
           {onImportJson && (
-            <Button
-              id="btn-import-landing"
-              variant="secondary"
-              size="sm"
-              className={`hidden sm:inline-flex ${
-                isHeroOverlay ? "!bg-[#101A14]/85 !text-[#F3F5EF] !border-[rgba(190,215,190,0.24)]" : ""
-              }`}
-              onClick={onImportJson}
-            >
-              <Upload className="h-3.5 w-3.5" />
-              <span>Import JSON</span>
-            </Button>
+            <span className="hidden sm:inline-flex">
+              <Button
+                id="btn-import-landing"
+                variant="secondary"
+                size="sm"
+                className={
+                  isHeroOverlay ? "!bg-[#101A14]/85 !text-[#F3F5EF] !border-[rgba(190,215,190,0.24)]" : ""
+                }
+                onClick={onImportJson}
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Import JSON</span>
+              </Button>
+            </span>
           )}
           <a href="/app.html" className="hidden sm:inline-flex">
             <Button variant="lime" size="sm">

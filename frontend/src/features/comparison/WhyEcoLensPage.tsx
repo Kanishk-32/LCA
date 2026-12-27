@@ -41,8 +41,8 @@ export function WhyEcoLensPage() {
       : COMPARISON_ROWS.filter((row) => row.category === filter);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)]">
-      <SiteNav active="why-ecolens" transparentHero />
+    <div className="min-h-[100svh] bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)] overflow-x-clip">
+      <SiteNav active="why-ecolens" />
 
       <main id="main-content">
         {/* Concise Header */}
@@ -50,6 +50,8 @@ export function WhyEcoLensPage() {
           <div className="absolute inset-0 pointer-events-none">
             <img
               src="/assets/canopy-hydrology.jpg"
+              width={1280}
+              height={720}
               alt="Aerial river valley landscape"
               className="h-full w-full object-cover object-center opacity-15 dark:opacity-35"
             />
@@ -93,7 +95,7 @@ export function WhyEcoLensPage() {
               {ECOLENS_CAPABILITY_METRICS.map((m) => (
                 <div
                   key={m.label}
-                  className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/85 px-4 py-3 backdrop-blur-md"
+                  className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-4 py-3 shadow-[var(--shadow-sm)]"
                 >
                   <div className="font-[var(--font-mono)] text-2xl font-bold text-[var(--brand)] dark:text-[#B7E47B]">
                     {m.value}
@@ -112,6 +114,8 @@ export function WhyEcoLensPage() {
             <div className="lg:col-span-4 overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)]">
               <img
                 src="/assets/canopy-lab.jpg"
+                width={1280}
+                height={853}
                 alt="Environmental materials research laboratory"
                 loading="lazy"
                 className="h-56 w-full object-cover"
@@ -201,7 +205,7 @@ export function WhyEcoLensPage() {
                 <thead>
                   <tr className="border-b border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-primary)]">
                     <th className="p-3 font-bold w-40">Dimension</th>
-                    <th className="p-3 font-bold text-[var(--accent)] bg-[rgba(30,117,80,0.16)] w-56">EcoLens</th>
+                    <th className="p-3 font-bold text-[var(--brand-hover)] dark:text-[#B7E47B] bg-[rgba(30,117,80,0.14)] w-56">EcoLens</th>
                     <th className="p-3 font-semibold">openLCA 2</th>
                     <th className="p-3 font-semibold">SimaPro</th>
                     <th className="p-3 font-semibold">Sphera (LCA for Experts)</th>
@@ -224,7 +228,7 @@ export function WhyEcoLensPage() {
                           >
                             <span>{row.dimension}</span>
                             {isOpen ? (
-                              <ChevronUp className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                              <ChevronUp className="h-3.5 w-3.5 shrink-0 text-[var(--brand)] dark:text-[#B7E47B]" />
                             ) : (
                               <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
                             )}
@@ -237,7 +241,7 @@ export function WhyEcoLensPage() {
                         </td>
                         <td className="p-3 align-top font-medium text-[var(--text-primary)] bg-[rgba(30,117,80,0.09)]">
                           <div className="flex items-start gap-1.5">
-                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--brand)] dark:text-[#B7E47B]" />
                             <span>{row.ecolens}</span>
                           </div>
                         </td>

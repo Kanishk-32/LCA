@@ -13,7 +13,7 @@ export function UseCasesPage() {
   const selected = USE_CASE_DETAILS.find((u) => u.id === activeId) ?? USE_CASE_DETAILS[0];
 
   return (
-    <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)]">
+    <div className="min-h-[100svh] bg-[var(--bg-app)] text-[var(--text-primary)] font-[var(--font-sans)] overflow-x-clip">
       <PageHero
         active="solutions"
         eyebrow="Industry & Research Solutions"
