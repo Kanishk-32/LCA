@@ -2,7 +2,7 @@ function resolveApiBase() {
   const params = new URLSearchParams(window.location.search);
   const override = params.get("api") || window.localStorage.getItem("ecolens_api_base");
   if (override) return override.replace(/\/$/, "");
-  if (["3000", "5173", "5500", "5501", "8080"].includes(window.location.port)) {
+  if (["3000", "5173", "4173", "5500", "5501", "8080"].includes(window.location.port)) {
     return `${window.location.protocol}//${window.location.hostname}:8000`;
   }
   return "";

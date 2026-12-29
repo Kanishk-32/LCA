@@ -67,7 +67,8 @@ def explain_diagram(
     region: Optional[str] = None,
 ) -> ExplainResult:
     """Build matrices and return the complete A, B, C, f, s, g, h math trace."""
-    resolved = resolve_diagram_parameters(diagram)
+    expanded = expand_sub_diagrams(diagram)
+    resolved = resolve_diagram_parameters(expanded)
     matrices = build_matrices(resolved, method, region=region)
     solution = solve_lca(matrices)
 

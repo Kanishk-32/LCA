@@ -36,7 +36,7 @@ def latest_git_tag(root: Path = _ROOT) -> Optional[str]:
 
 
 def collect_versions(root: Path = _ROOT) -> dict[str, str]:
-    """Read version strings from pyproject.toml, CITATION.cff, npm manifests, api/index.py, config.py, stamp.py."""
+    """Read version strings from manifests, entrypoints, services, env example, and landing page."""
     versions: dict[str, str] = {}
 
     py_text = (root / "pyproject.toml").read_text(encoding="utf-8")
@@ -66,6 +66,22 @@ def collect_versions(root: Path = _ROOT) -> dict[str, str]:
     stamp_text = (root / "src" / "ecolens" / "provenance" / "stamp.py").read_text(encoding="utf-8")
     sm = re.search(r'return\s+"([0-9]+\.[0-9]+\.[0-9]+)"', stamp_text)
     versions["src/ecolens/provenance/stamp.py"] = sm.group(1) if sm else ""
+
+    services_text = (root / "src" / "ecolens" / "api" / "services.py").read_text(encoding="utf-8")
+    svm = re.search(r"stamp\.engine_version if stamp else '([0-9]+\.[0-9]+\.[0-9]+)'", services_text)
+    versions["src/ecolens/api/services.py"] = svm.group(1) if svm else ""
+
+    env_text = (root / ".env.example").read_text(encoding="utf-8")
+    env_dmg_m = re.search(r'EcoLens-([0-9]+\.[0-9]+\.[0-9]+)-arm64\.dmg', env_text)
+    env_win_m = re.search(r'EcoLens-([0-9]+\.[0-9]+\.[0-9]+)-win-x64\.exe', env_text)
+    versions[".env.example (dmg)"] = env_dmg_m.group(1) if env_dmg_m else ""
+    versions[".env.example (win)"] = env_win_m.group(1) if env_win_m else ""
+
+    landing_text = (root / "frontend" / "src" / "features" / "landing" / "LandingPage.tsx").read_text(encoding="utf-8")
+    lp_dmg_m = re.search(r'EcoLens-([0-9]+\.[0-9]+\.[0-9]+)-arm64\.dmg', landing_text)
+    lp_win_m = re.search(r'EcoLens-([0-9]+\.[0-9]+\.[0-9]+)-win-x64\.exe', landing_text)
+    versions["frontend/src/features/landing/LandingPage.tsx (dmg)"] = lp_dmg_m.group(1) if lp_dmg_m else ""
+    versions["frontend/src/features/landing/LandingPage.tsx (win)"] = lp_win_m.group(1) if lp_win_m else ""
 
     return versions
 

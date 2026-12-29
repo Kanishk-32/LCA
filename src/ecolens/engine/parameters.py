@@ -156,12 +156,16 @@ def run_sensitivity(
     region: Optional[str] = None,
 ) -> SensitivityResult:
     """Evaluate baseline impact and sweep each active parameter across [min_value, max_value]."""
-    from ecolens.config import default_sensitivity_steps, default_sensitivity_swing_pct
+    from ecolens.config import (
+        default_sensitivity_steps,
+        default_sensitivity_swing_pct,
+        max_sensitivity_steps,
+    )
     from ecolens.engine.contributions import run_lca
 
     if steps is None:
         steps = default_sensitivity_steps()
-    steps = max(2, min(steps, 25))
+    steps = max(2, min(steps, max_sensitivity_steps()))
     swing = default_sensitivity_swing_pct() / 100.0
     base_res = run_lca(diagram, method, all_methods, region=region)
     baseline_impact = base_res.solution.total_impact

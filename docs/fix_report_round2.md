@@ -34,9 +34,9 @@
 - Verified `make reproduce-compat` locally across both `bw2calc==2.0.2` (`numpy=1.26.4`) and `bw2calc==3.1.0` (`numpy=2.0.2`): all 17 core, MC, template, and `N=50`/`N=200` checks passed on both versions. (`bw2calc==4.2.0` requires Python `>=3.10` / `>=3.11` as configured in the CI matrix; local macOS `.venv` uses Python `3.9.6`.)
 
 ### Task 5 — Claims Register & Fact-Checked Corrections (`docs/claims_register.md`)
-- Created [`docs/claims_register.md`](claims_register.md) tracing numeric counts and capability/competitor statements across `README.md`, `frontend/src/features/comparison/comparisonData.ts`, `frontend/src/features/landing/landingData.ts`, `docs/`, and `paper/paper.md` to exact Python/code verification commands and test names.
+- Created [`docs/claims_register.md`](claims_register.md) tracing numeric counts and capability/competitor statements across `README.md`, `frontend/src/features/comparison/comparisonData.ts`, `docs/`, and `paper/paper.md` to exact Python/code verification commands and test names.
 - Corrected overstated or stale numbers in:
-  - [`frontend/src/features/landing/landingData.ts`](../frontend/src/features/landing/landingData.ts), [`frontend/src/features/pages/pagesData.ts`](../frontend/src/features/pages/pagesData.ts), and [`frontend/src/components/site/SiteNav.tsx`](../frontend/src/components/site/SiteNav.tsx) (`40,272+ Processes` → `SQLite LCI Index`).
+  - [`frontend/src/features/pages/pagesData.ts`](../frontend/src/features/pages/pagesData.ts) and [`frontend/src/components/site/SiteNav.tsx`](../frontend/src/components/site/SiteNav.tsx) (`40,272+ Processes` → `SQLite LCI Index`).
   - [`frontend/src/features/comparison/comparisonData.ts`](../frontend/src/features/comparison/comparisonData.ts) and [`frontend/src/features/comparison/WhyEcoLensPage.tsx`](../frontend/src/features/comparison/WhyEcoLensPage.tsx) (`54+` → `54`; `ISO QA Gates` → `Agent QA Gates`; `11 ISO-aligned quality checks` → `11 automated QA gates`).
   - [`docs/levels.md`](levels.md) (`54+` → `54`) and [`docs/lca_agent_spec.md`](lca_agent_spec.md) (`25,434` / `17` / `5` → `26,134` metadata records / `25` grid rows / `6` templates / unbundled local SQLite).
 - Rebuilt `public/app-dist/` (`npm --prefix frontend run typecheck && npm --prefix frontend run build`).

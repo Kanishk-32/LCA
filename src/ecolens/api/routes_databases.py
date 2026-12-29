@@ -420,7 +420,10 @@ def api_delete_custom_process(db_id: str, process_id: str) -> dict[str, Any]:
     try:
         deleted = store.delete_custom_process(db_id, process_id)
         if not deleted:
-            raise HTTPException(status_code=404, detail="Custom process store is empty.")
+            raise HTTPException(
+                status_code=404,
+                detail=f"Custom process '{process_id}' not found in '{db_id}' (custom process store is empty).",
+            )
         return {"deleted": True, "db_id": db_id, "process_id": process_id}
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -458,6 +461,8 @@ def api_download_database_url(request: DatabaseDownloadRequest) -> DatabaseInfo:
         raise HTTPException(status_code=502, detail=f"Remote server returned HTTP {exc.code}.") from exc
     except urllib.error.URLError as exc:
         raise HTTPException(status_code=502, detail=f"Failed to download remote database: {exc.reason}") from exc
+    except OSError as exc:
+        raise HTTPException(status_code=502, detail=f"Failed to download remote database: {exc}") from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

@@ -3,10 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 import re
 from typing import Iterator, Optional
-import xml.etree.ElementTree as ET
 import zipfile
 
 from ecolens.config import ecospold_db_id
+from ecolens.data_io.importers import MAX_XML_BYTES, read_zip_member_bounded, safe_xml_fromstring
 from ecolens.databases.schema import DbExchange, DbProcessDetail
 
 _PEDIGREE_RE = re.compile(r"\((\d,\d,\d,\d,\d)")
@@ -23,7 +23,7 @@ def _parse_float(raw: str | None, default: float = 0.0) -> float:
 
 def parse_ecospold1_xml(raw_xml: bytes, fallback_id: str, db_id: Optional[str] = None) -> DbProcessDetail | None:
     """Parse a single EcoSpold v1 XML dataset into DbProcessDetail."""
-    root = ET.fromstring(raw_xml)
+    root = safe_xml_fromstring(raw_xml)
     dataset = root.find(".//{*}dataset") or root
     rf = dataset.find(".//{*}referenceFunction")
     if rf is None:
@@ -124,13 +124,14 @@ def parse_ecospold1_xml(raw_xml: bytes, fallback_id: str, db_id: Optional[str] =
 
 def iter_ecospold1_zip(zip_path: Path, db_id: Optional[str] = None) -> Iterator[DbProcessDetail]:
     """Stream-parse all EcoSpold v1 XML files inside a zip archive."""
+    budget = [0]
     with zipfile.ZipFile(zip_path) as archive:
         for entry in archive.namelist():
             if not entry.endswith(".xml"):
                 continue
             stem = Path(entry).stem
             proc_id = stem[len("process_") :] if stem.startswith("process_") else stem
-            raw = archive.read(entry)
+            raw = read_zip_member_bounded(archive, entry, max_member_bytes=MAX_XML_BYTES, budget=budget)
             parsed = parse_ecospold1_xml(raw, fallback_id=proc_id, db_id=db_id)
             if parsed is not None:
                 yield parsed

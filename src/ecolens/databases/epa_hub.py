@@ -117,7 +117,9 @@ def convert_epa_hub_xlsx_to_jsonld_zip(xlsx_bytes: bytes, out_zip: Path, year: s
         section = ""
         stat_unit = ""
         for row in rows:
-            vals = [str(c or "").strip() for c in row if str(c or "").strip()]
+            vals = [str(c or "").strip() for c in row]
+            while vals and not vals[0]:
+                vals.pop(0)
             if not vals:
                 continue
 

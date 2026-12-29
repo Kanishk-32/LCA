@@ -1,15 +1,127 @@
 from __future__ import annotations
 
-from typing import Optional
+import re
+from typing import Any, Optional
 
+from ecolens import config
 from ecolens.agent import tools
 from ecolens.agent.calc import convert_agent_unit
 from ecolens.agent.schemas import AgentSession, PlaybookSpec, QaGateResult, QaSummary
 from ecolens.api.schemas import CalculateResponse
-from ecolens.data_io.library import load_background_lci
+from ecolens.data_io.library import load_background_lci, load_methods
 from ecolens.databases import DatabaseStore
 from ecolens.graph import ValidationReport
 from ecolens.models import ProjectDiagram
+from ecolens.units import UnitError, convert
+
+_CLIMATE_CATEGORY_ALIASES = {"climate change", "climate change total", "gwp", "gwp100"}
+
+
+def _normalize_category_name(value: str) -> str:
+    return re.sub(r"[\s_\-]+", " ", (value or "").strip().lower())
+
+
+def _split_band_unit(unit: str) -> Optional[tuple[str, str]]:
+    """Split a per-basis band unit such as 'kg CO2e per kg' into (numerator, denominator)."""
+    text = (unit or "").strip()
+    if not text:
+        return None
+    parts = re.split(r"\s+per\s+", text, maxsplit=1, flags=re.I)
+    if len(parts) == 2:
+        numerator, denominator = parts[0].strip(), parts[1].strip()
+    elif "/" in text:
+        numerator, denominator = (part.strip() for part in text.rsplit("/", 1))
+    else:
+        return None
+    if not numerator or not denominator:
+        return None
+    return numerator, denominator
+
+
+def _split_impact_unit(unit: str) -> tuple[str, str]:
+    """Split 'kg CO2e' into its physical unit prefix and normalized reference substance."""
+    text = (unit or "").strip()
+    if not text:
+        return "", ""
+    parts = text.split(None, 1)
+    if len(parts) == 2:
+        return parts[0], re.sub(r"\s+", "", parts[1]).lower()
+    return text, ""
+
+
+def _band_per_basis_value(
+    total_impact: float,
+    impact_unit: str,
+    fu_amount: float,
+    fu_unit: str,
+    band_unit: str,
+) -> tuple[Optional[float], str]:
+    """Convert an absolute FU-scaled impact total into the band's per-basis unit.
+
+    Returns ``(value, reason)`` where ``value`` is None when the units cannot be
+    reconciled (the caller skips and discloses the band instead of guessing).
+    """
+    split = _split_band_unit(band_unit)
+    if split is None:
+        return None, f"unrecognized band unit '{band_unit}'"
+    band_numerator, band_denominator = split
+    impact_prefix, impact_ref = _split_impact_unit(impact_unit)
+    band_prefix, band_ref = _split_impact_unit(band_numerator)
+    if not impact_prefix or not band_prefix:
+        return None, f"unrecognized unit '{impact_unit}' or '{band_numerator}'"
+    if impact_ref != band_ref:
+        return None, f"impact unit '{impact_unit}' is not comparable with '{band_numerator}'"
+    try:
+        numerator_factor = convert(1.0, impact_prefix, band_prefix)
+        fu_in_band_denominator = convert(fu_amount, fu_unit, band_denominator)
+    except UnitError as exc:
+        return None, f"unit conversion failed ({exc})"
+    if fu_in_band_denominator <= 0.0:
+        return None, f"functional-unit amount is zero in '{band_denominator}'"
+    return (
+        float(total_impact) * float(numerator_factor) / float(fu_in_band_denominator),
+        "",
+    )
+
+
+def _resolve_sanity_category(calc_res: CalculateResponse, category: str) -> Any:
+    """Find the LCIA category result matching a playbook sanity band's category."""
+    normalized = _normalize_category_name(category)
+    is_climate = normalized in _CLIMATE_CATEGORY_ALIASES
+    impacts = calc_res.result.category_impacts
+    primary_method_id = calc_res.result.solution.method_id
+    default_method_id = config.default_method_id()
+    best: Any = None
+    best_key: Optional[tuple[int, int, int, int]] = None
+    for idx, ci in enumerate(impacts):
+        ci_norm = _normalize_category_name(ci.category)
+        method_norm = _normalize_category_name(ci.method_id)
+        if normalized and normalized == method_norm:
+            rank: Optional[int] = 0
+        elif ci_norm == normalized:
+            rank = 0
+        elif is_climate and (
+            ci_norm in _CLIMATE_CATEGORY_ALIASES or "climate" in ci_norm or "gwp" in ci_norm
+        ):
+            rank = 0 if ci_norm in _CLIMATE_CATEGORY_ALIASES else 1
+        elif normalized and normalized in ci_norm:
+            rank = 2
+        elif ci_norm and ci_norm in normalized:
+            rank = 3
+        else:
+            rank = None
+        if rank is None:
+            continue
+        key = (
+            rank,
+            0 if ci.method_id == primary_method_id else 1,
+            0 if ci.method_id == default_method_id else 1,
+            idx,
+        )
+        if best_key is None or key < best_key:
+            best_key = key
+            best = ci
+    return best
 
 
 def _normalize_db_climate_unit(score: float, unit: str) -> float:
@@ -321,28 +433,150 @@ def run_qa_gates(
 
     # 8. G-SANITY (playbook sanity bands when defined)
     if calc_res is not None and playbook is not None and playbook.sanity_bands:
-        band = playbook.sanity_bands[0]
-        if "gross" in band.basis.lower():
-            fu_amt = max(1e-9, float(calc_res.result.functional_unit_amount))
-            gross_total = sum(b.impact for b in calc_res.result.contributions.by_box if b.impact > 0.0)
-            per_unit = gross_total / fu_amt
-        else:
-            per_unit = float(calc_res.result.impact_per_unit)
-        in_band = band.min <= per_unit <= band.max
-        gates.append(
-            QaGateResult(
-                id="G-SANITY",
-                status="pass" if in_band else "warn",
-                message=(
-                    f"Per-FU impact {per_unit:.4g} {band.unit} is within expected range [{band.min:g}, {band.max:g}] ({band.basis})."
-                    if in_band
-                    else f"Per-FU impact {per_unit:.4g} {band.unit} lies outside reference range [{band.min:g}, {band.max:g}]; verify inputs."
-                ),
-                details={"per_unit": per_unit, "min": band.min, "max": band.max},
+        fu_amt = max(1e-9, float(calc_res.result.functional_unit_amount))
+        fu_unit = str(calc_res.result.functional_unit_unit or "")
+        evaluated: list[dict[str, object]] = []
+        skipped: list[dict[str, str]] = []
+        failed_msgs: list[str] = []
+        for band in playbook.sanity_bands:
+            per_unit: Optional[float]
+            skip_reason = ""
+            if "gross" in band.basis.lower():
+                cat_impact = _resolve_sanity_category(calc_res, band.category)
+                if cat_impact is None:
+                    per_unit, skip_reason = None, f"no LCIA category matching '{band.category}'"
+                else:
+                    gross_total: Optional[float] = None
+                    gross_unit = ""
+                    if cat_impact.method_id == calc_res.result.solution.method_id:
+                        gross_total = sum(
+                            b.impact for b in calc_res.result.contributions.by_box if b.impact > 0.0
+                        )
+                        gross_unit = str(
+                            calc_res.result.contributions.impact_unit
+                            or calc_res.result.solution.impact_unit
+                            or ""
+                        )
+                    else:
+                        from ecolens.api.services import resolve_method_and_region
+                        from ecolens.engine import run_lca
+
+                        methods_map = load_methods()
+                        gross_method = methods_map.get(cat_impact.method_id)
+                        if gross_method is None:
+                            skip_reason = f"impact method '{cat_impact.method_id}' unavailable"
+                        else:
+                            try:
+                                scoped, _primary, _all, region, _grid = resolve_method_and_region(diagram)
+                                gross_res = run_lca(scoped, gross_method, region=region)
+                                gross_total = sum(
+                                    b.impact for b in gross_res.contributions.by_box if b.impact > 0.0
+                                )
+                                gross_unit = str(
+                                    gross_res.contributions.impact_unit or gross_method.unit or ""
+                                )
+                            except Exception as exc:
+                                skip_reason = f"could not evaluate '{band.category}' gross impact ({exc})"
+                    if skip_reason or gross_total is None:
+                        per_unit = None
+                    else:
+                        per_unit, skip_reason = _band_per_basis_value(
+                            gross_total, gross_unit, fu_amt, fu_unit, band.unit
+                        )
+            else:
+                cat_impact = _resolve_sanity_category(calc_res, band.category)
+                if cat_impact is None:
+                    per_unit, skip_reason = None, f"no LCIA category matching '{band.category}'"
+                else:
+                    per_unit, skip_reason = _band_per_basis_value(
+                        float(cat_impact.total_impact),
+                        str(cat_impact.impact_unit or ""),
+                        fu_amt,
+                        fu_unit,
+                        band.unit,
+                    )
+            if per_unit is None:
+                skipped.append(
+                    {
+                        "category": band.category,
+                        "unit": band.unit,
+                        "basis": band.basis,
+                        "reason": skip_reason or "unit mismatch",
+                    }
+                )
+                continue
+            in_band = band.min <= per_unit <= band.max
+            entry = {
+                "category": band.category,
+                "basis": band.basis,
+                "unit": band.unit,
+                "per_unit": per_unit,
+                "min": band.min,
+                "max": band.max,
+                "in_band": in_band,
+            }
+            evaluated.append(entry)
+            if not in_band:
+                failed_msgs.append(
+                    f"Impact {per_unit:.4g} {band.unit} lies outside reference range [{band.min:g}, {band.max:g}] ({band.basis}); verify inputs."
+                )
+
+        skipped_note = ""
+        if skipped:
+            skipped_note = f" Skipped {len(skipped)} band(s): " + "; ".join(
+                f"{item['category']} ({item['reason']})" for item in skipped
             )
-        )
-        if not in_band:
-            reasons.append("Result falls outside documented sanity band.")
+
+        if evaluated:
+            primary = next((e for e in evaluated if not e["in_band"]), evaluated[0])
+            details: dict[str, object] = {
+                "per_unit": primary["per_unit"],
+                "min": primary["min"],
+                "max": primary["max"],
+            }
+            if len(evaluated) > 1:
+                details["bands"] = evaluated
+            if skipped:
+                details["skipped"] = skipped
+            if failed_msgs:
+                gates.append(
+                    QaGateResult(
+                        id="G-SANITY",
+                        status="warn",
+                        message="; ".join(failed_msgs) + skipped_note,
+                        details=details,
+                    )
+                )
+                reasons.append("Result falls outside documented sanity band.")
+            elif skipped:
+                gates.append(
+                    QaGateResult(
+                        id="G-SANITY",
+                        status="warn",
+                        message=f"All {len(evaluated)} evaluated reference sanity band(s) passed.{skipped_note}",
+                        details=details,
+                    )
+                )
+                reasons.append("Some documented reference sanity bands could not be evaluated.")
+            else:
+                first = evaluated[0]
+                msg = (
+                    f"Impact {first['per_unit']:.4g} {first['unit']} is within expected range [{first['min']:g}, {first['max']:g}] ({first['basis']})."
+                    if len(evaluated) == 1
+                    else f"All {len(evaluated)} reference sanity bands passed."
+                )
+                gates.append(QaGateResult(id="G-SANITY", status="pass", message=msg, details=details))
+        else:
+            gates.append(
+                QaGateResult(
+                    id="G-SANITY",
+                    status="warn" if skipped else "na",
+                    message="No reference sanity band could be evaluated." + skipped_note,
+                    details={"skipped": skipped},
+                )
+            )
+            if skipped:
+                reasons.append("No documented reference sanity band could be evaluated.")
     else:
         gates.append(
             QaGateResult(
@@ -420,7 +654,7 @@ def run_qa_gates(
     cv_pct: Optional[float] = None
     if calc_res is not None and run_mc:
         try:
-            mc = tools.project_uncertainty(diagram, iterations=100, seed=42)
+            mc = tools.project_uncertainty(diagram, iterations=config.default_mc_iterations(), seed=42)
             cv_pct = round(float(mc.cv_pct), 2)
             gates.append(
                 QaGateResult(

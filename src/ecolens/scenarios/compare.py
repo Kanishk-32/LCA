@@ -137,13 +137,55 @@ def compare_scenarios(
     for nid in sorted(set(b_node_map) - set(a_node_map)):
         change_summary.append(f"Process removed: {b_node_map[nid]}")
 
-    b_edge_amts = {(e.source_node, e.target_node, e.flow): (e.amount, e.unit) for e in baseline.edges}
-    a_edge_amts = {(e.source_node, e.target_node, e.flow): (e.amount, e.unit) for e in alternative.edges}
-    for ek, (a_amt, a_u) in a_edge_amts.items():
-        if ek in b_edge_amts:
-            b_amt, b_u = b_edge_amts[ek]
+    b_edges_by_key: dict[tuple[str, str, str], list[tuple[Optional[str], float, str]]] = {}
+    for e in baseline.edges:
+        b_edges_by_key.setdefault((e.source_node, e.target_node, e.flow), []).append(
+            (e.id, e.amount, e.unit)
+        )
+    a_edges_by_key: dict[tuple[str, str, str], list[tuple[Optional[str], float, str]]] = {}
+    for e in alternative.edges:
+        a_edges_by_key.setdefault((e.source_node, e.target_node, e.flow), []).append(
+            (e.id, e.amount, e.unit)
+        )
+
+    for ek in dict.fromkeys([*a_edges_by_key.keys(), *b_edges_by_key.keys()]):
+        flow = ek[2]
+        b_list = b_edges_by_key.get(ek, [])
+        a_list = a_edges_by_key.get(ek, [])
+        # Match by explicit edge id first so reordered parallel edges pair accurately.
+        b_by_id: dict[str, int] = {}
+        for bi, (beid, _, _) in enumerate(b_list):
+            if beid is not None and beid not in b_by_id:
+                b_by_id[beid] = bi
+        matched_b: set[int] = set()
+        matched_a: set[int] = set()
+        for ai, (aeid, a_amt, a_u) in enumerate(a_list):
+            if aeid is not None and aeid in b_by_id:
+                bi = b_by_id.pop(aeid)
+                matched_a.add(ai)
+                matched_b.add(bi)
+                _, b_amt, b_u = b_list[bi]
+                if b_u != a_u or abs(b_amt - a_amt) > 1e-9:
+                    change_summary.append(f"Flow '{flow}': {b_amt:g} {b_u} -> {a_amt:g} {a_u}")
+        rem_b = [b_list[i] for i in range(len(b_list)) if i not in matched_b]
+        rem_a = [a_list[i] for i in range(len(a_list)) if i not in matched_a]
+        # Pair positionally only anonymous edges (no stable id). Edges with
+        # explicit ids that did not match were replaced, not edited in place.
+        b_anon = [item for item in rem_b if item[0] is None]
+        a_anon = [item for item in rem_a if item[0] is None]
+        b_named = [item for item in rem_b if item[0] is not None]
+        a_named = [item for item in rem_a if item[0] is not None]
+        for (_, b_amt, b_u), (_, a_amt, a_u) in zip(b_anon, a_anon):
             if b_u != a_u or abs(b_amt - a_amt) > 1e-9:
-                change_summary.append(f"Flow '{ek[2]}': {b_amt:g} {b_u} -> {a_amt:g} {a_u}")
+                change_summary.append(f"Flow '{flow}': {b_amt:g} {b_u} -> {a_amt:g} {a_u}")
+        for _, a_amt, a_u in a_anon[len(b_anon) :]:
+            change_summary.append(f"Flow added: '{flow}' ({a_amt:g} {a_u})")
+        for _, b_amt, b_u in b_anon[len(a_anon) :]:
+            change_summary.append(f"Flow removed: '{flow}' ({b_amt:g} {b_u})")
+        for _, a_amt, a_u in a_named:
+            change_summary.append(f"Flow added: '{flow}' ({a_amt:g} {a_u})")
+        for _, b_amt, b_u in b_named:
+            change_summary.append(f"Flow removed: '{flow}' ({b_amt:g} {b_u})")
     change_summary = change_summary[:12]
 
     base_total = base_res.solution.total_impact

@@ -129,12 +129,11 @@ def run_montecarlo(
     deterministic = base_sol.total_impact
 
     n_iter = max(min_mc_iterations(), min(iterations, max_mc_iterations()))
-    has_explicit_unc = any(e.uncertainty is not None for e in resolved.edges)
-    use_default = not has_explicit_unc
+    use_default = default_sd_pct > 0.0
     uncertain_count = sum(
         1
         for e in resolved.edges
-        if e.amount > 0.0 and (e.uncertainty is not None or (use_default and default_sd_pct > 0.0))
+        if e.amount > 0.0 and (e.uncertainty is not None or use_default)
     )
 
     rng = np.random.default_rng(seed)

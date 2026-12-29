@@ -11,7 +11,7 @@ from scripts import check_versions as cv
 def test_repo_versions_agree() -> None:
     ok, versions, msg = cv.check_versions()
     assert ok, f"Version mismatch: {msg} ({versions})"
-    assert len(versions) >= 8
+    assert len(versions) >= 13
 
 
 def test_version_check_fails_when_one_file_diverges(tmp_path: Path) -> None:
@@ -23,7 +23,10 @@ def test_version_check_fails_when_one_file_diverges(tmp_path: Path) -> None:
         "frontend/package.json",
         "src/ecolens/config.py",
         "src/ecolens/provenance/stamp.py",
+        "src/ecolens/api/services.py",
         "api/index.py",
+        ".env.example",
+        "frontend/src/features/landing/LandingPage.tsx",
     )
     root = Path(__file__).resolve().parents[1]
     for rel in files:

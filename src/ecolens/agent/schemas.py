@@ -4,7 +4,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-from ecolens.config import default_method_id, default_scope_id
+from ecolens.config import default_grid_region, default_method_id, default_scope_id
 from ecolens.models import ProjectDiagram
 
 DataMode = Literal["hybrid", "no_database"]
@@ -96,7 +96,7 @@ class PipelinePlan(BaseModel):
 
     title: str
     product_name: str
-    blueprint_id: str = "cradle_to_gate"
+    blueprint_id: str = Field(default_factory=default_scope_id)
     stages: list[PipelineStage] = Field(default_factory=list)
     approved: bool = False
     rationale: str = ""
@@ -202,7 +202,7 @@ class ArchetypeDefaults(BaseModel):
     scope: str = Field(default_factory=default_scope_id)
     method: str = Field(default_factory=default_method_id)
     headline_category: str = "climate_change"
-    grid_region: str = "global_average"
+    grid_region: str = Field(default_factory=lambda: default_grid_region() or "global_average")
 
 
 class ArchetypeSpec(BaseModel):
@@ -212,7 +212,7 @@ class ArchetypeSpec(BaseModel):
     version: int = 1
     title: str = Field(..., min_length=1)
     description: str = ""
-    blueprint_id: str = "cradle_to_gate"
+    blueprint_id: str = Field(default_factory=default_scope_id)
     triggers: list[str] = Field(default_factory=list)
     defaults: ArchetypeDefaults = Field(default_factory=ArchetypeDefaults)
     default_stages: list[PipelineStage] = Field(default_factory=list)
@@ -262,7 +262,7 @@ class BoundaryDraft(BaseModel):
     """System boundary and calculation configuration."""
 
     scope: str = Field(default_factory=default_scope_id)
-    region: str = "global_average"
+    region: str = Field(default_factory=lambda: default_grid_region() or "global_average")
     method: str = Field(default_factory=default_method_id)
     headline_category: str = "climate_change"
 

@@ -416,3 +416,135 @@ def test_ready_fails_when_templates_cannot_load(client: TestClient, monkeypatch)
     response = client.get("/api/ready")
     assert response.status_code == 503
     assert response.json()["checks"]["templates"] is False
+
+
+# --- Audit regressions: B11-B14, B16-B17 ------------------------------------
+
+
+def test_b11_warning_codes_distinguish_engine_warning_types() -> None:
+    from ecolens.api.services import _warning_code_for_message
+
+    assert (
+        _warning_code_for_message(
+            "1 non-zero emission flow(s) have a 0.0 characterization factor in 'M': co2."
+        )
+        == "explicit_zero_cf"
+    )
+    assert (
+        _warning_code_for_message(
+            "1 non-zero emission flow(s) have no characterization factor in 'M' and scored 0: pm."
+        )
+        == "zero_scored_factors"
+    )
+    assert (
+        _warning_code_for_message(
+            "Contribution reconciliation mismatch: sum(by_box)=1 vs total=2 (delta=1)."
+        )
+        == "reconciliation_mismatch"
+    )
+    assert (
+        _warning_code_for_message(
+            "1 step(s) solved with 0 scaling factor (inactive or disconnected from functional unit): X."
+        )
+        == "zero_scaling_factor"
+    )
+    assert _warning_code_for_message("Something unexpected") == "calculation_warning"
+
+
+def test_b12_agent_suggest_reuses_db_store_and_logs_errors(client: TestClient, monkeypatch, caplog) -> None:
+    created = 0
+
+    class _FakeStore:
+        def __init__(self) -> None:
+            nonlocal created
+            created += 1
+
+    monkeypatch.setattr("ecolens.api.routes_agent.DatabaseStore", _FakeStore)
+    monkeypatch.setattr("ecolens.api.routes_agent.rank_db_candidates", lambda *a, **kw: [])
+    resp = client.post("/api/agent/suggest", json={"prompt": "1 kg custom widget", "data_mode": "hybrid"})
+    assert resp.status_code == 200
+    assert created == 1
+
+    def _fail(*_a, **_kw):
+        raise RuntimeError("sqlite busy")
+
+    monkeypatch.setattr("ecolens.api.routes_agent.rank_db_candidates", _fail)
+    with caplog.at_level(logging.WARNING, logger="ecolens.api.routes_agent"):
+        resp2 = client.post("/api/agent/suggest", json={"prompt": "1 kg custom widget", "data_mode": "hybrid"})
+    assert resp2.status_code == 200
+    assert resp2.json()["db_matches"] == []
+    assert any("sqlite busy" in r.message for r in caplog.records)
+
+
+def test_b13_delete_custom_process_reports_ids_when_store_returns_false(client: TestClient, monkeypatch) -> None:
+    monkeypatch.delenv("ECOLENS_HOSTED_MODE", raising=False)
+
+    class _EmptyStore:
+        def delete_custom_process(self, _db_id: str, _process_id: str) -> bool:
+            return False
+
+    monkeypatch.setattr("ecolens.api.routes_databases._get_db_store", lambda: _EmptyStore())
+    resp = client.delete("/api/databases/processes/my_db/proc_42")
+    assert resp.status_code == 404
+    detail = resp.json()["detail"]
+    assert "proc_42" in detail
+    assert "my_db" in detail
+
+
+def test_b14_dockerfile_does_not_trust_all_forwarded_ips() -> None:
+    from pathlib import Path
+
+    dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8")
+    assert "--forwarded-allow-ips='*'" not in dockerfile
+    assert 'FORWARDED_ALLOW_IPS:-127.0.0.1' in dockerfile
+
+
+def test_b16_rate_limiter_prunes_stale_keys(monkeypatch) -> None:
+    now = [100.0]
+    monkeypatch.setattr("ecolens.api.limits.time.monotonic", lambda: now[0])
+    limiter = InMemoryRateLimiter()
+    assert limiter.hit("stale-client", limit=5, window_seconds=10.0)[0] is True
+    assert "stale-client" in limiter._events
+    now[0] += 65.0
+    assert limiter.hit("fresh-client", limit=5, window_seconds=10.0)[0] is True
+    assert "stale-client" not in limiter._events
+    assert "fresh-client" in limiter._events
+
+
+def test_b17_entrypoints_respect_host_port_and_reload_env(monkeypatch) -> None:
+    import ecolens.__main__ as pkg_main
+
+    captured: list[dict] = []
+
+    def _fake_run(app_str: str, **kwargs) -> None:
+        captured.append({"app": app_str, **kwargs})
+
+    monkeypatch.setattr("uvicorn.run", _fake_run)
+    monkeypatch.setenv("HOST", "0.0.0.0")
+    monkeypatch.setenv("PORT", "9123")
+    monkeypatch.delenv("RELOAD", raising=False)
+    pkg_main.main()
+    assert captured[-1]["host"] == "0.0.0.0"
+    assert captured[-1]["port"] == 9123
+    assert captured[-1]["reload"] is False
+
+    monkeypatch.setenv("RELOAD", "1")
+    pkg_main.main()
+    assert captured[-1]["reload"] is True
+
+    # api/index.py entrypoint must honor the same HOST/PORT/RELOAD environment.
+    import runpy
+    from pathlib import Path
+
+    index_path = Path(__file__).resolve().parents[1] / "api" / "index.py"
+    monkeypatch.setenv("HOST", "127.0.0.2")
+    monkeypatch.setenv("PORT", "9456")
+    monkeypatch.delenv("RELOAD", raising=False)
+    runpy.run_path(str(index_path), run_name="__main__")
+    assert captured[-1]["host"] == "127.0.0.2"
+    assert captured[-1]["port"] == 9456
+    assert captured[-1]["reload"] is False
+
+    monkeypatch.setenv("RELOAD", "true")
+    runpy.run_path(str(index_path), run_name="__main__")
+    assert captured[-1]["reload"] is True

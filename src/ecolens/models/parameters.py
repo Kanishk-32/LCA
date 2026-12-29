@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from ecolens.config import default_uncertainty_sd_pct
+from ecolens.models.dqi import DataQualityScore
 
 DistributionKind = Literal["normal", "lognormal", "uniform", "triangular"]
 
@@ -18,6 +19,18 @@ class ParameterDef(BaseModel):
     min_value: Optional[float] = None
     max_value: Optional[float] = None
     description: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _check_bounds(self) -> ParameterDef:
+        if (
+            self.min_value is not None
+            and self.max_value is not None
+            and self.min_value > self.max_value
+        ):
+            raise ValueError(
+                f"min_value ({self.min_value}) must be <= max_value ({self.max_value})."
+            )
+        return self
 
 
 class EdgeUncertainty(BaseModel):
@@ -35,3 +48,16 @@ class EdgeUncertainty(BaseModel):
     )
     min_amount: Optional[float] = Field(default=None, ge=0.0)
     max_amount: Optional[float] = Field(default=None, ge=0.0)
+    dqi: Optional[DataQualityScore] = None
+
+    @model_validator(mode="after")
+    def _check_bounds(self) -> EdgeUncertainty:
+        if (
+            self.min_amount is not None
+            and self.max_amount is not None
+            and self.min_amount > self.max_amount
+        ):
+            raise ValueError(
+                f"min_amount ({self.min_amount}) must be <= max_amount ({self.max_amount})."
+            )
+        return self

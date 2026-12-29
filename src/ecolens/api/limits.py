@@ -31,18 +31,49 @@ class RateLimiter(Protocol):
 class InMemoryRateLimiter:
     """Sliding-window counter held in this process (per-instance limits)."""
 
+    _PRUNE_INTERVAL_SECONDS = 60.0
+    _PRUNE_KEY_THRESHOLD = 1024
+    _PRUNE_MIN_INTERVAL_SECONDS = 1.0
+
     def __init__(self) -> None:
         self._events: dict[str, deque[float]] = {}
+        self._windows: dict[str, float] = {}
+        self._last_prune: float = time.monotonic()
         self._lock = threading.Lock()
+
+    def _prune_locked(self, now: float) -> None:
+        stale = [
+            key
+            for key, events in self._events.items()
+            if not events or events[-1] <= now - self._windows.get(key, 0.0)
+        ]
+        for key in stale:
+            self._events.pop(key, None)
+            self._windows.pop(key, None)
+        self._last_prune = now
 
     def hit(self, key: str, *, limit: int, window_seconds: float) -> tuple[bool, float]:
         now = time.monotonic()
         cutoff = now - window_seconds
         with self._lock:
-            events = self._events.setdefault(key, deque())
+            since_last_prune = now - self._last_prune
+            if since_last_prune >= self._PRUNE_INTERVAL_SECONDS or (
+                len(self._events) >= self._PRUNE_KEY_THRESHOLD
+                and since_last_prune >= self._PRUNE_MIN_INTERVAL_SECONDS
+            ):
+                self._prune_locked(now)
+            self._windows[key] = max(self._windows.get(key, 0.0), window_seconds)
+            events = self._events.get(key)
+            if events is None:
+                events = deque()
+                self._events[key] = events
             while events and events[0] <= cutoff:
                 events.popleft()
             if len(events) >= limit:
+                if not events:
+                    self._events.pop(key, None)
+                    self._windows.pop(key, None)
+                    return False, max(0.0, window_seconds)
                 return False, max(0.0, window_seconds - (now - events[0]))
             events.append(now)
             return True, 0.0
@@ -50,6 +81,8 @@ class InMemoryRateLimiter:
     def reset(self) -> None:
         with self._lock:
             self._events.clear()
+            self._windows.clear()
+            self._last_prune = time.monotonic()
 
 
 @runtime_checkable

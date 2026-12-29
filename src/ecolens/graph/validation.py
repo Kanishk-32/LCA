@@ -310,32 +310,46 @@ def _check_functional_unit(parsed: ParsedGraph, issues: list[ValidationIssue]) -
 
 
 def _find_cycles(parsed: ParsedGraph) -> list[list[str]]:
-    tech_ids = {node.id for node in parsed.technosphere_nodes}
-    adjacency: dict[str, list[str]] = {nid: [] for nid in tech_ids}
+    tech_order = [node.id for node in parsed.technosphere_nodes]
+    tech_ids = set(tech_order)
+    adjacency: dict[str, list[str]] = {nid: [] for nid in tech_order}
     for edge in parsed.technosphere_edges:
         if edge.source_node in tech_ids and edge.target_node in tech_ids:
             adjacency[edge.source_node].append(edge.target_node)
 
     state: dict[str, int] = {}  # 0/absent=unvisited, 1=visiting, 2=done
-    stack: list[str] = []
+    path: list[str] = []
+    path_pos: dict[str, int] = {}
     cycles: list[list[str]] = []
 
-    def dfs(node_id: str) -> None:
-        state[node_id] = 1
-        stack.append(node_id)
-        for nxt in adjacency.get(node_id, []):
-            nxt_state = state.get(nxt, 0)
-            if nxt_state == 1:
-                idx = stack.index(nxt)
-                cycles.append(stack[idx:] + [nxt])
-            elif nxt_state == 0:
-                dfs(nxt)
-        stack.pop()
-        state[node_id] = 2
+    for start_id in tech_order:
+        if state.get(start_id, 0) != 0:
+            continue
+        state[start_id] = 1
+        path_pos[start_id] = 0
+        path.append(start_id)
+        frames: list[tuple[str, int]] = [(start_id, 0)]
 
-    for nid in tech_ids:
-        if state.get(nid, 0) == 0:
-            dfs(nid)
+        while frames:
+            node_id, next_idx = frames[-1]
+            neighbors = adjacency.get(node_id, [])
+            if next_idx < len(neighbors):
+                frames[-1] = (node_id, next_idx + 1)
+                nxt = neighbors[next_idx]
+                nxt_state = state.get(nxt, 0)
+                if nxt_state == 1:
+                    idx = path_pos[nxt]
+                    cycles.append([*path[idx:], nxt])
+                elif nxt_state == 0:
+                    state[nxt] = 1
+                    path_pos[nxt] = len(path)
+                    path.append(nxt)
+                    frames.append((nxt, 0))
+            else:
+                frames.pop()
+                popped = path.pop()
+                path_pos.pop(popped, None)
+                state[popped] = 2
 
     return cycles
 

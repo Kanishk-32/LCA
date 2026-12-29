@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Iterator
 import xml.etree.ElementTree as ET
 import zipfile
 
+from ecolens.data_io.importers import safe_read_zip_xml
 from ecolens.databases.schema import DbExchange, DbProcessDetail
+
+logger = logging.getLogger(__name__)
 
 _NS = {
     "p": "http://lca.jrc.it/ILCD/Process",
@@ -61,6 +65,7 @@ def _text(root: ET.Element, *path_tags: str) -> str:
 
 def iter_ilcd_processes(zip_path: Path, db_id: str) -> Iterator[DbProcessDetail]:
     """Stream unit processes from a standard ILCD XML .zip archive."""
+    budget = [0]
     with zipfile.ZipFile(zip_path) as zf:
         names = zf.namelist()
         unit_by_olca_id: dict[str, str] = {}
@@ -73,8 +78,9 @@ def iter_ilcd_processes(zip_path: Path, db_id: str) -> Iterator[DbProcessDetail]
             if "unitgroups/" not in name or not name.endswith(".xml"):
                 continue
             try:
-                root = ET.fromstring(zf.read(name))
-            except Exception:
+                root = safe_read_zip_xml(zf, name, budget=budget)
+            except (ET.ParseError, KeyError) as exc:
+                logger.warning("Skipping malformed ILCD unitgroup '%s': %s", name, exc)
                 continue
             ug_id = _text(root, "unitGroupInformation", "dataSetInformation", "UUID") or Path(name).stem.split("_")[0]
             ref_internal_id = _text(root, "unitGroupInformation", "quantitativeReference", "referenceToReferenceUnit")
@@ -93,8 +99,9 @@ def iter_ilcd_processes(zip_path: Path, db_id: str) -> Iterator[DbProcessDetail]
             if "flowproperties/" not in name or not name.endswith(".xml"):
                 continue
             try:
-                root = ET.fromstring(zf.read(name))
-            except Exception:
+                root = safe_read_zip_xml(zf, name, budget=budget)
+            except (ET.ParseError, KeyError) as exc:
+                logger.warning("Skipping malformed ILCD flowproperty '%s': %s", name, exc)
                 continue
             prop_id = _text(root, "flowPropertiesInformation", "dataSetInformation", "UUID") or Path(name).stem.split("_")[0]
             for el in root.iter():
@@ -109,8 +116,9 @@ def iter_ilcd_processes(zip_path: Path, db_id: str) -> Iterator[DbProcessDetail]
             if "flows/" not in name or not name.endswith(".xml"):
                 continue
             try:
-                root = ET.fromstring(zf.read(name))
-            except Exception:
+                root = safe_read_zip_xml(zf, name, budget=budget)
+            except (ET.ParseError, KeyError) as exc:
+                logger.warning("Skipping malformed ILCD flow '%s': %s", name, exc)
                 continue
             fid = _text(root, "flowInformation", "dataSetInformation", "UUID") or Path(name).stem.split("_")[0]
             flow_type = _text(root, "modellingAndValidation", "LCIMethod", "typeOfDataSet").lower()
@@ -140,8 +148,9 @@ def iter_ilcd_processes(zip_path: Path, db_id: str) -> Iterator[DbProcessDetail]
             if "processes/" not in name or not name.endswith(".xml"):
                 continue
             try:
-                root = ET.fromstring(zf.read(name))
-            except Exception:
+                root = safe_read_zip_xml(zf, name, budget=budget)
+            except (ET.ParseError, KeyError) as exc:
+                logger.warning("Skipping malformed ILCD process '%s': %s", name, exc)
                 continue
             proc_id = _text(root, "processInformation", "dataSetInformation", "UUID") or Path(name).stem.split("_")[0]
             proc_name = _text(root, "processInformation", "dataSetInformation", "name", "baseName")

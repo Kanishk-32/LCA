@@ -23,14 +23,16 @@ The upstream data is not redistributed here: point the CLI at a local clone.
 from __future__ import annotations
 
 import json
+import math
 import re
 import uuid
-import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 from typing import Iterable, Optional
 
 from pydantic import BaseModel, Field
+
+from ecolens.data_io.importers import parse_locale_float, safe_read_zip_xml
 
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _JSONLD_CONTEXT = "https://greendelta.github.io/olca-schema/json-ld/context.jsonld"
@@ -86,19 +88,19 @@ def _column_index(reference: str) -> int:
     return index - 1
 
 
-def _shared_strings(archive: zipfile.ZipFile) -> list[str]:
+def _shared_strings(archive: zipfile.ZipFile, budget: list[int]) -> list[str]:
     if "xl/sharedStrings.xml" not in archive.namelist():
         return []
-    root = ET.fromstring(archive.read("xl/sharedStrings.xml"))
+    root = safe_read_zip_xml(archive, "xl/sharedStrings.xml", budget=budget)
     return [
-        "".join(node.text or "" for node in item.iter() if node.tag.endswith("}t"))
+        "".join(node.text or "" for node in item.iter() if node.tag.endswith("}t") or node.tag == "t")
         for item in root
     ]
 
 
-def _sheet_paths(archive: zipfile.ZipFile) -> list[tuple[str, str]]:
-    wb_root = ET.fromstring(archive.read("xl/workbook.xml"))
-    rel_root = ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
+def _sheet_paths(archive: zipfile.ZipFile, budget: list[int]) -> list[tuple[str, str]]:
+    wb_root = safe_read_zip_xml(archive, "xl/workbook.xml", budget=budget)
+    rel_root = safe_read_zip_xml(archive, "xl/_rels/workbook.xml.rels", budget=budget)
     targets = {
         rel.attrib["Id"]: rel.attrib["Target"]
         for rel in rel_root
@@ -128,8 +130,8 @@ def _sheet_paths(archive: zipfile.ZipFile) -> list[tuple[str, str]]:
     return sheets
 
 
-def _rows(archive: zipfile.ZipFile, path: str, shared: list[str]) -> list[dict[int, str]]:
-    root = ET.fromstring(archive.read(path))
+def _rows(archive: zipfile.ZipFile, path: str, shared: list[str], budget: list[int]) -> list[dict[int, str]]:
+    root = safe_read_zip_xml(archive, path, budget=budget)
     rows: list[dict[int, str]] = []
     for row in root.iter():
         if not (row.tag.endswith("}row") or row.tag == "row"):
@@ -168,13 +170,14 @@ def _rows(archive: zipfile.ZipFile, path: str, shared: list[str]) -> list[dict[i
 
 
 def _parse_amount(raw: str) -> Optional[float]:
-    text = (raw or "").strip().replace(",", "")
+    text = (raw or "").strip()
     if not text:
         return None
     try:
-        return float(text)
+        value = parse_locale_float(text)
     except ValueError:
         return None
+    return value if math.isfinite(value) else None
 
 
 def _flow_from_row(row: dict[int, str]) -> Optional[InventoryFlow]:
@@ -263,13 +266,14 @@ def read_workbook(path: Path) -> list[InventoryProcess]:
     if path.suffix.lower() not in {".xlsx", ".xlsm"}:
         raise WorkbookError(f"Unsupported workbook '{path.name}'. Use .xlsx or .xlsm.")
     category = path.stem.replace("_", " ")
+    budget = [0]
     with zipfile.ZipFile(path) as archive:
-        shared = _shared_strings(archive)
+        shared = _shared_strings(archive, budget)
         processes: list[InventoryProcess] = []
-        for sheet_name, sheet_path in _sheet_paths(archive):
+        for sheet_name, sheet_path in _sheet_paths(archive, budget):
             process = _process_from_sheet(
                 sheet_name,
-                _rows(archive, sheet_path, shared),
+                _rows(archive, sheet_path, shared, budget),
                 workbook_name=path.name,
                 category=category,
             )

@@ -117,6 +117,8 @@ if _PUBLIC_DIR.exists():
 if __name__ == "__main__":
     import uvicorn
 
+    host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8000"))
+    reload_enabled = os.environ.get("RELOAD", "").strip().lower() in {"1", "true", "yes", "on"}
     root_dir = str(Path(__file__).resolve().parent.parent)
-    uvicorn.run("api.index:app", host="127.0.0.1", port=port, reload=True, app_dir=root_dir)
+    uvicorn.run("api.index:app", host=host, port=port, reload=reload_enabled, app_dir=root_dir)

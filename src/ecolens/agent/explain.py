@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from ecolens.agent.bom import load_sector_priors
+from ecolens.config import default_method_id, default_scope_id
 from ecolens.agent.loader import load_agent_strings
 from ecolens.agent.schemas import AgentSession, ArchetypeSpec, PlaybookSpec, QaSummary
 from ecolens.api.schemas import CalculateResponse
@@ -98,6 +99,7 @@ def explain_calculation(
                 "label": c.label,
                 "impact": round(float(c.impact), 4),
                 "share_pct": round(float(c.share_pct), 1),
+                "unit": res.climate_scopes.impact_unit or unit,
             }
             for c in res.climate_scopes.categories
         ]
@@ -164,10 +166,11 @@ def explain_calculation(
         what_ifs.append(
             f"Primary hotspot lever: '{top['node_name']}' drives {top['share_pct']}% ({top['impact']:,.4g} {unit}) of total impact — prioritizing reduction or cleaner inputs here has the highest leverage."
         )
-    scope2 = next((s for s in scopes if "2" in s["scope"]), None)
+    scope2 = next((s for s in scopes if s["scope"] == "scope_2"), None)
+    scope_unit = (res.climate_scopes.impact_unit if res.climate_scopes else "") or unit
     if scope2 and scope2["share_pct"] >= 15.0 and diagram.project.grid_region != "renewable":
         what_ifs.append(
-            f"Electricity grid lever: Scope 2 energy contributes {scope2['share_pct']}% ({scope2['impact']:,.4g} {unit}) under '{diagram.project.grid_region}' — switching to a renewable/low-carbon grid cuts electricity emissions sharply."
+            f"Electricity grid lever: Scope 2 energy contributes {scope2['share_pct']}% ({scope2['impact']:,.4g} {scope_unit}) under '{diagram.project.grid_region}' — switching to a renewable/low-carbon grid cuts electricity emissions sharply."
         )
     if playbook and playbook.advice:
         what_ifs.extend(playbook.advice[:2])
@@ -190,9 +193,9 @@ def explain_calculation(
         f"({per_unit:,.4g} {unit} per {fu.unit}; Grade {qa.grade}). {mode_note}"
     )
 
-    scope_label = (diagram.project.scope or "cradle_to_gate").replace("_", "-")
+    scope_label = (diagram.project.scope or default_scope_id()).replace("_", "-")
     grid_label = diagram.project.grid_region or "default"
-    method_label = diagram.project.method or "gwp100_ar6"
+    method_label = diagram.project.method or default_method_id()
     detailed_points: list[str] = [
         f"Scope & Method: {scope_label} boundary | Grid: {grid_label} | Primary method: {method_label} | Site-specific share: {res.site_specific_share_pct:.1f}%",
     ]
@@ -200,7 +203,7 @@ def explain_calculation(
         top3_str = "; ".join(f"{h['node_name']} ({h['impact']:,.4g} {unit}, {h['share_pct']}%)" for h in hotspots[:3])
         detailed_points.append(f"Top Hotspots: {top3_str}")
     if scopes:
-        scope_str = " | ".join(f"{s['label']}: {s['impact']:,.4g} {unit} ({s['share_pct']}%)" for s in scopes if s["impact"] != 0)
+        scope_str = " | ".join(f"{s['label']}: {s['impact']:,.4g} {scope_unit} ({s['share_pct']}%)" for s in scopes if s["impact"] != 0)
         if scope_str:
             detailed_points.append(f"GHG Scopes: {scope_str}")
     if uncertainty:

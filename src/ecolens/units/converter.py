@@ -174,10 +174,12 @@ def convert_gas_volume(
     base = convert(amount, from_unit, "m3")
     state_factor = (temperature_c + 273.15) / NORMAL_TEMPERATURE_K * NORMAL_PRESSURE_PA / pressure_pa
     if is_normal_volume(from_unit) and not is_normal_volume(to_unit):
-        return base * state_factor
-    if is_normal_volume(to_unit) and not is_normal_volume(from_unit):
-        return base / state_factor
-    return base
+        volume_m3 = base * state_factor
+    elif is_normal_volume(to_unit) and not is_normal_volume(from_unit):
+        volume_m3 = base / state_factor
+    else:
+        volume_m3 = base
+    return convert(volume_m3, "m3", to_unit)
 
 
 def convert(amount: float, from_unit: str, to_unit: str) -> float:

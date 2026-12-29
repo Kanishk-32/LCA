@@ -4,8 +4,9 @@ import io
 import json
 from pathlib import Path
 import re
-import xml.etree.ElementTree as ET
 import zipfile
+
+from ecolens.data_io.importers import safe_read_zip_xml
 
 _UOM_MAP = {
     "tonnes": "t",
@@ -42,10 +43,11 @@ def _col_index(ref: str) -> int:
 
 
 def _read_sheet_rows(xlsx_bytes: bytes, sheet_index: int = 1) -> list[list[str]]:
+    budget = [0]
     with zipfile.ZipFile(io.BytesIO(xlsx_bytes)) as zf:
         shared: list[str] = []
         if "xl/sharedStrings.xml" in zf.namelist():
-            ss_xml = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+            ss_xml = safe_read_zip_xml(zf, "xl/sharedStrings.xml", budget=budget)
             for si in ss_xml:
                 shared.append("".join(t.text or "" for t in si.iter() if t.tag.endswith("}t") or t.tag == "t"))
         sheet_files = sorted(
@@ -54,7 +56,7 @@ def _read_sheet_rows(xlsx_bytes: bytes, sheet_index: int = 1) -> list[list[str]]
         if not sheet_files:
             return []
         target = sheet_files[min(sheet_index, len(sheet_files) - 1)]
-        s_xml = ET.fromstring(zf.read(target))
+        s_xml = safe_read_zip_xml(zf, target, budget=budget)
         rows: list[list[str]] = []
         for r_el in s_xml.iter():
             if not r_el.tag.endswith("}row"):
@@ -71,8 +73,9 @@ def _read_sheet_rows(xlsx_bytes: bytes, sheet_index: int = 1) -> list[list[str]]
                         else ""
                     )
                 elif t == "s":
-                    idx = int(v_el.text)
-                    val = shared[idx] if idx < len(shared) else ""
+                    raw_idx = v_el.text.strip()
+                    idx = int(raw_idx) if raw_idx.isdigit() else -1
+                    val = shared[idx] if 0 <= idx < len(shared) else ""
                 else:
                     val = v_el.text
                 rd[_col_index(c_el.attrib.get("r", "A1"))] = val

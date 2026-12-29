@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -318,6 +318,55 @@ def _build_demand_vector(
     return f
 
 
+def _downstream_components(
+    node_order: list[str],
+    share_map: dict[str, dict[str, float]],
+) -> list[list[str]]:
+    """Return strongly connected components in topological (source-first) order."""
+    visited: set[str] = set()
+    finish_order: list[str] = []
+    for root in node_order:
+        if root in visited:
+            continue
+        visited.add(root)
+        stack: list[tuple[str, list[str], int]] = [(root, list(share_map.get(root, {})), 0)]
+        while stack:
+            node_id, neighbors, idx = stack[-1]
+            if idx < len(neighbors):
+                stack[-1] = (node_id, neighbors, idx + 1)
+                nxt = neighbors[idx]
+                if nxt not in visited:
+                    visited.add(nxt)
+                    stack.append((nxt, list(share_map.get(nxt, {})), 0))
+            else:
+                stack.pop()
+                finish_order.append(node_id)
+
+    reverse: dict[str, list[str]] = {nid: [] for nid in node_order}
+    for src, targets in share_map.items():
+        for dst in targets:
+            reverse.setdefault(dst, []).append(src)
+
+    component_of: dict[str, int] = {}
+    components: list[list[str]] = []
+    for root in reversed(finish_order):
+        if root in component_of:
+            continue
+        cid = len(components)
+        component: list[str] = []
+        component_of[root] = cid
+        dfs_stack = [root]
+        while dfs_stack:
+            cur = dfs_stack.pop()
+            component.append(cur)
+            for prev in reverse.get(cur, ()):
+                if prev not in component_of:
+                    component_of[prev] = cid
+                    dfs_stack.append(prev)
+        components.append(component)
+    return components
+
+
 def _add_downstream_demand(
     parsed: ParsedGraph,
     node_index: dict[str, int],
@@ -328,40 +377,120 @@ def _add_downstream_demand(
     unit: str,
     waste_edge_ids: set[int],
 ) -> None:
-    """Propagate functional-unit demand to terminal downstream use/grave steps."""
-    visited: set[str] = set()
-    queue: list[tuple[str, float, str]] = [(start_node_id, amount, unit)]
+    """Propagate functional-unit demand to terminal downstream use/grave steps.
 
-    while queue:
-        cur_id, cur_amt, cur_unit = queue.pop(0)
-        if cur_id in visited:
-            continue
-        visited.add(cur_id)
-
-        # Follow non-waste downstream technosphere flows (e.g. product -> use_phase).
-        # Waste-treatment edges out of use_phase are already linked via A[grave, use_phase].
+    Demand balances (d = inflow from the functional unit and from upstream
+    downstream nodes) are solved in topological order over the condensation of
+    the reachable downstream subgraph. Acyclic regions propagate directly;
+    feedback loops (e.g. a reuse loop returning material to an earlier step) are
+    solved as a linear system so every path and recycle flow contributes its
+    full demand. A closed loop with no exit has no finite demand balance and is
+    rejected with MatrixBuildError.
+    """
+    # Follow non-waste downstream technosphere flows (e.g. product -> use_phase).
+    # Waste-treatment edges out of use_phase are already linked via A[grave, use_phase].
+    reachable_order: list[str] = [start_node_id]
+    seen: set[str] = {start_node_id}
+    outgoing_map: dict[str, list[Edge]] = {}
+    bfs: deque[str] = deque([start_node_id])
+    while bfs:
+        cur_id = bfs.popleft()
         outgoing_tech = [
             e
             for e in parsed.technosphere_outputs_of(cur_id)
             if e.target_node in node_index and id(e) not in waste_edge_ids
         ]
-        if not outgoing_tech:
-            if cur_id != start_node_id and cur_id in node_index:
-                idx = node_index[cur_id]
-                try:
-                    f[idx] += convert(cur_amt, cur_unit, process_units[idx])
-                except UnitError as exc:
-                    raise MatrixBuildError(f"Downstream demand error: {exc}") from exc
-            continue
-
-        total_out = sum(
-            _convert_edge_amount(e, cur_unit, f"Downstream flow '{e.flow}'")
-            for e in outgoing_tech
-        )
+        outgoing_map[cur_id] = outgoing_tech
         for edge in outgoing_tech:
-            edge_amt = _convert_edge_amount(edge, cur_unit, f"Downstream flow '{edge.flow}'")
-            share = (edge_amt / total_out) * cur_amt if total_out > 0 else cur_amt / len(outgoing_tech)
-            queue.append((edge.target_node, share, cur_unit))
+            if edge.target_node not in seen:
+                seen.add(edge.target_node)
+                reachable_order.append(edge.target_node)
+                bfs.append(edge.target_node)
+
+    if not outgoing_map[start_node_id]:
+        return
+
+    # Normalized fraction of a node's demand sent to each downstream target.
+    share_map: dict[str, dict[str, float]] = {}
+    for node_id, outgoing_tech in outgoing_map.items():
+        if not outgoing_tech:
+            continue
+        edge_amts = [
+            _convert_edge_amount(e, unit, f"Downstream flow '{e.flow}'")
+            for e in outgoing_tech
+        ]
+        total_out = sum(edge_amts)
+        weights = (
+            [amt / total_out for amt in edge_amts]
+            if total_out > 0
+            else [1.0 / len(outgoing_tech)] * len(outgoing_tech)
+        )
+        by_target: dict[str, float] = {}
+        for edge, weight in zip(outgoing_tech, weights):
+            by_target[edge.target_node] = by_target.get(edge.target_node, 0.0) + weight
+        share_map[node_id] = by_target
+
+    def _add_terminal(node_id: str, node_amt: float) -> None:
+        if node_id == start_node_id or node_amt == 0.0:
+            return
+        idx = node_index[node_id]
+        try:
+            f[idx] += convert(node_amt, unit, process_units[idx])
+        except UnitError as exc:
+            raise MatrixBuildError(f"Downstream demand error: {exc}") from exc
+
+    demand: dict[str, float] = {nid: 0.0 for nid in reachable_order}
+    demand[start_node_id] = amount
+
+    for component in _downstream_components(reachable_order, share_map):
+        solved_component: dict[str, float] = {}
+        if len(component) == 1:
+            node_id = component[0]
+            self_share = share_map.get(node_id, {}).get(node_id, 0.0)
+            if self_share >= 1.0 - 1e-12:
+                raise MatrixBuildError(
+                    f"Downstream feedback loop on '{node_id}' has no exit; demand cannot be allocated."
+                )
+            solved_component[node_id] = demand[node_id] / (1.0 - self_share)
+        else:
+            idx = {nid: i for i, nid in enumerate(component)}
+            size = len(component)
+            matrix = np.eye(size, dtype=float)
+            for src in component:
+                src_idx = idx[src]
+                for dst, share in share_map.get(src, {}).items():
+                    dst_idx = idx.get(dst)
+                    if dst_idx is not None:
+                        matrix[dst_idx, src_idx] -= share
+            try:
+                cond = np.linalg.cond(matrix)
+                if not np.isfinite(cond) or cond > 1e12:
+                    raise np.linalg.LinAlgError("singular demand balance")
+                solved = np.linalg.solve(
+                    matrix,
+                    np.array([demand[nid] for nid in component], dtype=float),
+                )
+            except np.linalg.LinAlgError as exc:
+                names = ", ".join(component)
+                raise MatrixBuildError(
+                    f"Downstream feedback loop ({names}) has no exit; demand balance is singular."
+                ) from exc
+            solved_component = {
+                nid: max(0.0, float(solved[i])) for i, nid in enumerate(component)
+            }
+        for nid, val in solved_component.items():
+            demand[nid] = val
+        for src in component:
+            for dst, share in share_map.get(src, {}).items():
+                if dst in solved_component:
+                    continue
+                demand[dst] += share * solved_component[src]
+
+    for node_id in reachable_order:
+        if node_id == start_node_id:
+            continue
+        if not outgoing_map.get(node_id):
+            _add_terminal(node_id, demand[node_id])
 
 
 def _generate_background_emissions(

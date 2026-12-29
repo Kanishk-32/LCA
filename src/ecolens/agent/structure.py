@@ -14,6 +14,7 @@ from ecolens.agent.builder import (
     build_project_metadata,
 )
 from ecolens.agent.resolver import ResolutionOutcome
+from ecolens.config import default_scope_id
 from ecolens.agent.schemas import (
     AgentSession,
     ArchetypeSpec,
@@ -133,7 +134,7 @@ def _synthesize_from_plan(
     # Filter active technosphere stages strictly to boundary scope so e.g. 'use' doesn't hijack 'cradle_to_gate'
     from ecolens.data_io import get_scope
 
-    active_scope_id = outcome.boundary_scope or session.boundary.scope or "cradle_to_gate"
+    active_scope_id = outcome.boundary_scope or session.boundary.scope or default_scope_id()
     try:
         included_stages = set(get_scope(active_scope_id).included_stages)
     except KeyError:
@@ -199,8 +200,9 @@ def _synthesize_from_plan(
     # - convertible units (e.g. '1 t' vs 'kg' -> 1000x; '500 g' vs 'kg' -> 0.5x; '1 MWh' vs 'kWh' -> 1000x)
     # - mass FU ('1 kg') against whole-item / area / volume recipes (e.g. 12 kg bicycle, 12 kg/m2 PV panel, 550 kg/m3 timber)
     recipe_unit_factor = 1.0
-    if recipe is None and archetype.id == "chemical_and_materials" and fu_unit.lower() in {"g", "t", "tonne", "tonnes", "ton"}:
-        # chemical_and_materials archetype parameters are defined per kg; scale to g or t.
+    if recipe is None and archetype.id not in {"energy_and_electricity", "transport_and_logistics"}:
+        # Quantity parameters are per kg of product; scale them when the FU is g/t and
+        # the archetype's basis is mass. Non-mass units (item, m2, m3) keep 1.0.
         try:
             recipe_unit_factor = float(convert_agent_unit(1.0, fu_unit, "kg"))
         except Exception:
@@ -391,7 +393,7 @@ def _synthesize_from_plan(
             data_src = f"{ref} ({thermal_mj * recipe_unit_factor:g} MJ/FU)"
         elif flow_id == "process_water" or flow_id == "water":
             target_unit = "L"
-            amt = max(0.1, 2.0 * fu_amt)
+            amt = max(0.1, 2.0 * fu_amt * recipe_unit_factor)
             data_src = f"{source_prefix} process water estimate"
         elif kind == "material":
             if archetype.id == "energy_and_electricity":
@@ -425,7 +427,7 @@ def _synthesize_from_plan(
                 pkg_share = agent_default_value(
                     "structure_default", "PACKAGING_SHARE_OF_FEEDSTOCK", 0.05
                 )
-                amt = max(0.005, pkg_share * feedstock_mass * fu_amt)
+                amt = max(0.005, pkg_share * feedstock_mass * fu_amt * recipe_unit_factor)
             else:
                 amt = max(1e-4, feedstock_mass * fu_amt * recipe_unit_factor)
             if flow_id in bg_lci and not data_src.startswith(("amortized", "fuel supply")):
@@ -523,14 +525,19 @@ def _synthesize_from_plan(
                 tonnes_moved = max(0.0002, tkm / max(1.0, dist_km))
             else:
                 if comp_map and material_sources:
-                    kg_mass = sum(a for _s, _f, _k, u, a in material_sources if u.lower() == "kg")
-                    tonnes_moved = max(0.0002, (kg_mass if kg_mass > 0 else feedstock_mass * fu_amt) / 1000.0)
+                    kg_mass = 0.0
+                    for _s, _f, _k, u, a in material_sources:
+                        try:
+                            kg_mass += float(convert_agent_unit(a, u, "kg"))
+                        except Exception:
+                            continue
+                    tonnes_moved = max(0.0002, (kg_mass if kg_mass > 0 else feedstock_mass * fu_amt * recipe_unit_factor) / 1000.0)
                 elif fu_unit == "t":
                     tonnes_moved = max(0.001, feedstock_mass * fu_amt)
                 elif fu_unit in {"tkm", "km"}:
                     tonnes_moved = 1.0
                 else:
-                    tonnes_moved = max(0.0002, (feedstock_mass * fu_amt) / 1000.0)
+                    tonnes_moved = max(0.0002, (feedstock_mass * fu_amt * recipe_unit_factor) / 1000.0)
                 tkm = max(0.001, tonnes_moved * dist_km)
             co2_tr = tkm * freight_ef
             edges.append(
@@ -621,10 +628,14 @@ def _synthesize_from_plan(
     if not any(e.source_node == main_proc.id and e.target_node == env_node.id for e in edges):
         if "FOSSIL_CARBON_FRACTION" in outcome.params:
             c_frac = float(outcome.params["FOSSIL_CARBON_FRACTION"])
-            direct_co2 = c_frac * (44.01 / 12.011) * fu_amt
+            try:
+                fu_mass_kg = float(convert_agent_unit(fu_amt, fu_unit, "kg"))
+            except Exception:
+                fu_mass_kg = fu_amt
+            direct_co2 = c_frac * (44.01 / 12.011) * fu_mass_kg
             co2_src = f"stoichiometric fossil carbon oxidation ({c_frac * 100:.1f}% C x 44.01/12.011)"
         elif "FUEL_CO2_PER_MJ" in outcome.params and thermal_mj > 0:
-            direct_co2 = float(outcome.params["FUEL_CO2_PER_MJ"]) * thermal_mj * fu_amt
+            direct_co2 = float(outcome.params["FUEL_CO2_PER_MJ"]) * thermal_mj * fu_amt * recipe_unit_factor
             co2_src = f"fuel combustion factor ({outcome.params['FUEL_CO2_PER_MJ']} kg CO2/MJ x {thermal_mj:g} MJ)"
         else:
             co2_scale = 1.0 if co2_user_override else (

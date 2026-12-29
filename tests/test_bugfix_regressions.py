@@ -114,10 +114,18 @@ def test_montecarlo_samples_formulas_and_subdiagrams() -> None:
             ],
         }
     )
-    mc = run_montecarlo(diag, get_method("gwp100_ar6"), iterations=40, seed=123)
+    mc = run_montecarlo(diag, get_method("gwp100_ar6"), iterations=40, default_sd_pct=10.0, seed=123)
     assert mc.successful_runs == 40
-    assert mc.uncertain_edges == 2
+    # 2 explicit uncertain edges (formula + sub-diagram) + 1 default-sampled edge (plant -> prod)
+    assert mc.uncertain_edges == 3
     assert mc.std > 0.5
+
+    mc_explicit_only = run_montecarlo(
+        diag, get_method("gwp100_ar6"), iterations=40, default_sd_pct=0.0, seed=123
+    )
+    assert mc_explicit_only.successful_runs == 40
+    assert mc_explicit_only.uncertain_edges == 2
+    assert mc_explicit_only.std > 0.5
 
 
 def test_number_parsing_thousands_vs_decimal_and_xlsx_formula_clear() -> None:

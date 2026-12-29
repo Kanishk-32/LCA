@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import zipfile
 
+from ecolens.data_io.importers import read_zip_member_bounded
+
 
 def _clean_float(val: object) -> float | None:
     if val is None:
@@ -31,6 +33,7 @@ def convert_carbonfact_zip_to_jsonld_zip(repo_zip_bytes: bytes, out_zip: Path) -
     count = 0
     seen_ids: set[str] = set()
 
+    budget = [0]
     with zipfile.ZipFile(io.BytesIO(repo_zip_bytes)) as src_zf, zipfile.ZipFile(
         out_zip, "w", compression=zipfile.ZIP_DEFLATED
     ) as dst_zf:
@@ -40,7 +43,7 @@ def convert_carbonfact_zip_to_jsonld_zip(repo_zip_bytes: bytes, out_zip: Path) -
                 continue
             sector = member.split("/datasets/", 1)[1].rsplit("/impact-scores.csv", 1)[0]
             sector_title = sector.replace("/", " / ").replace("-", " ").title()
-            raw_text = src_zf.read(member).decode("utf-8-sig", errors="replace")
+            raw_text = read_zip_member_bounded(src_zf, member, budget=budget).decode("utf-8-sig", errors="replace")
             reader = csv.DictReader(io.StringIO(raw_text))
             for idx, row in enumerate(reader):
                 activity = (row.get("Activity") or "").strip()
