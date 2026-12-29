@@ -73,7 +73,7 @@ export function WhyEcoLensPage() {
                 Why EcoLens
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-                A visual flow-graph LCA workspace with an inspectable Leontief matrix solver (B · A⁻¹ f), 11 automated QA gates, live/custom grid factors, and an offline planning Agent.
+                A visual flow-graph LCA workspace with an inspectable Leontief matrix solver (B · A⁻¹ f), 12 core automated QA gates, live/custom grid factors, and an offline planning Agent.
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <a href="/app.html">
@@ -146,7 +146,7 @@ export function WhyEcoLensPage() {
               <Card elevated>
                 <div className="flex items-center gap-2 text-xs font-bold">
                   <ShieldCheck className="h-4 w-4 text-[var(--energy)]" />
-                  <span>11 Automated QA Checks</span>
+                  <span>12 Core QA Checks</span>
                 </div>
                 <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
                   Flags unit mismatches, double counting, missing factors, and unverified renewable claims before export.

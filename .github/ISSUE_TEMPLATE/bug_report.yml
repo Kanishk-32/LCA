@@ -38,7 +38,7 @@ body:
     attributes:
       label: EcoLens version
       description: Shown in Project Details, or the release tag you downloaded.
-      placeholder: 2.1.0
+      placeholder: 2.2.0
     validations:
       required: true
   - type: dropdown

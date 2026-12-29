@@ -390,10 +390,14 @@ def build_compact_pack(
         for mdb_id in method_db_ids_seen:
             mdb_row = src_conn.execute("SELECT * FROM databases WHERE id = ?", (mdb_id,)).fetchone()
             if mdb_row:
+                existing_db = dst_conn.execute(
+                    "SELECT process_count FROM databases WHERE id = ?", (mdb_id,)
+                ).fetchone()
+                proc_count = int(existing_db["process_count"]) if existing_db is not None else 0
                 dst_conn.execute(
                     """
                     INSERT OR REPLACE INTO databases (id, name, format, source_file, file_sig, process_count, method_count, category_count, note)
-                    VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         mdb_row["id"],
@@ -401,6 +405,7 @@ def build_compact_pack(
                         mdb_row["format"],
                         out_path.name,
                         "pack",
+                        proc_count,
                         per_db_methods.get(mdb_id, 0),
                         per_db_cats.get(mdb_id, 0),
                         "Compact LCIA method subset for cloud deployment.",

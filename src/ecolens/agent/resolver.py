@@ -21,6 +21,7 @@ from ecolens.agent.schemas import (
     Question,
     ResolvedFlow,
 )
+from ecolens.config import default_grid_region, default_scope_id
 from ecolens.databases import DatabaseStore
 from ecolens.engine.fertilizer_physics import (
     UREA_N_FRACTION,
@@ -48,8 +49,8 @@ class ResolutionOutcome(BaseModel):
     param_sources: dict[str, tuple[str, str]] = Field(default_factory=dict)  # name -> (source, data_type)
     assumptions: list[Assumption] = Field(default_factory=list)
     resolved_flows: list[ResolvedFlow] = Field(default_factory=list)
-    boundary_region: str = "global_average"
-    boundary_scope: str = "cradle_to_gate"
+    boundary_region: str = Field(default_factory=lambda: default_grid_region() or "global_average")
+    boundary_scope: str = Field(default_factory=default_scope_id)
     emission_flows: dict[str, str] = Field(default_factory=dict)
     selected_db_ref: Optional[DbCandidate] = None
     db_candidates: list[DbCandidate] = Field(default_factory=list)

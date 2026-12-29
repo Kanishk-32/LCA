@@ -3,6 +3,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -15,7 +16,10 @@ import zipfile
 import zlib
 
 from ecolens.config import download_timeout_seconds, ecospold_db_id, geo_priority, max_upload_mb, pack_download_url
+from ecolens.data_io.importers import MAX_XML_BYTES, read_zip_member_bounded
 from ecolens.data_io.paths import get_data_dir
+
+logger = logging.getLogger(__name__)
 from ecolens.databases.ecospold1 import iter_ecospold1_zip
 from ecolens.databases.ilcd import iter_ilcd_processes
 from ecolens.databases.lcia_results_xlsx import parse_bafu_lcia_results_zip
@@ -209,12 +213,17 @@ class DatabaseStore:
 
     def _read_connections(self) -> list[sqlite3.Connection]:
         conns: list[sqlite3.Connection] = []
-        if self._active_sqlite_path() is not None:
-            conns.append(self._connect(read_only=True))
-        custom = self._connect_custom(read_only=True)
-        if custom is not None:
-            conns.append(custom)
-        return conns
+        try:
+            if self._active_sqlite_path() is not None:
+                conns.append(self._connect(read_only=True))
+            custom = self._connect_custom(read_only=True)
+            if custom is not None:
+                conns.append(custom)
+            return conns
+        except Exception:
+            for conn in conns:
+                conn.close()
+            raise
 
     def _active_sqlite_path(self) -> Optional[Path]:
         if self.databases_dir.exists() and any(
@@ -597,31 +606,33 @@ class DatabaseStore:
 
         self.index_path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(self.index_path)
-        conn.row_factory = sqlite3.Row
-        conn.executescript(_SCHEMA_SQL)
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.executescript(_SCHEMA_SQL)
 
-        existing = {
-            row["id"]: row["file_sig"]
-            for row in conn.execute("SELECT id, file_sig FROM databases").fetchall()
-        }
+            existing = {
+                row["id"]: row["file_sig"]
+                for row in conn.execute("SELECT id, file_sig FROM databases").fetchall()
+            }
 
-        used_ecospold_primary = False
-        for zp in zip_files:
-            fmt = _detect_zip_format(zp)
-            if fmt == "unknown":
-                continue
-            if fmt == "ecospold1" and not used_ecospold_primary:
-                db_id = ecospold_db_id()
-                used_ecospold_primary = True
-            else:
-                db_id = zp.stem.lower().replace(" ", "_")
-            sig = _file_sig(zp)
-            if existing.get(db_id) == sig:
-                continue
-            self._index_zip_archive(conn, zp, db_id, fmt, sig)
+            used_ecospold_primary = False
+            for zp in zip_files:
+                fmt = _detect_zip_format(zp)
+                if fmt == "unknown":
+                    continue
+                if fmt == "ecospold1" and not used_ecospold_primary:
+                    db_id = ecospold_db_id()
+                    used_ecospold_primary = True
+                else:
+                    db_id = zp.stem.lower().replace(" ", "_")
+                sig = _file_sig(zp)
+                if existing.get(db_id) == sig:
+                    continue
+                self._index_zip_archive(conn, zp, db_id, fmt, sig)
 
-        conn.commit()
-        conn.close()
+            conn.commit()
+        finally:
+            conn.close()
         self._initialized = True
 
     def list_databases(self) -> list[DatabaseInfo]:
@@ -797,13 +808,21 @@ class DatabaseStore:
                             with zipfile.ZipFile(src_zip) as z:
                                 entry_name = f"ecoSpold files/process_{process_id}.xml"
                                 if entry_name in z.namelist():
+                                    raw_xml = read_zip_member_bounded(
+                                        z, entry_name, max_member_bytes=MAX_XML_BYTES
+                                    )
                                     parsed_xml = parse_ecospold1_xml(
-                                        z.read(entry_name), process_id, db_id=db_id
+                                        raw_xml, process_id, db_id=db_id
                                     )
                                     if parsed_xml:
                                         exchanges = parsed_xml.exchanges
-                        except Exception:
-                            pass
+                        except Exception as exc:
+                            logger.warning(
+                                "Failed reading EcoSpold XML for process '%s' from '%s': %s",
+                                process_id,
+                                src_zip.name,
+                                exc,
+                            )
 
                 return DbProcessDetail(
                     db_id=row["db_id"],
@@ -1117,10 +1136,57 @@ class DatabaseStore:
         self._graph_cache.pop(db_id, None)
         return True
 
+    def _purge_archive_index_rows(self, source_file: str) -> None:
+        """Remove committed index rows for a live archive that failed to import."""
+        if not self.index_path.exists():
+            return
+        conn = sqlite3.connect(self.index_path)
+        try:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                "SELECT id, format FROM databases WHERE source_file = ?", (source_file,)
+            ).fetchall()
+            if not rows:
+                return
+            had_lcia_xlsx = False
+            for row in rows:
+                db_id = row["id"]
+                if row["format"] == "lcia_xlsx":
+                    had_lcia_xlsx = True
+                old_methods = [
+                    r["id"]
+                    for r in conn.execute(
+                        "SELECT id FROM lcia_methods WHERE db_id = ?", (db_id,)
+                    ).fetchall()
+                ]
+                for mid in old_methods:
+                    old_cats = [
+                        r["id"]
+                        for r in conn.execute(
+                            "SELECT id FROM lcia_categories WHERE method_id = ?", (mid,)
+                        ).fetchall()
+                    ]
+                    for cid in old_cats:
+                        conn.execute("DELETE FROM lcia_factors WHERE category_id = ?", (cid,))
+                    conn.execute("DELETE FROM lcia_categories WHERE method_id = ?", (mid,))
+                conn.execute("DELETE FROM lcia_methods WHERE db_id = ?", (db_id,))
+                conn.execute("DELETE FROM processes WHERE db_id = ?", (db_id,))
+                conn.execute("DELETE FROM exchanges WHERE db_id = ?", (db_id,))
+                conn.execute("DELETE FROM databases WHERE id = ?", (db_id,))
+            if had_lcia_xlsx:
+                # Benchmarks are archived globally; force surviving LCIA workbooks to reindex.
+                conn.execute("DELETE FROM benchmarks")
+                conn.execute("DELETE FROM databases WHERE format = 'lcia_xlsx'")
+            conn.commit()
+        except Exception as exc:
+            logger.warning("Could not purge index rows for rejected archive '%s': %s", source_file, exc)
+        finally:
+            conn.close()
+
     def import_zip_bytes(self, filename: str, raw_bytes: bytes) -> DatabaseInfo:
         """Validate and index an uploaded or downloaded .zip LCA archive (openLCA JSON-LD or EcoSpold v1)."""
-        safe_name = Path(filename).name.strip()
-        if not safe_name.lower().endswith(".zip"):
+        safe_name = Path((filename or "").replace("\\", "/")).name.strip()
+        if not safe_name or safe_name in {".", ".."} or not safe_name.lower().endswith(".zip"):
             raise ValueError("Database archive must be a .zip file (openLCA JSON-LD or EcoSpold v1).")
         if not raw_bytes:
             raise ValueError("Uploaded archive is empty.")
@@ -1141,22 +1207,62 @@ class DatabaseStore:
             db_id = re.sub(r"[^a-z0-9_.-]+", "_", tmp_zip.stem.lower()).strip("_") or "imported_database"
             # Preserve full local databases/*.zip index if actively running in full local index mode
             active_path = self._active_sqlite_path()
-            can_write_local = False
+            dest_zip: Optional[Path] = None
+            backup_zip: Optional[Path] = None
+            tmp_live: Optional[Path] = None
             if active_path == self.index_path:
+                candidate = self.databases_dir / safe_name
                 try:
                     self.databases_dir.mkdir(parents=True, exist_ok=True)
-                    dest_zip = self.databases_dir / safe_name
-                    dest_zip.write_bytes(raw_bytes)
-                    can_write_local = True
+                    tmp_live = self.databases_dir / f".{safe_name}.{uuid.uuid4().hex}.tmp"
+                    tmp_live.write_bytes(raw_bytes)
+                    if candidate.exists():
+                        backup_zip = self.databases_dir / f".{safe_name}.{uuid.uuid4().hex}.bak"
+                        os.replace(candidate, backup_zip)
+                    os.replace(tmp_live, candidate)
+                    tmp_live = None
+                    dest_zip = candidate
                 except OSError:
-                    can_write_local = False
+                    if tmp_live is not None:
+                        tmp_live.unlink(missing_ok=True)
+                    if backup_zip is not None and backup_zip.exists() and not candidate.exists():
+                        try:
+                            os.replace(backup_zip, candidate)
+                        except OSError as restore_exc:
+                            logger.warning(
+                                "Could not restore '%s' after failed archive write: %s",
+                                candidate.name,
+                                restore_exc,
+                            )
+                    backup_zip = None
+                    dest_zip = None
 
-            if can_write_local:
+            if dest_zip is not None:
                 self._initialized = False
                 self._graph_cache.clear()
-                self.ensure_indexed()
-                dbs = self.list_databases()
-                matched = next((d for d in dbs if d.source_file == safe_name or d.id == db_id), None)
+                try:
+                    self.ensure_indexed()
+                    dbs = self.list_databases()
+                    matched = next((d for d in dbs if d.source_file == safe_name or d.id == db_id), None)
+                except Exception:
+                    # Never leave a rejected archive in the live databases folder:
+                    # it would make every later ensure_indexed() retry the same failure.
+                    try:
+                        dest_zip.unlink(missing_ok=True)
+                        if backup_zip is not None and backup_zip.exists():
+                            os.replace(backup_zip, dest_zip)
+                    except OSError as restore_exc:
+                        logger.warning(
+                            "Could not restore '%s' after failed archive import: %s",
+                            dest_zip.name,
+                            restore_exc,
+                        )
+                    self._purge_archive_index_rows(safe_name)
+                    self._initialized = False
+                    self._graph_cache.pop(db_id, None)
+                    raise
+                if backup_zip is not None and backup_zip.exists():
+                    backup_zip.unlink(missing_ok=True)
                 if matched:
                     return matched
 

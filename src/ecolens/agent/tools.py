@@ -22,9 +22,9 @@ from ecolens.graph import ValidationReport, validate_diagram
 from ecolens.models import ProjectDiagram
 from ecolens.quality import (
     DataQualityScore,
-    QualityAssessmentRequest,
     QualityAssessmentResponse,
     compute_pedigree_uncertainty,
+    load_pedigree_matrix,
 )
 from ecolens.scenarios import ScenarioComparison, compare_scenarios
 
@@ -68,14 +68,19 @@ def project_sensitivity(
 
 
 def project_pedigree_quality(diagram: ProjectDiagram) -> QualityAssessmentResponse:
-    """Assess pedigree/DQI uncertainty metrics for edges carrying DataQualityScore."""
+    """Assess pedigree/DQI uncertainty metrics for edges carrying optional DQI data."""
     scores: list[DataQualityScore] = []
     for edge in diagram.edges:
-        if edge.uncertainty and edge.uncertainty.dqi:
-            scores.append(DataQualityScore(**edge.uncertainty.dqi.model_dump(), flow_label=edge.flow))
+        dqi = getattr(edge.uncertainty, "dqi", None) if edge.uncertainty is not None else None
+        if isinstance(dqi, DataQualityScore):
+            scores.append(dqi.model_copy(update={"flow_label": edge.flow}))
+        elif dqi is not None and hasattr(dqi, "model_dump"):
+            scores.append(DataQualityScore(**dqi.model_dump(), flow_label=edge.flow))
     if not scores:
         scores.append(DataQualityScore(flow_label="model_default"))
-    return compute_pedigree_uncertainty(QualityAssessmentRequest(entries=scores))
+    table = list(load_pedigree_matrix().values())
+    results = [compute_pedigree_uncertainty(score) for score in scores]
+    return QualityAssessmentResponse(results=results, pedigree_table=table)
 
 
 def compare_project_scenarios(left: ProjectDiagram, right: ProjectDiagram) -> ScenarioComparison:

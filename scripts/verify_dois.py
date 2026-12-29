@@ -96,7 +96,7 @@ def fetch_crossref_work(
         return True, item, ""
 
     params = {"mailto": mailto} if mailto else {}
-    ua = f"EcoLens-DOI-Verifier/2.0.2 (mailto:{mailto})" if mailto else "EcoLens-DOI-Verifier/2.0.2"
+    ua = f"EcoLens-DOI-Verifier/2.2.0 (mailto:{mailto})" if mailto else "EcoLens-DOI-Verifier/2.2.0"
     try:
         resp = httpx.get(
             f"https://api.crossref.org/works/{doi}",
@@ -151,11 +151,12 @@ def _compare_with_repo(
             bib_norm = _norm_tokens(bib_auth)
             if first_fam_norm and not (first_fam_norm <= bib_norm):
                 mismatches.append(f"first author mismatch: repo='{bib_auth}' vs Crossref='{families[0]}'")
-            # Verify every Crossref author listed explicitly if repo lists all (not 'et al.')
-            for fam in families:
-                fam_toks = _norm_tokens(fam)
-                if fam_toks and not (fam_toks <= bib_norm):
-                    mismatches.append(f"author '{fam}' missing/differs in paper.bib '{bib_auth}'")
+            # Verify every Crossref author listed explicitly only when the repository entry does not use "et al."
+            if "et al" not in bib_auth.lower():
+                for fam in families:
+                    fam_toks = _norm_tokens(fam)
+                    if fam_toks and not (fam_toks <= bib_norm):
+                        mismatches.append(f"author '{fam}' missing/differs in paper.bib '{bib_auth}'")
 
         # 2. Year check
         exp_year = bib_expect.get("year", "").strip()

@@ -219,6 +219,8 @@ def test_jsonld_lcia_and_recursive_solver_and_pack_fallback(tmp_path: Path) -> N
         ),
     )
     assert pack_res.category_scores[0].total_impact == pytest.approx(3.0, rel=1e-6)
+    pack_db = next(d for d in pack_store.list_databases() if d.id == urea_summary.db_id)
+    assert pack_db.process_count == 2
 
 
 _HAS_LOCAL_DBS = any((Path(__file__).resolve().parents[1] / "data" / "databases").glob("*.zip"))

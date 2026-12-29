@@ -52,7 +52,7 @@ export interface AgentExplanation {
     share_pct: number;
     ghg_scope?: string;
   }>;
-  scopes?: Array<{ scope: string; label: string; impact: number; share_pct: number }>;
+  scopes?: Array<{ scope: string; label: string; impact: number; share_pct: number; unit?: string }>;
   category_impacts?: Array<{ method_name: string; category: string; impact: number; unit: string }>;
   uncertainty?: { mean: number; p5: number; p95: number; cv_pct: number } | null;
   db_reference?: {

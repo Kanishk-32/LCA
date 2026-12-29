@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Iterator
 import zipfile
 
+from ecolens.data_io.importers import read_zip_member_bounded
 from ecolens.databases.schema import (
     DbExchange,
     DbLciaCategoryInfo,
@@ -48,6 +49,7 @@ def _category_str(val: object, path_list: object = None) -> str:
 
 def iter_jsonld_lcia_methods(zip_path: Path, db_id: str) -> Iterator[JsonLdLciaMethodBundle]:
     """Stream all LCIA methods, categories, and characterization factors from an openLCA JSON-LD zip."""
+    budget = [0]
     with zipfile.ZipFile(zip_path) as archive:
         names = set(archive.namelist())
         cat_cache: dict[str, tuple[DbLciaCategoryInfo, list[JsonLdImpactFactor]]] = {}
@@ -55,7 +57,7 @@ def iter_jsonld_lcia_methods(zip_path: Path, db_id: str) -> Iterator[JsonLdLciaM
         for name in sorted(names):
             if not (name.startswith("lcia_categories/") and name.endswith(".json")):
                 continue
-            raw_cat = json.loads(archive.read(name))
+            raw_cat = json.loads(read_zip_member_bounded(archive, name, budget=budget))
             cat_id = raw_cat.get("@id") or Path(name).stem
             cat_name = raw_cat.get("name") or cat_id
             cat_unit = raw_cat.get("refUnit") or ""
@@ -88,7 +90,7 @@ def iter_jsonld_lcia_methods(zip_path: Path, db_id: str) -> Iterator[JsonLdLciaM
         for name in sorted(names):
             if not (name.startswith("lcia_methods/") and name.endswith(".json")):
                 continue
-            raw_m = json.loads(archive.read(name))
+            raw_m = json.loads(read_zip_member_bounded(archive, name, budget=budget))
             m_id = raw_m.get("@id") or Path(name).stem
             m_name = raw_m.get("name") or m_id
             cats: list[DbLciaCategoryInfo] = []
@@ -113,10 +115,11 @@ def iter_jsonld_lcia_methods(zip_path: Path, db_id: str) -> Iterator[JsonLdLciaM
 
 def iter_jsonld_processes(zip_path: Path, db_id: str) -> Iterator[DbProcessDetail]:
     """Stream unit processes from an openLCA JSON-LD zip if a processes/ directory exists."""
+    budget = [0]
     with zipfile.ZipFile(zip_path) as archive:
         names = [n for n in sorted(archive.namelist()) if n.startswith("processes/") and n.endswith(".json")]
         for name in names:
-            raw = json.loads(archive.read(name))
+            raw = json.loads(read_zip_member_bounded(archive, name, budget=budget))
             proc_id = raw.get("@id") or Path(name).stem
             proc_name = (raw.get("name") or "").strip()
             if not proc_name:

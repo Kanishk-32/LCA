@@ -63,7 +63,7 @@ def resolve_public_ip(host: str, port: int = 443) -> str:
         raise ValueError(f"Could not resolve host '{host}': {exc}") from exc
     addresses: list[str] = []
     for info in infos:
-        address = info[4][0]
+        address = str(info[4][0])
         if _is_blocked_ip(ipaddress.ip_address(address)):
             raise ValueError("Refused connection to non-public IP address.")
         addresses.append(address)
@@ -100,9 +100,11 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
 
     def connect(self) -> None:  # pragma: no cover - needs a real socket
         sock = socket.create_connection((self._pinned_ip, self.port), self.timeout)
-        if self._tunnel_host:
+        if getattr(self, "_tunnel_host", None):
             self.sock = sock
-            self._tunnel()
+            tunnel = getattr(self, "_tunnel", None)
+            if callable(tunnel):
+                tunnel()
         context = getattr(self, "_context", None) or ssl.create_default_context()
         self.sock = context.wrap_socket(sock, server_hostname=self.host)
 
@@ -150,7 +152,8 @@ def _redirect_target(error: urllib.error.HTTPError, current: str, hops: int, max
     """Return the next absolute https URL for a redirect, or None when it is not a redirect."""
     if error.code not in _REDIRECT_CODES:
         return None
-    location = (error.headers or {}).get("Location")
+    headers = error.headers
+    location = headers.get("Location") if headers is not None else None
     if not location:
         raise ValueError(f"Remote server returned HTTP {error.code} without a Location header.") from error
     if hops > max_redirects:

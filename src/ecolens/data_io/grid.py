@@ -277,6 +277,24 @@ _COUNTRY_ALIAS_MAP: dict[str, str] = {
 }
 
 
+_OWID_LIVE_MAX_BYTES = 20 * 1024 * 1024
+_UK_NESO_LIVE_MAX_BYTES = 1 * 1024 * 1024
+
+
+def _read_bounded(resp: Any, max_bytes: int, label: str) -> bytes:
+    chunks: list[bytes] = []
+    total = 0
+    while total <= max_bytes:
+        chunk = resp.read(min(64 * 1024, max_bytes + 1 - total))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        total += len(chunk)
+    if total > max_bytes:
+        raise ValueError(f"{label} response exceeds the {max_bytes // (1024 * 1024)} MB limit.")
+    return b"".join(chunks)
+
+
 def _fetch_owid_index() -> dict[str, dict[str, Any]]:
     now = time.time()
     cached = _LIVE_CACHE.get("owid")
@@ -284,7 +302,7 @@ def _fetch_owid_index() -> dict[str, dict[str, Any]]:
         return cached[1]
     req = urllib.request.Request(_OWID_LIVE_URL, headers={"User-Agent": "EcoLens/2.0"})
     with urllib.request.urlopen(req, timeout=8.0) as resp:
-        text = resp.read().decode("utf-8")
+        text = _read_bounded(resp, _OWID_LIVE_MAX_BYTES, "OWID").decode("utf-8")
     index: dict[str, dict[str, Any]] = {}
     for row in csv.DictReader(io.StringIO(text)):
         val_raw = (row.get("co2_intensity__gco2_kwh") or "").strip()
@@ -329,7 +347,7 @@ def fetch_live_grid_intensity(target: str = "GB_LIVE") -> dict[str, Any]:
     if low in {"gb_live", "uk_live", "neso"}:
         req = urllib.request.Request(_UK_NESO_LIVE_URL, headers={"User-Agent": "EcoLens/2.0"})
         with urllib.request.urlopen(req, timeout=6.0) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
+            payload = json.loads(_read_bounded(resp, _UK_NESO_LIVE_MAX_BYTES, "UK NESO").decode("utf-8"))
         rows = payload.get("data") or []
         first = rows[0] if rows else {}
         inten = first.get("intensity") or {}

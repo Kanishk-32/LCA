@@ -15,7 +15,7 @@ from typing import Optional
 
 from pydantic import BaseModel
 
-from ecolens.data_io.importers import _parse_xlsx_rows
+from ecolens.data_io.importers import _parse_xlsx_rows, parse_locale_float
 from ecolens.models import ProjectDiagram
 
 _NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -64,32 +64,22 @@ def _first(row: dict[str, str], keys: tuple[str, ...]) -> str:
     return ""
 
 
-def _parse_number(raw: str, field: str, row_number: int) -> float:
+def _parse_number(
+    raw: str,
+    field: str,
+    row_number: int,
+    *,
+    decimal_comma: Optional[bool] = None,
+) -> float:
     import math
 
     text = raw.strip()
     if not text:
         raise ParameterImportError(f"Row {row_number}: missing {field}.")
-    candidate: Optional[float] = None
     try:
-        candidate = float(text)
+        candidate = parse_locale_float(text, decimal_comma=decimal_comma)
     except ValueError:
-        if "," in text and "." in text:
-            try:
-                candidate = float(text.replace(",", ""))
-            except ValueError:
-                candidate = None
-        elif re.fullmatch(r"[+-]?\d{1,3}(?:,\d{3})+", text):
-            try:
-                candidate = float(text.replace(",", ""))
-            except ValueError:
-                candidate = None
-        else:
-            # Accept European decimal commas such as "2,5".
-            try:
-                candidate = float(text.replace(",", "."))
-            except ValueError:
-                candidate = None
+        candidate = None
     if candidate is None or not math.isfinite(candidate):
         raise ParameterImportError(
             f"Row {row_number}: {field} '{raw}' is not a valid finite number."
@@ -97,17 +87,31 @@ def _parse_number(raw: str, field: str, row_number: int) -> float:
     return candidate
 
 
-def _optional_number(raw: str, field: str, row_number: int) -> Optional[float]:
-    return _parse_number(raw, field, row_number) if raw.strip() else None
+def _optional_number(
+    raw: str,
+    field: str,
+    row_number: int,
+    *,
+    decimal_comma: Optional[bool] = None,
+) -> Optional[float]:
+    return (
+        _parse_number(raw, field, row_number, decimal_comma=decimal_comma)
+        if raw.strip()
+        else None
+    )
+
+
+def _csv_dialect(text: str) -> csv.Dialect:
+    try:
+        return csv.Sniffer().sniff(text[:8192], delimiters=",;\t")
+    except csv.Error:
+        return csv.excel
 
 
 def _rows_from_csv_text(text: str) -> list[dict[str, str]]:
     if not text.strip():
         return []
-    try:
-        dialect = csv.Sniffer().sniff(text[:8192], delimiters=",;\t")
-    except csv.Error:
-        dialect = csv.excel
+    dialect = _csv_dialect(text)
     reader = csv.DictReader(io.StringIO(text), dialect=dialect)
     if not reader.fieldnames:
         return []
@@ -117,6 +121,15 @@ def _rows_from_csv_text(text: str) -> list[dict[str, str]]:
         if any(cleaned.values()):
             rows.append(cleaned)
     return rows
+
+
+def _decimal_comma_hint(text: str) -> Optional[bool]:
+    delimiter = getattr(_csv_dialect(text), "delimiter", ",")
+    if delimiter == ";":
+        return True
+    if delimiter == ",":
+        return False
+    return None
 
 
 def _rows_from_csv(path: Path) -> list[dict[str, str]]:
@@ -139,32 +152,43 @@ def read_parameter_rows(path: Path) -> list[ParameterImportRow]:
     UUID/scope columns are accepted but ignored.
     """
     suffix = path.suffix.lower()
+    decimal_comma: Optional[bool] = None
     if suffix in {".xlsx", ".xlsm"}:
         raw_rows = _rows_from_xlsx(path)
     elif suffix in {".csv", ".tsv", ".txt"}:
-        raw_rows = _rows_from_csv(path)
+        text = path.read_text(encoding="utf-8-sig")
+        raw_rows = _rows_from_csv_text(text)
+        decimal_comma = _decimal_comma_hint(text)
     else:
         raise ParameterImportError(
             f"Unsupported parameter file '{path.name}'. Use .csv, .tsv, or .xlsx."
         )
-    return _parse_parameter_rows(raw_rows, source=path.name)
+    return _parse_parameter_rows(raw_rows, source=path.name, decimal_comma=decimal_comma)
 
 
 def read_parameter_rows_bytes(filename: str, raw_bytes: bytes) -> list[ParameterImportRow]:
     """Read parameter rows from an uploaded CSV/XLSX payload."""
     suffix = Path(filename).suffix.lower()
+    decimal_comma: Optional[bool] = None
     if suffix in {".xlsx", ".xlsm"}:
         raw_rows = _rows_from_xlsx_bytes(raw_bytes)
     elif suffix in {".csv", ".tsv", ".txt"}:
-        raw_rows = _rows_from_csv_text(raw_bytes.decode("utf-8-sig", errors="replace"))
+        text = raw_bytes.decode("utf-8-sig", errors="replace")
+        raw_rows = _rows_from_csv_text(text)
+        decimal_comma = _decimal_comma_hint(text)
     else:
         raise ParameterImportError(
             f"Unsupported parameter file '{filename}'. Use .csv, .tsv, or .xlsx."
         )
-    return _parse_parameter_rows(raw_rows, source=filename)
+    return _parse_parameter_rows(raw_rows, source=filename, decimal_comma=decimal_comma)
 
 
-def _parse_parameter_rows(raw_rows: list[dict[str, str]], source: str) -> list[ParameterImportRow]:
+def _parse_parameter_rows(
+    raw_rows: list[dict[str, str]],
+    source: str,
+    *,
+    decimal_comma: Optional[bool] = None,
+) -> list[ParameterImportRow]:
     if not raw_rows:
         raise ParameterImportError(f"No parameter rows found in '{source}'.")
 
@@ -186,9 +210,13 @@ def _parse_parameter_rows(raw_rows: list[dict[str, str]], source: str) -> list[P
                 "Use letters, digits, and underscores, starting with a letter or underscore."
             )
         value_text = _first(row, _VALUE_KEYS)
-        value = _parse_number(value_text, "value", idx)
-        min_value = _optional_number(_first(row, _MIN_KEYS), "min_value", idx)
-        max_value = _optional_number(_first(row, _MAX_KEYS), "max_value", idx)
+        value = _parse_number(value_text, "value", idx, decimal_comma=decimal_comma)
+        min_value = _optional_number(
+            _first(row, _MIN_KEYS), "min_value", idx, decimal_comma=decimal_comma
+        )
+        max_value = _optional_number(
+            _first(row, _MAX_KEYS), "max_value", idx, decimal_comma=decimal_comma
+        )
         if min_value is not None and max_value is not None and min_value > max_value:
             raise ParameterImportError(
                 f"Row {idx}: min_value ({min_value}) is greater than max_value ({max_value})."

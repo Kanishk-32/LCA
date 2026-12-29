@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Any, Optional
 
@@ -30,6 +31,7 @@ from ecolens.databases import DatabaseStore
 from ecolens.models import ProjectDiagram
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 class AgentExplainRequest(BaseModel):
@@ -105,11 +107,12 @@ def api_agent_suggest(request: AgentSuggestRequest) -> AgentSuggestResponse:
         seed_queries = [q for s in seeds for q in s.queries]
         queries = [intent.product_name] if (pb is None and intent.product_name) else (seed_queries or [intent.product_name])
         try:
+            store = DatabaseStore()
             db_hits = rank_db_candidates(
                 queries,
                 data_mode="hybrid",
                 prefer_unit=intent.functional_unit.unit,
-                store=DatabaseStore(),
+                store=store,
                 limit=5,
             )
             if not db_hits and pb is None and seed_queries:
@@ -117,10 +120,11 @@ def api_agent_suggest(request: AgentSuggestRequest) -> AgentSuggestResponse:
                     seed_queries,
                     data_mode="hybrid",
                     prefer_unit=intent.functional_unit.unit,
-                    store=DatabaseStore(),
+                    store=store,
                     limit=5,
                 )
-        except Exception:
+        except Exception as exc:
+            logger.warning("Agent suggest database candidate lookup failed: %s", exc, exc_info=True)
             db_hits = []
 
     return AgentSuggestResponse(

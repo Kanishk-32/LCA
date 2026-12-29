@@ -334,7 +334,7 @@ def solve_database_process(
     all_procs, by_name_unit = store.load_graph_cache(req.db_id)
 
     processes: dict[str, DbProcessDetail] = {root_proc.process_id: all_procs.get(root_proc.process_id, root_proc)}
-    links: list[tuple[str, str, float, str]] = []  # (provider_id, consumer_id, amount, unit)
+    links: list[tuple[str, str, str, float, str]] = []  # (provider_id, consumer_id, flow_name, amount, unit)
     queue: deque[tuple[str, int]] = deque([(root_proc.process_id, 0)])
     visited: set[str] = set()
 
@@ -364,7 +364,7 @@ def solve_database_process(
                     continue
                 processes[prov.process_id] = all_procs[prov.process_id]
                 queue.append((prov.process_id, depth + 1))
-            links.append((prov.process_id, cur_id, ex.amount, ex.unit))
+            links.append((prov.process_id, cur_id, ex.flow_name, ex.amount, ex.unit))
 
     proc_ids = list(processes.keys())
     idx_map = {pid: i for i, pid in enumerate(proc_ids)}
@@ -373,13 +373,13 @@ def solve_database_process(
     for i, pid in enumerate(proc_ids):
         A[i, i] = processes[pid].amount or 1.0
 
-    for prov_id, cons_id, amt, unit in links:
+    for prov_id, cons_id, flow_name, amt, unit in links:
         if prov_id not in idx_map or cons_id not in idx_map:
             continue
         i = idx_map[prov_id]
         j = idx_map[cons_id]
         prov_proc = processes[prov_id]
-        conv_amt = _convert_db_exchange_amount(amt, unit, prov_proc.unit, prov_proc.name, prov_proc.name)
+        conv_amt = _convert_db_exchange_amount(amt, unit, prov_proc.unit, flow_name, prov_proc.name)
         A[i, j] -= conv_amt
 
     f = np.zeros(n, dtype=float)

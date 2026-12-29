@@ -419,9 +419,9 @@ def _case_montecarlo_single_moments(method: ImpactMethod, n_iter: int = 20000, s
         }
     )
     t0 = time.perf_counter()
-    mc1 = _with_mc_limit(n_iter, lambda: run_montecarlo(diag, method, iterations=n_iter, default_sd_pct=20.0, seed=seed))
+    mc1 = _with_mc_limit(n_iter, lambda: run_montecarlo(diag, method, iterations=n_iter, default_sd_pct=0.0, seed=seed))
     eco_t = time.perf_counter() - t0
-    mc2 = _with_mc_limit(n_iter, lambda: run_montecarlo(diag, method, iterations=n_iter, default_sd_pct=20.0, seed=seed))
+    mc2 = _with_mc_limit(n_iter, lambda: run_montecarlo(diag, method, iterations=n_iter, default_sd_pct=0.0, seed=seed))
 
     det_exact = (mc1.mean == mc2.mean) and (mc1.std == mc2.std) and (mc1.p50 == mc2.p50)
 
@@ -506,7 +506,7 @@ def _case_montecarlo_two_exchange_bw(method: ImpactMethod, n_iter: int = 5000, s
         }
     )
     t0 = time.perf_counter()
-    mc_eco = _with_mc_limit(n_iter, lambda: run_montecarlo(diag, method, iterations=n_iter, default_sd_pct=10.0, seed=seed))
+    mc_eco = _with_mc_limit(n_iter, lambda: run_montecarlo(diag, method, iterations=n_iter, default_sd_pct=0.0, seed=seed))
     eco_t = time.perf_counter() - t0
 
     mu_theo = 100.0

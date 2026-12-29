@@ -316,7 +316,7 @@ def run_lca(
         method
         if method.category == "climate_change"
         else next(
-            (m for m in methods_to_score if m.id == configured_default_id),
+            (m for m in methods_to_score if m.id == configured_default_id and m.category == "climate_change"),
             next((m for m in methods_to_score if m.category == "climate_change"), None),
         )
     )

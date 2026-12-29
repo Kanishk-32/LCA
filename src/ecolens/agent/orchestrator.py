@@ -90,7 +90,7 @@ def _finish_build_and_solve(
         raw_diagram = plan_to_diagram(session, session.plan, arch, pb, outcome, store=store)
     else:
         raw_diagram = session.diagram
-        session.boundary.region = raw_diagram.project.grid_region or "global_average"
+        session.boundary.region = raw_diagram.project.grid_region or config.default_grid_region() or "global_average"
         session.boundary.scope = raw_diagram.project.scope or session.boundary.scope
         session.boundary.method = raw_diagram.project.method
         session.functional_unit.amount = raw_diagram.project.functional_unit.amount
@@ -170,11 +170,18 @@ def process_turn(
         pending = current.pending_question
         value = request.user_input.strip()
         if pending.type in {"number", "range"}:
-            match = re.fullmatch(r"([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*([a-zA-Z0-9%/²³]*)", value)
+            match = re.fullmatch(r"([+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))\s*([a-zA-Z0-9%/²³]*)", value)
             if match:
+                from ecolens.data_io.importers import parse_locale_float
+
                 typed = match[2]
                 unit = next((u for u in pending.unit_options if u.lower() == typed.lower()), typed or None)
-                request = request.model_copy(update={"action": "answer", "answer": Answer(qid=pending.id, value=float(match[1]), unit=unit)})
+                request = request.model_copy(
+                    update={
+                        "action": "answer",
+                        "answer": Answer(qid=pending.id, value=parse_locale_float(match[1]), unit=unit),
+                    }
+                )
         elif pending.type == "choice":
             choice = next((c for c in pending.choices if value.lower() in {c.id.lower(), c.label.lower()}), None)
             if choice:

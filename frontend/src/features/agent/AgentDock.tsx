@@ -909,7 +909,7 @@ export function AgentDock() {
                           <div className="flex justify-between text-[11px]">
                             <span>{s.label}</span>
                             <span className="mono">
-                              {fmtNum(s.impact)} {explanation.impact_unit} ({s.share_pct}%)
+                              {fmtNum(s.impact)} {s.unit || explanation.impact_unit} ({s.share_pct}%)
                             </span>
                           </div>
                           <div className="agent-scope-track">

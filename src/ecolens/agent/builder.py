@@ -5,6 +5,7 @@ from typing import Optional
 from ecolens.agent.calc import evaluate_formula
 from ecolens.agent.resolver import ResolutionOutcome
 from ecolens.agent.schemas import AgentSession, ArchetypeSpec, PlaybookSpec
+from ecolens.config import default_grid_region, default_method_id, default_scope_id
 import re
 from ecolens.models import (
     Edge,
@@ -107,10 +108,10 @@ def build_project_metadata(
             amount=float(session.functional_unit.amount),
             unit=session.functional_unit.unit,
         ),
-        method=session.boundary.method or "gwp100_ar6",
-        scope=outcome.boundary_scope or session.boundary.scope or "cradle_to_gate",
+        method=session.boundary.method or default_method_id(),
+        scope=outcome.boundary_scope or session.boundary.scope or default_scope_id(),
         description=f"{mode_label} for {session.functional_unit.product}.",
-        grid_region=outcome.boundary_region or session.boundary.region or "global_average",
+        grid_region=outcome.boundary_region or session.boundary.region or default_grid_region() or "global_average",
         data_status="structural" if session.data_mode == "no_database" else "unknown",
         intended_application=session.goal.intended_application,
         reasons_for_study=session.goal.reasons_for_study or f"Model LCA of {session.functional_unit.product}",
@@ -145,7 +146,7 @@ def assemble_playbook_diagram(
     outcome: ResolutionOutcome,
 ) -> ProjectDiagram:
     """Materialize a PlaybookSpec template into a ParameterDef-evaluated ProjectDiagram."""
-    active_scope = outcome.boundary_scope or session.boundary.scope or "cradle_to_gate"
+    active_scope = outcome.boundary_scope or session.boundary.scope or default_scope_id()
     param_env = dict(outcome.params)
 
     kept_templates = [

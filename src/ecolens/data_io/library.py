@@ -74,9 +74,9 @@ def load_flows(data_dir: Optional[Path] = None) -> list[FlowDefinition]:
                 rows.append(extra)
                 seen_ids.add(fid)
 
-    cleaned_rows = []
+    cleaned_rows: list[dict[str, object]] = []
     for row in rows:
-        item = dict(row)
+        item: dict[str, object] = dict(row)
         if item.get("density_kg_per_m3", "") == "":
             item["density_kg_per_m3"] = None
         if item.get("areal_density_kg_per_m2", "") == "":
@@ -325,8 +325,9 @@ def _load_diagram_entries(directory: Path) -> list[TemplateEntry]:
 
 def _get_diagram_entry(directory: Path, entry_id: str, label: str) -> TemplateEntry:
     """Load a single JSON diagram entry by stem or raise FileNotFoundError."""
-    json_path = directory / f"{entry_id}.json"
-    if not json_path.exists():
+    base_dir = directory.resolve()
+    json_path = (directory / f"{entry_id}.json").resolve()
+    if json_path.parent != base_dir or not json_path.exists():
         raise FileNotFoundError(f"{label} '{entry_id}' not found.")
     return _entry_for(load_project_json(json_path), entry_id)
 

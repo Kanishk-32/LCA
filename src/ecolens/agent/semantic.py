@@ -6,6 +6,7 @@ zero PyTorch dependency) and optionally upgrades to an int8 ONNX MiniLM encoder 
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -20,6 +21,12 @@ from ecolens.agent.bom import expand_query_synonyms
 from ecolens.data_io.paths import get_data_dir
 
 _DIM = 128
+
+
+def _stable_hash(value: str) -> int:
+    """Process-independent 64-bit hash (Python's built-in hash is randomized per run)."""
+    digest = hashlib.blake2b(value.encode("utf-8"), digest_size=8).digest()
+    return int.from_bytes(digest, "big")
 
 
 def _semantic_asset_path(filename: str, data_dir: Optional[Path] = None) -> Optional[Path]:
@@ -40,7 +47,7 @@ def _hash_text_vector(text: str, dim: int = _DIM) -> np.ndarray:
     low = (text or "").lower()
     words = re.findall(r"[a-z0-9]{2,}", low)
     for w in words:
-        h = hash(("w", w))
+        h = _stable_hash("w:" + w)
         idx = h % dim
         sign = 1.0 if ((h >> 8) & 1) else -1.0
         # Rare/longer technical terms carry higher weight than short filler words
@@ -49,7 +56,7 @@ def _hash_text_vector(text: str, dim: int = _DIM) -> np.ndarray:
         if len(w) >= 4:
             for i in range(len(w) - 2):
                 tri = w[i : i + 3]
-                th = hash(("c", tri))
+                th = _stable_hash("c:" + tri)
                 tidx = th % dim
                 tsign = 1.0 if ((th >> 8) & 1) else -1.0
                 vec[tidx] += tsign * 0.45

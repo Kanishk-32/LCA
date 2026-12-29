@@ -6,7 +6,7 @@ from typing import Optional
 from pydantic import BaseModel, Field
 
 from ecolens.agent.bom import match_bom_recipe
-from ecolens.config import default_scope_id
+from ecolens.config import default_grid_region, default_scope_id
 from ecolens.agent.loader import load_archetypes, load_playbooks
 from ecolens.agent.schemas import ArchetypeSpec, DataMode, FunctionalUnitDraft, PlaybookSpec
 from ecolens.engine.fertilizer_physics import resolve_climate_zone, resolve_fertilizer_form
@@ -109,7 +109,7 @@ class IntentResult(BaseModel):
     product_name: str = "product"
     functional_unit: FunctionalUnitDraft = Field(default_factory=FunctionalUnitDraft)
     scope: str = Field(default_factory=default_scope_id)
-    grid_region: str = "global_average"
+    grid_region: str = Field(default_factory=lambda: default_grid_region() or "global_average")
     keywords: list[str] = Field(default_factory=list)
     operations: list[str] = Field(default_factory=list)
     archetype_trigger_score: int = 0
@@ -173,7 +173,12 @@ def _extract_functional_unit(prompt_low: str, default_amt: float, default_unit: 
     if not m:
         return FunctionalUnitDraft(amount=default_amt, unit=default_unit, product=product)
 
-    amt = float(m.group(1).replace(",", ""))
+    from ecolens.data_io.importers import parse_locale_float
+
+    try:
+        amt = parse_locale_float(m.group(1))
+    except ValueError:
+        amt = float(m.group(1).replace(",", "."))
     raw_u = m.group(2).lower().strip()
     unit_map = {
         "kg": "kg",
@@ -209,8 +214,12 @@ def _extract_functional_unit(prompt_low: str, default_amt: float, default_unit: 
         "troy oz": "g",
     }
     norm_u = unit_map.get(raw_u, default_unit)
-    if "oz" in raw_u:
+    if "troy" in raw_u:
+        norm_u = "g"
         amt = round(amt * 31.1034768, 4)
+    elif raw_u == "oz":
+        norm_u = "g"
+        amt = round(amt * 28.349523125, 4)
     return FunctionalUnitDraft(amount=max(1e-6, amt), unit=norm_u, product=product)
 
 

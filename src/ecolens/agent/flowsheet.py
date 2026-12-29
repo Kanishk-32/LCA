@@ -184,7 +184,7 @@ def _ground_diagram(
             db_store = None
 
     methods = load_methods()
-    gwp_method = methods.get("gwp100_ar6") or next(iter(methods.values()), None)
+    gwp_method = methods.get(config.default_method_id()) or methods.get("gwp100_ar6") or next(iter(methods.values()), None)
     db_links = 0
     proxy_inputs: list[str] = []
     grounded_sources: set[str] = set()
@@ -282,7 +282,7 @@ def _ground_diagram(
     meta = ProjectMetadata(
         name=title,
         functional_unit=FunctionalUnit(node=prod_node.id, amount=float(fu_amount), unit=fu_unit),
-        method="gwp100_ar6",
+        method=gwp_method.id if gwp_method is not None else config.default_method_id(),
         scope=scope,  # type: ignore[arg-type]
         grid_region=grid_region,
         data_status="derived" if db_links > 0 else "structural",

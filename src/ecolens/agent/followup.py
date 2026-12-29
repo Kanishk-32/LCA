@@ -18,6 +18,7 @@ from ecolens.agent.intent import _detect_grid_region
 from ecolens.agent.schemas import AgentSession, ArchetypeSpec, PlaybookSpec, QaSummary
 from ecolens.api.schemas import CalculateResponse
 from ecolens.data_io import load_grid_factors
+from ecolens.data_io.importers import parse_locale_float
 from ecolens.engine.parameters import resolve_diagram_parameters
 from ecolens.models import ProjectDiagram
 
@@ -175,15 +176,15 @@ def _parse_scaling_factor(low: str) -> Optional[tuple[float, str]]:
     if re.search(r"\bhalve\b|\bhalf\b|\bcut\s+.*\s+in\s+half\b", low):
         return 0.5, "halved (-50%)"
 
-    m_dec = re.search(r"\b(?:reduce|cut|decrease|lower|drop)\b.*?\bby\s+(\d+(?:\.\d+)?)\s*%", low)
+    m_dec = re.search(r"\b(?:reduce|cut|decrease|lower|drop)\b.*?\bby\s+(\d+(?:[.,]\d+)?)\s*%", low)
     if m_dec:
-        pct = float(m_dec.group(1))
+        pct = parse_locale_float(m_dec.group(1))
         if 0.0 < pct <= 100.0:
             return max(0.0, 1.0 - pct / 100.0), f"reduced by {pct:g}%"
 
-    m_inc = re.search(r"\b(?:increase|raise|boost|add)\b.*?\bby\s+(\d+(?:\.\d+)?)\s*%", low)
+    m_inc = re.search(r"\b(?:increase|raise|boost|add)\b.*?\bby\s+(\d+(?:[.,]\d+)?)\s*%", low)
     if m_inc:
-        pct = float(m_inc.group(1))
+        pct = parse_locale_float(m_inc.group(1))
         if 0.0 < pct <= 500.0:
             return 1.0 + pct / 100.0, f"increased by {pct:g}%"
 
@@ -268,7 +269,7 @@ def try_parse_followup_edit(diagram: ProjectDiagram, instruction: str) -> Option
         low,
     )
     if m_fu:
-        new_amt = max(1e-6, float(m_fu.group(1).replace(",", "")))
+        new_amt = max(1e-6, parse_locale_float(m_fu.group(1)))
         new_unit = _FU_UNIT_MAP.get(m_fu.group(2).lower(), diagram.project.functional_unit.unit)
         fu = diagram.project.functional_unit.model_copy(update={"amount": new_amt, "unit": new_unit})
         proj = diagram.project.model_copy(update={"functional_unit": fu})
@@ -371,7 +372,7 @@ def try_simulate_what_if(diagram: ProjectDiagram, question: str) -> Optional[Wha
             low,
         )
         if m_fu:
-            new_amt = max(1e-6, float(m_fu.group(1).replace(",", "")))
+            new_amt = max(1e-6, parse_locale_float(m_fu.group(1)))
             new_unit = _FU_UNIT_MAP.get(m_fu.group(2).lower(), candidate.project.functional_unit.unit)
             fu = candidate.project.functional_unit.model_copy(update={"amount": new_amt, "unit": new_unit})
             candidate = candidate.model_copy(update={"project": candidate.project.model_copy(update={"functional_unit": fu})})
@@ -480,7 +481,8 @@ def answer_result_question(
 
     if wants_scope and res.climate_scopes and res.climate_scopes.categories:
         cats = res.climate_scopes.categories
-        lines = [f"• **{c.label}**: {c.impact:,.4g} {unit} ({c.share_pct:.1f}%)" for c in cats]
+        scope_unit = res.climate_scopes.impact_unit or unit
+        lines = [f"• **{c.label}**: {c.impact:,.4g} {scope_unit} ({c.share_pct:.1f}%)" for c in cats]
         return f"GHG Scope breakdown ({total:,.4g} {unit} total under `{diagram.project.grid_region}`):\n" + "\n".join(lines)
 
     if wants_flow:
@@ -535,7 +537,7 @@ def answer_result_question(
             top = boxes[0]
             tips.append(f"Target **{top.node_name}** first — it drives **{top.share_pct:.1f}%** ({top.impact:,.4g} {unit}).")
         if res.climate_scopes and res.climate_scopes.categories:
-            s2 = next((c for c in res.climate_scopes.categories if "2" in c.scope), None)
+            s2 = next((c for c in res.climate_scopes.categories if c.scope == "scope_2"), None)
             if s2 and s2.share_pct >= 12.0 and diagram.project.grid_region != "renewable":
                 tips.append(
                     f"Scope 2 electricity is **{s2.share_pct:.1f}%** under `{diagram.project.grid_region}`. Try: *'what if I switch to renewable power?'* or *'what if I switch to France grid?'*."
