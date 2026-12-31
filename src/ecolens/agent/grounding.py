@@ -187,6 +187,8 @@ _AMBIGUOUS_PROMPTS: dict[str, list[str]] = {
     "shirt": ["1 item cotton shirt", "1 item polyester sportswear shirt"],
     "mobile": ["1 item smartphone mobile manufacturing", "1 item mobile app cloud service"],
     "car": ["1 item electric passenger car battery pack", "1000 tkm passenger transport"],
+    "battery": ["1 kg lithium-ion EV battery pack", "1 kWh LFP battery storage", "1 kg lead-acid battery"],
+    "batteries": ["1 kg lithium-ion EV battery pack", "1 kWh LFP battery storage", "1 kg lead-acid battery"],
 }
 
 _WIKI_FICTION_MARKERS = (

@@ -363,8 +363,19 @@ def resolve_session_parameters(
         if ans is not None and ans.origin == "user":
             continue
         inferred = _infer_choice_from_prompt(q.id, session.prompt) if q.type == "choice" else None
+        # Boundary questions must respect the scope/region already extracted from the request.
+        # Applying their static defaults here would silently replace a stated region or boundary
+        # (for example, "in Germany" becoming global_average).
+        boundary_value: Any = None
+        if ans is None or ans.origin != "user":
+            if q.id == "grid_region" and boundary_region:
+                boundary_value = boundary_region
+            elif q.id == "boundary_scope" and boundary_scope:
+                boundary_value = boundary_scope
         if ans is not None and ans.origin == "unsure":
             val: Any = ans.value
+        elif boundary_value is not None:
+            val = boundary_value
         elif inferred is not None:
             val = inferred
         elif ans is not None:
@@ -375,9 +386,13 @@ def resolve_session_parameters(
             continue
         unit_str = (ans.unit if ans else None) or (q.default.unit if q.default else None) or ""
         src_str = (
-            f"inferred from prompt ('{val}')"
-            if inferred is not None and val == inferred
-            else ((q.default.source if q.default else None) or f"archetype:{archetype.id}@{archetype.version}")
+            "boundary/region extracted from the request"
+            if boundary_value is not None
+            else (
+                f"inferred from prompt ('{val}')"
+                if inferred is not None and val == inferred
+                else ((q.default.source if q.default else None) or f"archetype:{archetype.id}@{archetype.version}")
+            )
         )
         aid = f"A{len(assumptions) + 1}"
         assumptions.append(

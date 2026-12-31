@@ -85,8 +85,9 @@ def test_method_factor_units_match_flow_mass_units() -> None:
 def test_grid_factors_declare_boundary_and_units_are_consistent() -> None:
     factors = load_grid_factors()
     assert factors["india"].boundary == "generation_direct"
-    assert factors["india_bafu"].boundary == "lifecycle_mv"
+    assert factors["switzerland"].boundary == "generation_direct"
     assert factors["renewable"].boundary == "lifecycle_ppa"
+    assert not any(r.endswith("_bafu") for r in factors)
     for factor in factors.values():
         assert factor.boundary in {"generation_direct", "lifecycle_mv", "lifecycle_ppa"}
         assert factor.co2_per_kwh == pytest.approx(factor.co2_per_mwh / 1000.0)
@@ -96,7 +97,8 @@ def test_grid_factors_declare_boundary_and_units_are_consistent() -> None:
     assert resp.status_code == 200
     by_region = {row["region"]: row for row in resp.json()}
     assert by_region["india"]["boundary"] == "generation_direct"
-    assert by_region["india_bafu"]["boundary"] == "lifecycle_mv"
+    assert by_region["switzerland"]["boundary"] == "generation_direct"
+    assert not any(r.endswith("_bafu") for r in by_region)
 
 
 def test_flow_densities_match_the_physical_state() -> None:

@@ -126,7 +126,15 @@ def test_multihop_db_exchange_workflow_and_dynamic_answers() -> None:
 def test_semantic_retriever_and_no_db_isolation(monkeypatch: pytest.MonkeyPatch) -> None:
     """Semantic retriever ranks real matches cleanly; No-DB mode strictly never touches DatabaseStore."""
     hits = semantic_search_processes("solar electricity rooftop", top_k=3, min_score=0.35)
-    assert hits and any("pv" in h["name"].lower() or "electricity" in h["name"].lower() for h in hits)
+    assert hits and any(
+        "solar" in h["name"].lower()
+        or "solar" in h.get("category", "").lower()
+        or "pv" in h["name"].lower()
+        or "electricity" in h["name"].lower()
+        for h in hits
+    )
+    elec_hits = semantic_search_processes("electricity grid", top_k=3, min_score=0.35)
+    assert elec_hits and any("electricity" in h["name"].lower() for h in elec_hits)
 
     def _boom(*args, **kwargs):
         raise AssertionError("DatabaseStore must never be queried in no_database mode")

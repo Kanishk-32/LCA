@@ -47,6 +47,9 @@ jobs:
       - name: Run internal consistency benchmark
         run: python scripts/benchmark_openlca.py
 
+      - name: Run deterministic LCA Agent benchmark
+        run: python scripts/benchmark_agent.py --check-thresholds
+
       - name: Run live Brightway (bw2calc ${{ matrix.bw2calc_version }}) & reference cross-check suite
         run: python scripts/crosscheck_brightway.py --require-brightway --include-large
 

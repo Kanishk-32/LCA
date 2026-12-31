@@ -212,7 +212,179 @@ def assemble_playbook_diagram(
     # flow, and field emissions instead of silently returning a urea model with hydrolysis CO2.
     if playbook.id == "fertilizer_nitrogen":
         diagram = _adapt_nitrogen_playbook_for_an_can(session, diagram, active_scope)
+        diagram = _adapt_nitrogen_playbook_for_ammonia(session, diagram, active_scope, outcome)
     return assign_layout_coordinates(diagram)
+
+
+def _adapt_nitrogen_playbook_for_ammonia(
+    session: AgentSession,
+    diagram: ProjectDiagram,
+    active_scope: str,
+    outcome: Optional[ResolutionOutcome] = None,
+) -> ProjectDiagram:
+    """Adapt the urea template to anhydrous ammonia for the N4_AMMONIA route.
+
+    The nitrogen playbook is built around urea (urea plant, urea output and field
+    hydrolysis). Returning that graph for an ammonia request silently models the
+    wrong molecule. For standalone ammonia, retain only the ammonia synthesis
+    train and route ammonia directly to the functional unit.
+    """
+    from ecolens.agent.intent import fertilizer_profile_from_prompt
+
+    profile = fertilizer_profile_from_prompt(session.prompt)
+    if profile is None or profile.route != "N4_AMMONIA":
+        return diagram
+
+    user_answers = {a.qid: a for a in session.answers if a.origin == "user"}
+    h2_ans = user_answers.get("h2_feedstock")
+    h2_feedstock = str(h2_ans.value) if h2_ans is not None else profile.h2_feedstock
+    if h2_feedstock == "coal":
+        raise ValueError("Coal-gasification ammonia is not yet supported by the built-in nitrogen playbook.")
+    if active_scope in {"cradle_to_grave", "cradle_to_cradle"}:
+        # Field application and end-of-life pathways for anhydrous ammonia have different
+        # emission physics than the urea template. Do not silently drop them or inherit urea.
+        raise ValueError(
+            "Field application and end-of-life ammonia models are not yet supported; "
+            "use cradle-to-gate for ammonia production."
+        )
+
+    electrolysis = h2_feedstock == "electrolysis"
+    blue = h2_feedstock == "blue_ccs"
+    has_user_elec = (
+        "plant_electricity_kwh" in user_answers
+        and outcome is not None
+        and "ELECTRICITY_KWH_PER_T" in outcome.params
+    )
+    has_user_co2 = (
+        "direct_process_co2" in user_answers
+        and outcome is not None
+        and "NH3_CO2_VENT_KG_PER_T" in outcome.params
+    )
+
+    ng_m3 = 0.0 if electrolysis else 1050.0
+    if has_user_elec and outcome is not None:
+        electricity_kwh = float(outcome.params["ELECTRICITY_KWH_PER_T"])
+        elec_source, elec_dtype = outcome.param_sources.get(
+            "ELECTRICITY_KWH_PER_T",
+            ("User-provided ammonia plant electricity", "estimated"),
+        )
+    else:
+        electricity_kwh = 9500.0 if electrolysis else 110.0
+        elec_source = (
+            "Electrolytic ammonia electricity (~9,500 kWh/t NH3, screening average)"
+            if electrolysis
+            else "Ammonia plant electricity (~110 kWh/t NH3, screening average)"
+        )
+        elec_dtype = "estimated"
+
+    if has_user_co2 and outcome is not None:
+        direct_co2_kg = float(outcome.params["NH3_CO2_VENT_KG_PER_T"])
+        co2_source, co2_dtype = outcome.param_sources.get(
+            "NH3_CO2_VENT_KG_PER_T",
+            ("User-provided ammonia plant CO2 vent", "estimated"),
+        )
+    else:
+        direct_co2_kg = 0.0 if electrolysis else 1800.0
+        co2_source = "SMR ammonia CO2 without urea capture (~1.8 t CO2/t NH3, screening)"
+        if blue:
+            co2_source += "; no CCS capture credit applied — verify capture rate"
+        co2_dtype = "estimated"
+
+    keep_ids = {"grid_power", "ammonia_plant", "product_out", "env_sink"}
+    if not electrolysis:
+        keep_ids.add("ng_supply")
+
+    new_nodes: list[Node] = []
+    for node in diagram.nodes:
+        if node.id not in keep_ids:
+            continue
+        if node.id == "product_out":
+            new_nodes.append(node.model_copy(update={"name": "Anhydrous Ammonia (NH3)"}))
+        elif node.id == "ammonia_plant" and electrolysis:
+            new_nodes.append(node.model_copy(update={"name": "Ammonia Synthesis (Electrolysis + Haber-Bosch)"}))
+        else:
+            new_nodes.append(node)
+
+    new_edges: list[Edge] = []
+    for edge in diagram.edges:
+        if edge.source_node not in keep_ids or edge.target_node not in keep_ids:
+            continue
+        if edge.source_node == "ng_supply" and edge.target_node == "ammonia_plant":
+            new_edges.append(
+                edge.model_copy(
+                    update={
+                        "amount": ng_m3,
+                        "formula": "NG_M3_PER_T",
+                        "source": "SMR natural gas for ammonia (~1,050 m3/t NH3, screening average)",
+                        "data_type": "estimated",
+                    }
+                )
+            )
+        elif edge.source_node == "grid_power" and edge.target_node == "ammonia_plant":
+            new_edges.append(
+                edge.model_copy(
+                    update={
+                        "amount": electricity_kwh,
+                        "formula": "ELECTRICITY_KWH_PER_T",
+                        "source": elec_source,
+                        "data_type": elec_dtype,
+                    }
+                )
+            )
+        elif edge.source_node == "ammonia_plant" and edge.target_node == "env_sink" and edge.flow == "co2_fossil":
+            if electrolysis and not has_user_co2:
+                continue
+            new_edges.append(
+                edge.model_copy(
+                    update={
+                        "amount": direct_co2_kg,
+                        "formula": "NH3_CO2_VENT_KG_PER_T",
+                        "source": co2_source,
+                        "data_type": co2_dtype,
+                    }
+                )
+            )
+        else:
+            new_edges.append(edge)
+
+    new_edges.append(
+        Edge(
+            id="e_fertilizer_nitrogen_ammonia_product",
+            **{"from": "ammonia_plant", "to": "product_out"},
+            flow="ammonia",
+            kind="material",
+            amount=1.0,
+            unit="t",
+            source="Functional unit output (anhydrous ammonia)",
+            data_type="calculated",
+        )
+    )
+
+    overrides = {
+        "NG_M3_PER_T": ng_m3,
+        "ELECTRICITY_KWH_PER_T": electricity_kwh,
+        "NH3_CO2_VENT_KG_PER_T": direct_co2_kg,
+    }
+    params = [
+        p.model_copy(
+            update={
+                "value": overrides[p.name],
+                "min_value": None,
+                "max_value": None,
+                "description": f"Ammonia synthesis screening basis: {p.name}",
+            }
+        )
+        if p.name in overrides
+        else p
+        for p in diagram.parameters
+    ]
+    project_name = (
+        "Ammonia Synthesis (Electrolysis + Haber-Bosch)"
+        if electrolysis
+        else "Ammonia Synthesis (SMR + Haber-Bosch)"
+    )
+    meta = diagram.project.model_copy(update={"name": project_name})
+    return diagram.model_copy(update={"project": meta, "nodes": new_nodes, "edges": new_edges, "parameters": params})
 
 
 def _adapt_nitrogen_playbook_for_an_can(

@@ -339,6 +339,9 @@ class StepLog(BaseModel):
     step: str
     summary: str
     ms: int = 0
+    phase: str = ""
+    status: Literal["info", "ok", "warn", "fail"] = "info"
+    details: dict[str, Any] = Field(default_factory=dict)
 
 
 class AgentMessage(BaseModel):

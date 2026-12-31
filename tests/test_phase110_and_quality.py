@@ -87,7 +87,7 @@ def test_csv_jsonld_report_and_glossary_exports() -> None:
     assert {"Functional Unit (FU)", "Technosphere Matrix (`A`)", "Pedigree Matrix / DQI"} <= terms
 
 
-def test_pedigree_dqi_ecospold_uncertainty_and_bafu_grids() -> None:
+def test_pedigree_dqi_ecospold_uncertainty_and_open_grids() -> None:
     client = TestClient(app)
     qual = client.post(
         "/api/quality",
@@ -119,10 +119,13 @@ def test_pedigree_dqi_ecospold_uncertainty_and_bafu_grids() -> None:
     assert proc.exchanges[0].pedigree == "1,2,2,1,3"
     assert proc.exchanges[0].uncertainty_type == 1
 
-    # Verify extracted BAFU regional grid options are available cleanly
+    # Verify open OWID/Ember regional grid options are bundled with no *_bafu rows
     grids = load_grid_factors()
-    assert "india_bafu" in grids
-    assert grids["india_bafu"].co2_per_mwh == pytest.approx(966.9317)
+    assert not any(region.endswith("_bafu") for region in grids)
+    assert "india" in grids
+    assert grids["india"].co2_per_mwh == pytest.approx(670.13)
+    assert "switzerland" in grids
+    assert grids["switzerland"].co2_per_mwh == pytest.approx(39.22)
 
 
 def test_subprocess_flattening_linearity_and_roundtrip() -> None:

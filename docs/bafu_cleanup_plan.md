@@ -2,7 +2,7 @@
 
 This document evaluates options for resolving every item inventoried in [`bafu_exposure.md`](bafu_exposure.md) **before minting an immutable Zenodo DOI or submitting to JOSS / *Int. J. LCA***.
 
-> **Status:** Planning document only. **No Git history rewrite, tag deletion, force-push, or deletion of tracked BAFU files has been performed.** Owner review of `BAFU:2026 Terms of Use` is required before executing Option B or C.
+> **Status:** **Phase 1 completed** on working tree (open `CC BY 4.0` OWID/Ember rows replace `*_bafu`, `semantic_meta.json` + `semantic_index.npz` filtered `26,134 → 16,873` across `35` DB IDs, BAFU-derived `sector_priors.json` sectors removed, playbook wording updated). **Phase 2 completed locally** via `git filter-repo --invert-paths --path-glob 'data/packs/*.sqlite*'` (backup at `~/lca-pre-purge-backup.git`).
 
 ---
 

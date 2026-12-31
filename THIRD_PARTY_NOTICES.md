@@ -3639,13 +3639,13 @@ Generated from a clean environment installed from `requirements.lock` via `pip-l
 
 | Dataset / Factor Set | Scope in EcoLens | Licence / Terms (from `docs/data_sources.md`) |
 |---|---|---|
-| **OWID / Ember Global Electricity Review (2025)** | National & regional grid CO2 intensities in `data/starter/grid_factors.csv` | `CC BY 4.0` (Ember / Our World in Data attribution) |
+| **OWID / Ember Electricity Carbon Intensity (2024–2025)** | National & regional grid CO2 intensities in `data/starter/grid_factors.csv` (Indonesia latest row 2024; others 2025) | `CC BY 4.0` (Ember / Our World in Data attribution) |
 | **UK National Grid NESO Carbon Intensity API** | Optional live GB electricity factor via `GET /api/library/grid-live` | check (public UK Carbon Intensity open API; verify terms before commercial SLA redistribution) |
 | **IPCC AR6 Working Group I (`gwp100_ar6.csv`) & WG3** | GWP100 characterization factors; `renewable` PPA median (`24 gCO2e/kWh`) | Published IPCC scientific literature (`check` IPCC reproduction/quotation conditions for derived tables) |
 | **EC Environmental Footprint v3.1 (`ef_3_1.csv`)** | Midpoint characterization factors (`EF v3.1`) | European Commission EF v3.1 reference tables (`check` EC JRC EPLCA licensing terms) |
 | **ReCiPe 2016 v1.03 (`recipe_2016.csv`, `odp_recipe.csv`, `pm_formation_recipe.csv`)** | Midpoint (H) characterization factors (Huijbregts et al., 2017) | RIVM / ReCiPe 2016 published characterization tables (`check` RIVM reuse terms) |
 | **CML Midpoint Categories (`acidification_cml.csv`, `eutrophication_cml.csv`, `pocp_cml.csv`)** | Acidification, eutrophication, POCP characterization factors | Published CML-IA midpoint tables (`check` Leiden CML terms) |
 | **Pedigree DQI Variance Matrix (`pedigree_matrix.csv`)** | Uncertainty lognormal variance table (Weidema & Wesnaes, 1996 / Frischknecht et al., 2007) | Published scientific literature (`check` journal citation terms) |
-| **BAFU-2026 (`data/databases/`, gitignored)** | Optional local Swiss Federal Administration EcoSpold v1 LCI archives & derived `*_bafu` grid rows (`Clause 2.1` study use) | `BAFU:2026 Terms of Use` (Clause 2.1 calculator/study use; Clause 2.3 quotation included per row; source archive excluded from Git) |
+| **BAFU-2026 (optional user-supplied, `data/databases/`, gitignored)** | Not bundled in EcoLens (zero BAFU data or metadata shipped); supported only if a user imports their own legally licensed local EcoSpold v1 archive outside Git | Governed by `BAFU:2026 Terms of Use` on the user's local machine |
 | **USLCI (NREL) (if imported locally, gitignored)** | Optional NREL openLCA JSON-LD unit process archive under `data/databases/` | Public domain / NREL USLCI terms (`check` specific NREL release notice when downloading locally) |
 | **Agribalyse / ecoinvent (if imported locally, gitignored)** | Optional user-supplied local LCI databases | Governed by their respective publisher/licensor terms (excluded from Git) |

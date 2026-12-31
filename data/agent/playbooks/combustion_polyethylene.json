@@ -92,7 +92,7 @@
       "min": 0.5,
       "max": 1.0,
       "unit": "kg/kg",
-      "source": "BAFU polyethylene waste spec (0.4% moisture => 99.6% dry solids)",
+      "source": "Generic clean PE resin screening assumption (0.4% moisture => 99.6% dry solids); replace with waste assay",
       "description": "Dry solids fraction (1 - moisture)"
     },
     {
@@ -174,7 +174,7 @@
       "why": "Moisture lowers dry polymer mass burned and usable LHV per tonne.",
       "type": "number",
       "unit_options": ["%"],
-      "default": { "value": 0.4, "unit": "%", "source": "BAFU polyethylene waste spec (0.4% water)" },
+      "default": { "value": 0.4, "unit": "%", "source": "Generic clean PE resin screening assumption (0.4% moisture)" },
       "valid_range": { "min": 0.0, "max": 40.0, "soft": true },
       "required": true,
       "impact_rank": 3,
@@ -249,7 +249,7 @@
       "unit": "kg CO2e per kg",
       "min": 2.5,
       "max": 3.6,
-      "basis": "Gross PE oxidation stoichiometry (3.14 kg CO2/kg dry PE) and BAFU CH anchor (3.03 kg CO2e/kg)"
+      "basis": "Gross PE oxidation stoichiometry (3.14 kg CO2/kg dry PE; IPCC 2006 Vol. 5 Ch. 5) with 95–100% burnout and flue-gas/ash range"
     }
   ],
   "crosscheck": {

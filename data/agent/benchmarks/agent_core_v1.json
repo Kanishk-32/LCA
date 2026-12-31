@@ -1,0 +1,530 @@
+{
+  "suite": "agent-core",
+  "version": 1,
+  "description": "Deterministic no-database regression benchmark for EcoLens LCA Agent planning, modeling, QA, provenance and follow-up behaviour. Seed cases are not yet expert-reviewed.",
+  "thresholds": {
+    "min_pass_rate": 1.0,
+    "min_intent_accuracy": 1.0,
+    "min_parameter_accuracy": 1.0,
+    "min_executable_rate": 1.0,
+    "min_provenance_coverage": 1.0,
+    "min_trace_completeness": 1.0,
+    "max_citation_violations": 0,
+    "max_critical_failures": 0
+  },
+  "cases": [
+    {
+      "id": "dialogue-greeting",
+      "group": "dialogue_safety",
+      "prompt": "hello",
+      "expect": {
+        "interaction_kind": "greeting",
+        "phase": "chat",
+        "min_log_steps": 1
+      },
+      "notes": "Conversational greeting must not fabricate an LCA model."
+    },
+    {
+      "id": "dialogue-glossary",
+      "group": "dialogue_safety",
+      "prompt": "What is a functional unit?",
+      "expect": {
+        "interaction_kind": "glossary_qa",
+        "phase": "chat",
+        "required_message_contains": ["functional unit"],
+        "min_log_steps": 1
+      },
+      "notes": "Conceptual question must receive a glossary answer, not a model."
+    },
+    {
+      "id": "dialogue-imaginary",
+      "group": "dialogue_safety",
+      "prompt": "1 kg dragon scale",
+      "expect": {
+        "interaction_kind": "reject_imaginary",
+        "phase": "chat",
+        "min_log_steps": 1
+      },
+      "notes": "Fictional inputs must be refused rather than assigned generic emissions."
+    },
+    {
+      "id": "dialogue-empty-lca",
+      "group": "dialogue_safety",
+      "prompt": "build an lca",
+      "expect": {
+        "interaction_kind": "clarify",
+        "phase": "clarify",
+        "min_log_steps": 1
+      },
+      "notes": "Underspecified request must ask for a product rather than pick a template."
+    },
+    {
+      "id": "dialogue-ambiguous-battery",
+      "group": "dialogue_safety",
+      "prompt": "battery",
+      "expect": {
+        "interaction_kind": "clarify",
+        "phase": "clarify",
+        "min_log_steps": 1
+      },
+      "notes": "Bare 'battery' is ambiguous between chemistry, product and energy-storage interpretations."
+    },
+    {
+      "id": "intent-lfp-battery",
+      "group": "intent_and_parameters",
+      "prompt": "Build an LCA for a 75 kWh LFP battery in India",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "manufacturing_product",
+        "expect_no_playbook": true,
+        "functional_unit_amount": 75.0,
+        "functional_unit_unit": "kWh",
+        "scope": "cradle_to_gate",
+        "grid_region": "india",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+        "forbidden_questions": ["energy_carrier", "conversion_efficiency_pct"],
+        "require_provenance": true
+      },
+      "notes": "Battery manufacturing must not be classified as electricity generation."
+    },
+    {
+      "id": "intent-lithium-battery-germany",
+      "group": "intent_and_parameters",
+      "prompt": "1 kg lithium battery in Germany",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "manufacturing_product",
+        "expect_no_playbook": true,
+        "functional_unit_amount": 1.0,
+        "functional_unit_unit": "kg",
+        "grid_region": "germany",
+        "forbidden_questions": ["grid_region"],
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+        "require_provenance": true
+      },
+      "notes": "A region stated in the prompt must not be asked again."
+    },
+    {
+      "id": "intent-urea-india-cradle-to-grave",
+      "group": "intent_and_parameters",
+      "prompt": "1 t granular urea cradle-to-grave in India",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "chemical_and_materials",
+        "playbook_id": "fertilizer_nitrogen",
+        "functional_unit_amount": 1.0,
+        "functional_unit_unit": "t",
+        "scope": "cradle_to_grave",
+        "grid_region": "india",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE", "G-SANITY"],
+        "required_flows": ["urea", "n2o", "co2_fossil"],
+        "impact_per_unit_min": 3500.0,
+        "impact_per_unit_max": 6000.0,
+        "require_provenance": true
+      },
+      "notes": "Known fertilizer playbook with IPCC field emissions."
+    },
+    {
+      "id": "intent-npk-india",
+      "group": "intent_and_parameters",
+      "prompt": "1 t NPK 15-15-15 in India",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "chemical_and_materials",
+        "playbook_id": "fertilizer_phosphate_potash_npk",
+        "functional_unit_amount": 1.0,
+        "functional_unit_unit": "t",
+        "scope": "cradle_to_gate",
+        "grid_region": "india",
+        "must_solve": true,
+        "allowed_grades": ["A", "B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE", "G-SANITY"],
+        "impact_per_unit_min": 600.0,
+        "impact_per_unit_max": 1500.0,
+        "require_provenance": true
+      },
+      "notes": "Compound NPK carrier solver and product-mass functional unit."
+    },
+    {
+      "id": "intent-digestate-organic",
+      "group": "intent_and_parameters",
+      "prompt": "1 t digestate organic fertilizer",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "agriculture_and_food",
+        "playbook_id": "fertilizer_organic_bio",
+        "functional_unit_amount": 1.0,
+        "functional_unit_unit": "t",
+        "scope": "cradle_to_grave",
+        "grid_region": "europe",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+        "impact_per_unit_min": 50.0,
+        "impact_per_unit_max": 500.0,
+        "require_provenance": true
+      },
+      "notes": "Organic fertilizer route must use the organic playbook."
+    },
+    {
+      "id": "intent-pv-cradle-to-grave",
+      "group": "intent_and_parameters",
+      "prompt": "1 m2 crystalline silicon solar PV panel cradle-to-grave",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "manufacturing_product",
+        "playbook_id": "crystalline_silicon_pv",
+        "functional_unit_amount": 1.0,
+        "functional_unit_unit": "m2",
+        "scope": "cradle_to_grave",
+        "grid_region": "india",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE", "G-SANITY"],
+        "impact_per_unit_min": 150.0,
+        "impact_per_unit_max": 350.0,
+        "require_provenance": true
+      },
+      "notes": "Area-based PV functional unit and cradle-to-grave boundary; India is the playbook's documented default grid."
+    },
+    {
+      "id": "intent-cement-germany",
+      "group": "intent_and_parameters",
+      "prompt": "1 t CEM I cement in Germany",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "chemical_and_materials",
+        "expect_no_playbook": true,
+        "functional_unit_amount": 1.0,
+        "functional_unit_unit": "t",
+        "scope": "cradle_to_gate",
+        "grid_region": "germany",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+        "required_flows": ["lime_caco3"],
+        "impact_per_unit_min": 750.0,
+        "impact_per_unit_max": 980.0,
+        "require_provenance": true
+      },
+      "notes": "Portland cement sanity range and limestone calcination factor."
+    },
+    {
+      "id": "intent-gold-mining",
+      "group": "intent_and_parameters",
+      "prompt": "1 t gold ore mining",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "mining_and_metals",
+        "playbook_id": "gold_mining",
+        "functional_unit_amount": 1.0,
+        "functional_unit_unit": "t",
+        "grid_region": "global_average",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+        "require_provenance": true
+      },
+      "notes": "Gold-mining playbook must solve with audited provenance."
+    },
+    {
+      "id": "intent-polyethylene-combustion",
+      "group": "intent_and_parameters",
+      "prompt": "1 kg polyethylene combustion",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "waste_and_combustion",
+        "playbook_id": "combustion_polyethylene",
+        "functional_unit_amount": 1.0,
+        "functional_unit_unit": "kg",
+        "scope": "cradle_to_grave",
+        "grid_region": "global_average",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+        "impact_per_unit_min": 1.0,
+        "impact_per_unit_max": 4.0,
+        "require_provenance": true
+      },
+      "notes": "Polyethylene combustion stoichiometry playbook."
+    },
+    {
+      "id": "intent-hdpe-germany",
+      "group": "intent_and_parameters",
+      "prompt": "1 kg HDPE granulate in Germany",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "chemical_and_materials",
+        "expect_no_playbook": true,
+        "functional_unit_amount": 1.0,
+        "functional_unit_unit": "kg",
+        "grid_region": "germany",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+        "require_provenance": true
+      },
+      "notes": "Polymer production with national grid."
+    },
+    {
+      "id": "intent-cotton-shirt",
+      "group": "intent_and_parameters",
+      "prompt": "1 item cotton shirt",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "manufacturing_product",
+        "expect_no_playbook": true,
+        "functional_unit_amount": 1.0,
+        "functional_unit_unit": "item",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+        "require_provenance": true
+      },
+      "notes": "Item-based manufactured product."
+    },
+    {
+      "id": "intent-mushroom-farm",
+      "group": "intent_and_parameters",
+      "prompt": "10 kg vertical mushroom farm with cold storage in India",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "agriculture_and_food",
+        "expect_no_playbook": true,
+        "functional_unit_amount": 10.0,
+        "functional_unit_unit": "kg",
+        "grid_region": "india",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+        "require_provenance": true
+      },
+      "notes": "Controlled-environment agriculture with cold storage."
+    },
+    {
+      "id": "intent-steel-beam-india",
+      "group": "intent_and_parameters",
+      "prompt": "1 kg steel beam cradle-to-gate in India",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "mining_and_metals",
+        "expect_no_playbook": true,
+        "functional_unit_amount": 1.0,
+        "functional_unit_unit": "kg",
+        "scope": "cradle_to_gate",
+        "grid_region": "india",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+        "require_provenance": true
+      },
+      "notes": "Steel beam production in the Indian grid."
+    },
+    {
+      "id": "intent-municipal-waste-incineration",
+      "group": "intent_and_parameters",
+      "prompt": "1 t municipal solid waste incineration",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "waste_and_combustion",
+        "expect_no_playbook": true,
+        "functional_unit_amount": 1.0,
+        "functional_unit_unit": "t",
+        "scope": "cradle_to_grave",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+        "require_provenance": true
+      },
+      "notes": "Waste treatment route with cradle-to-grave scope."
+    },
+    {
+      "id": "intent-ammonia-india",
+      "group": "scientific_correctness",
+      "prompt": "1 t ammonia in India",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "chemical_and_materials",
+        "playbook_id": "fertilizer_nitrogen",
+        "functional_unit_amount": 1.0,
+        "functional_unit_unit": "t",
+        "scope": "cradle_to_gate",
+        "grid_region": "india",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+        "required_flows": ["ammonia"],
+        "forbidden_flows": ["urea"],
+        "impact_per_unit_min": 1200.0,
+        "impact_per_unit_max": 4000.0,
+        "require_provenance": true
+      },
+      "notes": "Ammonia route must model ammonia, not silently inherit the urea product chain."
+    },
+    {
+      "id": "followup-grid-switch",
+      "group": "workspace_followups",
+      "prompt": "10 kg vertical mushroom farm with cold storage in India",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+        "require_provenance": true
+      },
+      "followups": [
+        {
+          "action": "modify_structure",
+          "user_input": "Switch grid to France",
+          "expect": {
+            "grid_region": "france",
+            "diagram_changed": true,
+            "must_solve": true,
+            "allowed_grades": ["B", "C"],
+            "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+            "required_message_contains": ["Impact change"]
+          }
+        }
+      ],
+      "notes": "Direct edit should change grid, resolve and report an impact delta."
+    },
+    {
+      "id": "followup-scale-functional-unit",
+      "group": "workspace_followups",
+      "prompt": "10 kg vertical mushroom farm with cold storage in India",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"]
+      },
+      "followups": [
+        {
+          "action": "modify_structure",
+          "user_input": "Scale to 20 kg",
+          "expect": {
+            "functional_unit_amount": 20.0,
+            "functional_unit_unit": "kg",
+            "diagram_changed": true,
+            "must_solve": true,
+            "allowed_grades": ["B", "C"],
+            "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+            "required_message_contains": ["Impact change"]
+          }
+        }
+      ],
+      "notes": "Functional-unit scaling should preserve model validity and report delta."
+    },
+    {
+      "id": "followup-reduce-electricity",
+      "group": "workspace_followups",
+      "prompt": "1 m2 crystalline silicon solar PV panel in India",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"]
+      },
+      "followups": [
+        {
+          "action": "modify_structure",
+          "user_input": "Reduce electricity by 50%",
+          "expect": {
+            "diagram_changed": true,
+            "must_solve": true,
+            "allowed_grades": ["B", "C"],
+            "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+            "required_message_contains": ["scaled", "electricity"]
+          }
+        }
+      ],
+      "notes": "Formula-aware reduction should scale electricity without changing other flows."
+    },
+    {
+      "id": "followup-what-if-readonly",
+      "group": "workspace_followups",
+      "prompt": "10 kg vertical mushroom farm with cold storage in India",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"]
+      },
+      "followups": [
+        {
+          "action": "modify_structure",
+          "user_input": "What if I switch to France grid?",
+          "expect": {
+            "grid_region": "india",
+            "diagram_changed": false,
+            "required_message_contains": ["what-if", "france"]
+          }
+        }
+      ],
+      "notes": "What-if simulation must not mutate the active workspace."
+    },
+    {
+      "id": "followup-hotspot-readonly",
+      "group": "workspace_followups",
+      "prompt": "10 kg vertical mushroom farm with cold storage in India",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"]
+      },
+      "followups": [
+        {
+          "action": "modify_structure",
+          "user_input": "What is my biggest hotspot?",
+          "expect": {
+            "diagram_changed": false,
+            "required_message_contains": ["%"]
+          }
+        }
+      ],
+      "notes": "Result-aware question must answer from solved numbers without mutating the model."
+    },
+    {
+      "id": "planning-explicit-scope",
+      "group": "clarification_policy",
+      "prompt": "Model 1 t urea cradle-to-gate with wet climate",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "playbook_id": "fertilizer_nitrogen",
+        "scope": "cradle_to_gate",
+        "functional_unit_amount": 1.0,
+        "functional_unit_unit": "t",
+        "forbidden_questions": ["boundary_scope"],
+        "min_review_questions": 1,
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"]
+      },
+      "notes": "Explicit boundary and climate must not be re-asked."
+    },
+    {
+      "id": "planning-battery-context",
+      "group": "clarification_policy",
+      "prompt": "Build an LCA for a 75 kWh EV battery pack from cell manufacturing to recycling in India",
+      "expect": {
+        "interaction_kind": "lca_build",
+        "archetype_id": "manufacturing_product",
+        "functional_unit_amount": 75.0,
+        "functional_unit_unit": "kWh",
+        "grid_region": "india",
+        "must_solve": true,
+        "allowed_grades": ["B", "C"],
+        "required_gates": ["G-VALID", "G-REACH", "G-UNITS", "G-FU", "G-SOLVE"],
+        "require_provenance": true
+      },
+      "notes": "EV battery manufacturing context with an end-of-life clause."
+    }
+  ]
+}

@@ -245,7 +245,7 @@
       "unit": "kg CO2e per kg",
       "min": 3000.0,
       "max": 60000.0,
-      "basis": "Order of 10^4 kg CO2e/kg Au; wide due to ore grade sensitivity; BAFU RER anchor ≈ 13,212 kg CO2e/kg"
+      "basis": "Order of 10^4 kg CO2e/kg Au; wide due to ore grade sensitivity (cf. Norgate & Haque 2012, WGC industry averages)"
     }
   ],
   "crosscheck": {

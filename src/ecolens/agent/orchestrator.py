@@ -62,6 +62,65 @@ def _upsert_answer(session: AgentSession, ans: Answer) -> None:
     session.answers = filtered
 
 
+def _trace_result_details(
+    session: AgentSession,
+    diagram,
+    qa,
+    *,
+    repair_count: int = 0,
+    validation_error_count: int = 0,
+) -> dict[str, Any]:
+    """Build serializable, reviewable outcome details for the execution trace."""
+    gates = {g.id: g.status for g in qa.gates} if qa else {}
+    status_counts = {"pass": 0, "warn": 0, "fail": 0, "na": 0}
+    for gate_status in gates.values():
+        status_counts[gate_status] = status_counts.get(gate_status, 0) + 1
+    edge_count = len(diagram.edges) if diagram is not None else 0
+    with_source_and_type = sum(
+        1
+        for e in (diagram.edges if diagram is not None else [])
+        if (e.source or "").strip() and bool(e.data_type)
+    )
+    data_type_counts = {"measured": 0, "calculated": 0, "estimated": 0, "generic": 0}
+    for e in (diagram.edges if diagram is not None else []):
+        dtype = (e.data_type or "generic").lower()
+        data_type_counts[dtype] = data_type_counts.get(dtype, 0) + 1
+    solve_details = next((g.details for g in (qa.gates if qa else []) if g.id == "G-SOLVE" and g.details), {})
+    return {
+        "grade": qa.grade if qa else "Blocked",
+        "valid": bool(qa.valid) if qa else False,
+        "completeness_pct": float(qa.completeness_pct) if qa else 0.0,
+        "gate_status_counts": status_counts,
+        "gates": gates,
+        "reason_count": len(qa.reasons) if qa else 0,
+        "node_count": len(diagram.nodes) if diagram is not None else 0,
+        "edge_count": edge_count,
+        "assumption_count": len(session.assumptions),
+        "resolved_flow_count": len(session.resolved),
+        "repair_count": repair_count,
+        "validation_error_count": validation_error_count,
+        "provenance": {
+            "edges_with_source_and_type": with_source_and_type,
+            "coverage_pct": round((with_source_and_type / edge_count) * 100.0, 2) if edge_count else 0.0,
+            "effective_count": len([e for e in (diagram.edges if diagram is not None else []) if bool(e.formula) or abs(float(e.amount)) > 0.0]),
+            **data_type_counts,
+        },
+        "impact": {
+            "total": solve_details.get("total_impact"),
+            "per_unit": solve_details.get("impact_per_unit"),
+            "unit": solve_details.get("unit"),
+        } if solve_details else {},
+    }
+
+
+def _trace_status(qa) -> str:
+    if qa is None or not qa.valid:
+        return "fail"
+    if any(g.status in {"warn", "fail"} for g in qa.gates):
+        return "warn"
+    return "ok"
+
+
 def _finish_build_and_solve(
     session: AgentSession,
     arch: ArchetypeSpec,
@@ -151,6 +210,15 @@ def _finish_build_and_solve(
             step="solve_and_qa",
             summary=f"Phase={session.phase}, grade={session.qa.grade if session.qa else 'Blocked'}",
             ms=int((time.perf_counter() - t0) * 1000),
+            phase=session.phase,
+            status=_trace_status(session.qa),  # type: ignore[arg-type]
+            details=_trace_result_details(
+                session,
+                session.diagram,
+                session.qa,
+                repair_count=len(rep_logs),
+                validation_error_count=len([i for i in val_report.issues if i.severity == "error"]),
+            ),
         )
     )
     return (explanation,)
@@ -310,7 +378,20 @@ def _dispatch_turn(
                 archetype_id=arch.id,
                 interaction_kind=gate.kind,
                 clarify_options=["1 m2 solar PV panel", "1 kg CEM I cement", "1 kg gold mining", "1 item cotton shirt"],
-                log=[StepLog(step="intent_gate", summary=f"Handled as {gate.kind} (no LCA fabricated).", ms=int((time.perf_counter() - t0) * 1000))],
+                log=[
+                    StepLog(
+                        step="intent_gate",
+                        summary=f"Handled as {gate.kind} (no LCA fabricated).",
+                        ms=int((time.perf_counter() - t0) * 1000),
+                        phase="chat",
+                        status="info",
+                        details={
+                            "interaction_kind": gate.kind,
+                            "prompt_length": len(prompt),
+                            "clarify_option_count": 4,
+                        },
+                    )
+                ],
             )
             messages.append(AgentMessage(role="agent", text=gate.reply))
             return AgentTurnResponse(session=session, messages=messages, done=False)
@@ -324,7 +405,21 @@ def _dispatch_turn(
                 archetype_id=arch.id,
                 interaction_kind="clarify",
                 clarify_options=gate.clarify_options,
-                log=[StepLog(step="intent_gate", summary=f"Requested clarification ({len(gate.clarify_options)} options).", ms=int((time.perf_counter() - t0) * 1000))],
+                log=[
+                    StepLog(
+                        step="intent_gate",
+                        summary=f"Requested clarification ({len(gate.clarify_options)} options).",
+                        ms=int((time.perf_counter() - t0) * 1000),
+                        phase="clarify",
+                        status="info",
+                        details={
+                            "interaction_kind": "clarify",
+                            "prompt_length": len(prompt),
+                            "clarify_option_count": len(gate.clarify_options),
+                            "clarify_options": list(gate.clarify_options),
+                        },
+                    )
+                ],
             )
             messages.append(AgentMessage(role="agent", text=gate.reply))
             return AgentTurnResponse(session=session, messages=messages, done=False)
@@ -456,6 +551,24 @@ def _dispatch_turn(
                     step=step_name,
                     summary=plan_summary,
                     ms=int((time.perf_counter() - t0) * 1000),
+                    phase="plan",
+                    status="ok",
+                    details={
+                        "archetype_id": arch.id,
+                        "archetype_title": arch.title,
+                        "playbook_id": pb.id if pb else None,
+                        "playbook_version": pb.version if pb else None,
+                        "data_mode": intent.data_mode,
+                        "product_name": intent.product_name,
+                        "functional_unit": intent.functional_unit.model_dump(),
+                        "scope": intent.scope,
+                        "grid_region": intent.grid_region,
+                        "stage_count": len(plan.stages),
+                        "db_candidate_count": len(db_cands),
+                        "dynamic_question_count": len(dynamic_questions),
+                        "multihop_exchange_count": len(multihop_exchanges),
+                        "llm_provider": llm_usage.get("provider") if llm_usage else None,
+                    },
                 )
             ],
         )

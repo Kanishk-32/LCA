@@ -45,7 +45,7 @@ and the agent:
 4. **Builds and renders the live generic `ProjectDiagram`** on the SVG canvas so **the user can inspect and modify the structure at any moment** — either conversationally (*"add a recycling step"*, *"split heating and assembly"*, *"remove packaging"*) or directly on the visual canvas.
 5. **Resolves quantities respecting `data_mode`:**
    - In **`no_database`** mode (or when not found in DB): resolves strictly from `user answers` → `parametric formulas / stoichiometry` → `starter fuels/electricity/transport physics` (`background_lci.csv` & `grid_factors.csv`) → `clearly-tagged generic assumptions or user gaps`. **Zero database answers are inserted.**
-   - In **`hybrid`** mode (default when user permits): can optionally link matching background processes from locally indexed SQLite databases (`26,134` semantic metadata entries across `36` DBs in `data/agent/semantic_meta.json` when corresponding local archives are mounted), still falling back seamlessly to the planned pipeline if missing.
+   - In **`hybrid`** mode (default when user permits): can optionally link matching background processes from locally indexed SQLite databases (`16,873` semantic metadata entries across `35` DBs in `data/agent/semantic_meta.json` when corresponding local archives are mounted), still falling back seamlessly to the planned pipeline if missing.
 6. **Validates, auto-repairs, and calculates** via the existing engine loop until `validation.valid == true`.
 7. **Returns a transparent result** with confidence grade (**A / B / C / Blocked**), factor coverage, top hotspots, sensitivity/what-ifs, and ISO 14040/44 metadata.
 
@@ -299,7 +299,7 @@ data/agent/
     en.json
   taxonomy.json                      # BOM routes and query synonyms used by bom.py
   sector_priors.json                 # Local-index candidate anchors per sector
-  semantic_meta.json / semantic_index.npz   # Semantic process metadata index (26,134 entries)
+  semantic_meta.json / semantic_index.npz   # Semantic process metadata index (16,873 entries)
 data/starter/
   flows_agent.csv                    # Additive flow catalog supplement (merged by library.py)
   background_lci_agent.csv           # Additive cited utility/fuel LCI supplement (merged by library.py)
@@ -469,7 +469,7 @@ Handles **all 23 verified issue codes** in `src/ecolens/graph/validation.py` (ma
 2. **Pipeline planning & questioning work without custom ML training:**
    - **Offline / `provider=none`:** Prompt keyword/operation parsing + the 8 lifecycle archetypes + parameter formulas decompose any product into a tailored, modifiable multi-stage pipeline and question sequence deterministically.
    - **Optional hosted LLM API (`gemini` / `openai` / `anthropic`):** Supplies deep open-world industrial process decomposition for niche products via strict Pydantic JSON schemas—no GPU, no PyTorch/ONNX, and full compatibility with Vercel's serverless bundle and Electron `.dmg`.
-3. **DB search (when `hybrid` enabled):** Pure-Python tokenized/BM25 + unit + geography ranking over locally mounted SQLite records (and 26,134 catalogued metadata entries in `semantic_meta.json`) runs in milliseconds without ML weights.
+3. **DB search (when `hybrid` enabled):** Pure-Python tokenized/BM25 + unit + geography ranking over locally mounted SQLite records (and 16,873 catalogued metadata entries in `semantic_meta.json`) runs in milliseconds without ML weights.
 
 ---
 

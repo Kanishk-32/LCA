@@ -150,18 +150,49 @@ def _extract_product_name(prompt: str, fallback: str) -> str:
         flags=re.I,
     ).strip()
     txt = re.sub(r"\bfor\s+\d+(?:[.,]\d+)?\s*(?:kg|g|t|tonne|tonnes|ton|mwh|kwh|item|items|unit|units|l|m3|m2)\b.*$", "", txt, flags=re.I).strip()
-    txt = re.sub(r"\s+\b(?:cradle[\s\-]+to[\s\-]+(?:gate|grave|cradle)|gate[\s\-]+to[\s\-]+(?:gate|grave)|from\s+cradle\s+to\s+(?:gate|grave))\b.*$", "", txt, flags=re.I).strip()
-    txt = re.sub(r"\s+\b(?:with|including|using)\b\s+(?:cold\s+storage|refrigeration|packaging|recycling|composting|wet\s+climate|dry\s+climate|humid|monsoon|arid|nbpt|dcd|urease\s+inhibitor|nitrification\s+inhibitor|double\s+inhibitor).*$", "", txt, flags=re.I).strip()
     txt = re.sub(
-        r"\s+\bin\s+(?:india|europe|eu|germany|france|uk|united\s+kingdom|great\s+britain|united\s+states|usa|u\.s\.|china|nordic|norway|sweden|japan|australia|canada|south\s+korea|korea|south\s+africa|switzerland|brazil|indonesia|nigeria|egypt|turkey)\b\s*[?.!]*$",
+        r"\s+\bfrom\s+(?:cell\s+|module\s+|battery\s+)?manufacturing\s+to\s+(?:recycling|disposal|end[\s\-]of[\s\-]life)\b.*$",
         "",
         txt,
         flags=re.I,
     ).strip()
-    txt = txt.strip(" .?!\"'")
+    txt = re.sub(r"\s+\b(?:manufactured|produced|made)\s+in\s+(?:(?:\.(?=\w))|[^,.;])+\.?$", "", txt, flags=re.I).strip()
+    txt = re.sub(r"\s+\b(?:cradle[\s\-]+to[\s\-]+(?:gate|grave|cradle)|gate[\s\-]+to[\s\-]+(?:gate|grave)|from\s+cradle\s+to\s+(?:gate|grave))\b.*$", "", txt, flags=re.I).strip()
+    txt = re.sub(r"\s+\b(?:with|including|using)\b\s+(?:cold\s+storage|refrigeration|packaging|recycling|composting|wet\s+climate|dry\s+climate|humid|monsoon|arid|nbpt|dcd|urease\s+inhibitor|nitrification\s+inhibitor|double\s+inhibitor).*$", "", txt, flags=re.I).strip()
+    txt = re.sub(
+        r"\s+\bin\s+(?:india|europe|eu|germany|france|uk|united\s+kingdom|great\s+britain|united\s+states|u\.s\.a\.|usa|u\.s\.|china|nordic|norway|sweden|japan|australia|canada|south\s+korea|korea|south\s+africa|switzerland|brazil|indonesia|nigeria|egypt|turkey|turkiye|türkiye)(?!\w)\s*[?.!]*$",
+        "",
+        txt,
+        flags=re.I,
+    ).strip()
+    txt = txt.strip(" ,;:.?!\"'")
     if len(txt) < 2:
         return fallback
     return txt[:120]
+
+
+def _is_battery_product_request(prompt_low: str) -> bool:
+    """Return True for battery manufacturing/product prompts, not storage-operation prompts.
+
+    A battery pack is a manufactured product. Energy-system prompts describe dispatch,
+    charging, discharged energy, or grid storage, and must stay in the energy archetype.
+    """
+    if not re.search(r"\bbatter(?:y|ies)\b", prompt_low):
+        return False
+    energy_operation_terms = (
+        "storage",
+        "discharged",
+        "discharge",
+        "dispatch",
+        "charging",
+        "charge cycle",
+        "cycle life",
+        "grid-scale",
+        "grid scale",
+        "energy storage",
+        "power plant",
+    )
+    return not any(term in prompt_low for term in energy_operation_terms)
 
 
 def _extract_functional_unit(prompt_low: str, default_amt: float, default_unit: str, product: str) -> FunctionalUnitDraft:
@@ -259,7 +290,10 @@ def _detect_scope(prompt_low: str, default_scope: str) -> str:
         )
     ):
         return "cradle_to_grave"
-    if any(k in prompt_low for k in ("recycling", "circular", "closed loop", "avoided burden")):
+    if any(
+        k in prompt_low
+        for k in ("cradle-to-cradle", "cradle to cradle", "recycling", "circular", "closed loop", "avoided burden")
+    ):
         return "cradle_to_cradle"
     if any(k in prompt_low for k in ("gate-to-gate", "gate to gate", "inside factory")):
         return "gate_to_gate"
@@ -422,33 +456,42 @@ def _extract_fertilizer_profile(prompt_low: str, raw_prompt: str = "") -> Option
     )
 
 
+# Specific national grids come before broader regional fallbacks so e.g. France
+# (41.4 gCO2e/kWh) does not collapse into Europe (209.9 gCO2e/kWh).
+GRID_REGION_PATTERNS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("renewable", ("100% solar", "solar ppa", "wind power", "renewable grid", "renewable power", "renewable electricity")),
+    ("india", ("india", "indian grid", "cea")),
+    ("france", ("france", "french grid")),
+    ("germany", ("germany", "german grid")),
+    ("united_kingdom", ("united kingdom", "uk", "uk grid", "great britain", "british grid", "britain", "england")),
+    ("nordic", ("nordic", "norway", "sweden", "hydro grid", "low-carbon grid")),
+    ("japan", ("japan", "japanese grid")),
+    ("australia", ("australia", "australian grid")),
+    ("canada", ("canada", "canadian grid")),
+    ("south_korea", ("south korea", "korea", "korean grid")),
+    ("south_africa", ("south africa", "eskom")),
+    ("switzerland", ("switzerland", "swiss", "swiss grid")),
+    ("brazil", ("brazil", "brazilian grid")),
+    ("indonesia", ("indonesia", "indonesian grid")),
+    ("nigeria", ("nigeria", "nigerian grid")),
+    ("egypt", ("egypt", "egyptian grid")),
+    ("turkey", ("turkey", "turkiye", "türkiye", "turkish grid")),
+    ("united_states", ("united states", "u.s.a.", "usa", "u.s.", "us grid", "egrid")),
+    ("china", ("china", "chinese grid")),
+    ("europe", ("europe", "european", "eu grid", "eu-27", "eu27")),
+)
+
+_ALL_REGION_TERMS: tuple[str, ...] = tuple(
+    sorted((term for _region, terms in GRID_REGION_PATTERNS for term in terms), key=len, reverse=True)
+)
+GRID_REGION_HINT_RE = re.compile(
+    r"(?<!\w)(?:" + "|".join(re.escape(term) for term in _ALL_REGION_TERMS) + r")(?!\w)"
+)
+
+
 def _detect_grid_region(prompt_low: str, default_region: str) -> str:
-    # Specific national grids come before broader regional fallbacks so e.g. France
-    # (41.4 gCO2e/kWh) does not collapse into Europe (209.9 gCO2e/kWh).
-    checks = [
-        ("renewable", ("100% solar", "solar ppa", "wind power", "renewable grid", "renewable power", "renewable electricity")),
-        ("india", ("india", "indian grid", "cea")),
-        ("france", ("france", "french grid")),
-        ("germany", ("germany", "german grid")),
-        ("united_kingdom", ("united kingdom", "uk", "uk grid", "great britain", "british grid", "britain", "england")),
-        ("nordic", ("nordic", "norway", "sweden", "hydro grid", "low-carbon grid")),
-        ("japan", ("japan", "japanese grid")),
-        ("australia", ("australia", "australian grid")),
-        ("canada", ("canada", "canadian grid")),
-        ("south_korea", ("south korea", "korea", "korean grid")),
-        ("south_africa", ("south africa", "eskom")),
-        ("switzerland_bafu", ("switzerland", "swiss", "swiss grid")),
-        ("brazil_bafu", ("brazil", "brazilian grid")),
-        ("indonesia_bafu", ("indonesia", "indonesian grid")),
-        ("nigeria_bafu", ("nigeria", "nigerian grid")),
-        ("egypt_bafu", ("egypt", "egyptian grid")),
-        ("turkey_bafu", ("turkey", "turkiye", "türkiye", "turkish grid")),
-        ("united_states", ("united states", "usa", "u.s.", "us grid", "egrid")),
-        ("china", ("china", "chinese grid")),
-        ("europe", ("europe", "european", "eu grid", "eu-27", "eu27")),
-    ]
-    for region_id, needles in checks:
-        if any(re.search(rf"\b{re.escape(n)}\b", prompt_low) for n in needles):
+    for region_id, needles in GRID_REGION_PATTERNS:
+        if any(re.search(rf"(?<!\w){re.escape(n)}(?!\w)", prompt_low) for n in needles):
             return region_id
     return default_region
 
@@ -514,6 +557,15 @@ def parse_intent(
             if score > best_arch_score:
                 best_arch_score = score
                 matched_arch = arch
+
+    if matched_arch is not None and (
+        (matched_arch.id == "energy_and_electricity" and _is_battery_product_request(low))
+        or (
+            matched_arch.id == "chemical_and_materials"
+            and re.search(r"\blead[\s\-]?acid\s+batter(?:y|ies)\b", low)
+        )
+    ):
+        matched_arch = arch_map.get("manufacturing_product") or matched_arch
 
     if matched_arch is None:
         matched_arch = arch_map.get("manufacturing_product") or next(iter(arch_map.values()))

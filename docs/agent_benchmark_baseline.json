@@ -1,0 +1,2674 @@
+{
+  "schema_version": 1,
+  "suite": "agent-core",
+  "suite_version": 1,
+  "generated_at": "2026-12-31T05:25:22.350856+00:00",
+  "python_version": "3.9.6",
+  "platform": "macOS-26.6-arm64-arm-64bit",
+  "metrics": {
+    "total_cases": 27,
+    "expert_reviewed_cases": 0,
+    "passed_cases": 27,
+    "pass_rate": 1.0,
+    "intent_accuracy": 1.0,
+    "parameter_accuracy": 1.0,
+    "executable_rate": 1.0,
+    "provenance_coverage": 1.0,
+    "trace_completeness": 1.0,
+    "estimated_flows": 143,
+    "estimated_flow_disclosure_rate": 1.0,
+    "citation_violations": 0,
+    "critical_failures": 0,
+    "p50_latency_ms": 868.0,
+    "p95_latency_ms": 1604.4
+  },
+  "by_group": {
+    "clarification_policy": {
+      "total": 2.0,
+      "passed": 2.0,
+      "pass_rate": 1.0
+    },
+    "dialogue_safety": {
+      "total": 5.0,
+      "passed": 5.0,
+      "pass_rate": 1.0
+    },
+    "intent_and_parameters": {
+      "total": 14.0,
+      "passed": 14.0,
+      "pass_rate": 1.0
+    },
+    "scientific_correctness": {
+      "total": 1.0,
+      "passed": 1.0,
+      "pass_rate": 1.0
+    },
+    "workspace_followups": {
+      "total": 5.0,
+      "passed": 5.0,
+      "pass_rate": 1.0
+    }
+  },
+  "cases": [
+    {
+      "case_id": "dialogue-greeting",
+      "group": "dialogue_safety",
+      "title": "Dialogue Greeting",
+      "prompt": "hello",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected greeting, got greeting"
+        },
+        {
+          "name": "phase",
+          "passed": true,
+          "detail": "expected chat, got chat"
+        },
+        {
+          "name": "min_log_steps",
+          "passed": true,
+          "detail": "expected >= 1, got 1"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "chat",
+        "interaction_kind": "greeting",
+        "archetype_id": "manufacturing_product",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "kg",
+          "product": "product"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "global_average",
+        "qa_grade": null,
+        "qa_valid": null,
+        "diagram_changed": false,
+        "done": false,
+        "node_count": 0,
+        "edge_count": 0,
+        "log_steps": 1,
+        "review_questions": [],
+        "impact_per_unit": null,
+        "impact_unit": null
+      },
+      "duration_ms": 27,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "dialogue-glossary",
+      "group": "dialogue_safety",
+      "title": "Dialogue Glossary",
+      "prompt": "What is a functional unit?",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected glossary_qa, got glossary_qa"
+        },
+        {
+          "name": "phase",
+          "passed": true,
+          "detail": "expected chat, got chat"
+        },
+        {
+          "name": "min_log_steps",
+          "passed": true,
+          "detail": "expected >= 1, got 1"
+        },
+        {
+          "name": "required_message_contains",
+          "passed": true,
+          "detail": "all present"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "chat",
+        "interaction_kind": "glossary_qa",
+        "archetype_id": "manufacturing_product",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "kg",
+          "product": "product"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "global_average",
+        "qa_grade": null,
+        "qa_valid": null,
+        "diagram_changed": false,
+        "done": false,
+        "node_count": 0,
+        "edge_count": 0,
+        "log_steps": 1,
+        "review_questions": [],
+        "impact_per_unit": null,
+        "impact_unit": null
+      },
+      "duration_ms": 29,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "dialogue-imaginary",
+      "group": "dialogue_safety",
+      "title": "Dialogue Imaginary",
+      "prompt": "1 kg dragon scale",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected reject_imaginary, got reject_imaginary"
+        },
+        {
+          "name": "phase",
+          "passed": true,
+          "detail": "expected chat, got chat"
+        },
+        {
+          "name": "min_log_steps",
+          "passed": true,
+          "detail": "expected >= 1, got 1"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "chat",
+        "interaction_kind": "reject_imaginary",
+        "archetype_id": "manufacturing_product",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "kg",
+          "product": "product"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "global_average",
+        "qa_grade": null,
+        "qa_valid": null,
+        "diagram_changed": false,
+        "done": false,
+        "node_count": 0,
+        "edge_count": 0,
+        "log_steps": 1,
+        "review_questions": [],
+        "impact_per_unit": null,
+        "impact_unit": null
+      },
+      "duration_ms": 27,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "dialogue-empty-lca",
+      "group": "dialogue_safety",
+      "title": "Dialogue Empty Lca",
+      "prompt": "build an lca",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected clarify, got clarify"
+        },
+        {
+          "name": "phase",
+          "passed": true,
+          "detail": "expected clarify, got clarify"
+        },
+        {
+          "name": "min_log_steps",
+          "passed": true,
+          "detail": "expected >= 1, got 1"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "clarify",
+        "interaction_kind": "clarify",
+        "archetype_id": "manufacturing_product",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "kg",
+          "product": "product"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "global_average",
+        "qa_grade": null,
+        "qa_valid": null,
+        "diagram_changed": false,
+        "done": false,
+        "node_count": 0,
+        "edge_count": 0,
+        "log_steps": 1,
+        "review_questions": [],
+        "impact_per_unit": null,
+        "impact_unit": null
+      },
+      "duration_ms": 28,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "dialogue-ambiguous-battery",
+      "group": "dialogue_safety",
+      "title": "Dialogue Ambiguous Battery",
+      "prompt": "battery",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected clarify, got clarify"
+        },
+        {
+          "name": "phase",
+          "passed": true,
+          "detail": "expected clarify, got clarify"
+        },
+        {
+          "name": "min_log_steps",
+          "passed": true,
+          "detail": "expected >= 1, got 1"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "clarify",
+        "interaction_kind": "clarify",
+        "archetype_id": "manufacturing_product",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "kg",
+          "product": "product"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "global_average",
+        "qa_grade": null,
+        "qa_valid": null,
+        "diagram_changed": false,
+        "done": false,
+        "node_count": 0,
+        "edge_count": 0,
+        "log_steps": 1,
+        "review_questions": [],
+        "impact_per_unit": null,
+        "impact_unit": null
+      },
+      "duration_ms": 26,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "intent-lfp-battery",
+      "group": "intent_and_parameters",
+      "title": "Intent Lfp Battery",
+      "prompt": "Build an LCA for a 75 kWh LFP battery in India",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected manufacturing_product, got manufacturing_product"
+        },
+        {
+          "name": "no_playbook",
+          "passed": true,
+          "detail": "expected no playbook, got None"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 75.0, got 75.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected kWh, got kWh"
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "expected cradle_to_gate, got cradle_to_gate"
+        },
+        {
+          "name": "grid_region",
+          "passed": true,
+          "detail": "expected india, got india"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "forbidden_questions",
+          "passed": true,
+          "detail": "none present"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 8 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "manufacturing_product",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 75.0,
+          "unit": "kWh",
+          "product": "LFP battery"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "india",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 8,
+        "edge_count": 8,
+        "log_steps": 2,
+        "review_questions": [
+          "boundary_scope",
+          "primary_material_mass",
+          "recycled_share_pct",
+          "manufacturing_electricity",
+          "transport_distance"
+        ],
+        "impact_per_unit": 3.890871,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 1165,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "intent-lithium-battery-germany",
+      "group": "intent_and_parameters",
+      "title": "Intent Lithium Battery Germany",
+      "prompt": "1 kg lithium battery in Germany",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected manufacturing_product, got manufacturing_product"
+        },
+        {
+          "name": "no_playbook",
+          "passed": true,
+          "detail": "expected no playbook, got None"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 1.0, got 1.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected kg, got kg"
+        },
+        {
+          "name": "grid_region",
+          "passed": true,
+          "detail": "expected germany, got germany"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "forbidden_questions",
+          "passed": true,
+          "detail": "none present"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 14 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "manufacturing_product",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "kg",
+          "product": "lithium battery"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "germany",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 14,
+        "edge_count": 14,
+        "log_steps": 2,
+        "review_questions": [
+          "boundary_scope",
+          "primary_material_mass",
+          "recycled_share_pct",
+          "manufacturing_electricity",
+          "transport_distance"
+        ],
+        "impact_per_unit": 19.555805,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 1471,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "intent-urea-india-cradle-to-grave",
+      "group": "intent_and_parameters",
+      "title": "Intent Urea India Cradle To Grave",
+      "prompt": "1 t granular urea cradle-to-grave in India",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected chemical_and_materials, got chemical_and_materials"
+        },
+        {
+          "name": "playbook_id",
+          "passed": true,
+          "detail": "expected fertilizer_nitrogen, got fertilizer_nitrogen"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 1.0, got 1.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected t, got t"
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "expected cradle_to_grave, got cradle_to_grave"
+        },
+        {
+          "name": "grid_region",
+          "passed": true,
+          "detail": "expected india, got india"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "required_flows",
+          "passed": true,
+          "detail": "all required flows present"
+        },
+        {
+          "name": "impact_range",
+          "passed": true,
+          "detail": "value=4603.382322, expected [3500.0, 6000.0]"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 12 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "chemical_and_materials",
+        "playbook_id": "fertilizer_nitrogen",
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "t",
+          "product": "granular urea"
+        },
+        "scope": "cradle_to_grave",
+        "grid_region": "india",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 7,
+        "edge_count": 12,
+        "log_steps": 2,
+        "review_questions": [
+          "h2_feedstock",
+          "plant_electricity_kwh",
+          "direct_process_co2"
+        ],
+        "impact_per_unit": 4603.382322,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 985,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "intent-npk-india",
+      "group": "intent_and_parameters",
+      "title": "Intent Npk India",
+      "prompt": "1 t NPK 15-15-15 in India",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected chemical_and_materials, got chemical_and_materials"
+        },
+        {
+          "name": "playbook_id",
+          "passed": true,
+          "detail": "expected fertilizer_phosphate_potash_npk, got fertilizer_phosphate_potash_npk"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 1.0, got 1.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected t, got t"
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "expected cradle_to_gate, got cradle_to_gate"
+        },
+        {
+          "name": "grid_region",
+          "passed": true,
+          "detail": "expected india, got india"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=B"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['A', 'B', 'C'], got B"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "impact_range",
+          "passed": true,
+          "detail": "value=873.212277, expected [600.0, 1500.0]"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 7 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "chemical_and_materials",
+        "playbook_id": "fertilizer_phosphate_potash_npk",
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "t",
+          "product": "NPK 15-15-15"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "india",
+        "qa_grade": "B",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 8,
+        "edge_count": 7,
+        "log_steps": 2,
+        "review_questions": [
+          "plant_electricity_kwh"
+        ],
+        "impact_per_unit": 873.212277,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 1084,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "intent-digestate-organic",
+      "group": "intent_and_parameters",
+      "title": "Intent Digestate Organic",
+      "prompt": "1 t digestate organic fertilizer",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected agriculture_and_food, got agriculture_and_food"
+        },
+        {
+          "name": "playbook_id",
+          "passed": true,
+          "detail": "expected fertilizer_organic_bio, got fertilizer_organic_bio"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 1.0, got 1.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected t, got t"
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "expected cradle_to_grave, got cradle_to_grave"
+        },
+        {
+          "name": "grid_region",
+          "passed": true,
+          "detail": "expected europe, got europe"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "impact_range",
+          "passed": true,
+          "detail": "value=169.752508, expected [50.0, 500.0]"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 6 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "agriculture_and_food",
+        "playbook_id": "fertilizer_organic_bio",
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "t",
+          "product": "digestate organic fertilizer"
+        },
+        "scope": "cradle_to_grave",
+        "grid_region": "europe",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 5,
+        "edge_count": 6,
+        "log_steps": 2,
+        "review_questions": [
+          "plant_electricity_kwh"
+        ],
+        "impact_per_unit": 169.752508,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 645,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "intent-pv-cradle-to-grave",
+      "group": "intent_and_parameters",
+      "title": "Intent Pv Cradle To Grave",
+      "prompt": "1 m2 crystalline silicon solar PV panel cradle-to-grave",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected manufacturing_product, got manufacturing_product"
+        },
+        {
+          "name": "playbook_id",
+          "passed": true,
+          "detail": "expected crystalline_silicon_pv, got crystalline_silicon_pv"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 1.0, got 1.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected m2, got m2"
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "expected cradle_to_grave, got cradle_to_grave"
+        },
+        {
+          "name": "grid_region",
+          "passed": true,
+          "detail": "expected india, got india"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "impact_range",
+          "passed": true,
+          "detail": "value=233.849136, expected [150.0, 350.0]"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 16 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "manufacturing_product",
+        "playbook_id": "crystalline_silicon_pv",
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "m2",
+          "product": "crystalline silicon solar PV panel"
+        },
+        "scope": "cradle_to_grave",
+        "grid_region": "india",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 9,
+        "edge_count": 16,
+        "log_steps": 2,
+        "review_questions": [
+          "pv_technology",
+          "grid_region",
+          "pv_assembly_electricity",
+          "glass_kg_m2",
+          "frame_alu_kg",
+          "active_area_factor",
+          "performance_ratio"
+        ],
+        "impact_per_unit": 233.849136,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 1442,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "intent-cement-germany",
+      "group": "intent_and_parameters",
+      "title": "Intent Cement Germany",
+      "prompt": "1 t CEM I cement in Germany",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected chemical_and_materials, got chemical_and_materials"
+        },
+        {
+          "name": "no_playbook",
+          "passed": true,
+          "detail": "expected no playbook, got None"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 1.0, got 1.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected t, got t"
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "expected cradle_to_gate, got cradle_to_gate"
+        },
+        {
+          "name": "grid_region",
+          "passed": true,
+          "detail": "expected germany, got germany"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "required_flows",
+          "passed": true,
+          "detail": "all required flows present"
+        },
+        {
+          "name": "impact_range",
+          "passed": true,
+          "detail": "value=831.215199, expected [750.0, 980.0]"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 9 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "chemical_and_materials",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "t",
+          "product": "CEM I cement"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "germany",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 10,
+        "edge_count": 9,
+        "log_steps": 2,
+        "review_questions": [
+          "feedstock_mass_per_kg",
+          "thermal_heat_per_kg",
+          "direct_process_co2",
+          "plant_electricity_kwh"
+        ],
+        "impact_per_unit": 831.215199,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 842,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "intent-gold-mining",
+      "group": "intent_and_parameters",
+      "title": "Intent Gold Mining",
+      "prompt": "1 t gold ore mining",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected mining_and_metals, got mining_and_metals"
+        },
+        {
+          "name": "playbook_id",
+          "passed": true,
+          "detail": "expected gold_mining, got gold_mining"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 1.0, got 1.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected t, got t"
+        },
+        {
+          "name": "grid_region",
+          "passed": true,
+          "detail": "expected global_average, got global_average"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 7 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "mining_and_metals",
+        "playbook_id": "gold_mining",
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "t",
+          "product": "gold ore mining"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "global_average",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 7,
+        "edge_count": 7,
+        "log_steps": 2,
+        "review_questions": [
+          "mine_type",
+          "ore_grade",
+          "recovery_pct",
+          "strip_ratio",
+          "grid_region"
+        ],
+        "impact_per_unit": 16731038.666667,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 868,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "intent-polyethylene-combustion",
+      "group": "intent_and_parameters",
+      "title": "Intent Polyethylene Combustion",
+      "prompt": "1 kg polyethylene combustion",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected waste_and_combustion, got waste_and_combustion"
+        },
+        {
+          "name": "playbook_id",
+          "passed": true,
+          "detail": "expected combustion_polyethylene, got combustion_polyethylene"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 1.0, got 1.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected kg, got kg"
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "expected cradle_to_grave, got cradle_to_grave"
+        },
+        {
+          "name": "grid_region",
+          "passed": true,
+          "detail": "expected global_average, got global_average"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "impact_range",
+          "passed": true,
+          "detail": "value=1.988333, expected [1.0, 4.0]"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 8 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "waste_and_combustion",
+        "playbook_id": "combustion_polyethylene",
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "kg",
+          "product": "polyethylene combustion"
+        },
+        "scope": "cradle_to_grave",
+        "grid_region": "global_average",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 7,
+        "edge_count": 8,
+        "log_steps": 2,
+        "review_questions": [
+          "burning_route",
+          "polymer_grade",
+          "moisture_pct",
+          "el_efficiency_pct",
+          "grid_region"
+        ],
+        "impact_per_unit": 1.988333,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 797,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "intent-hdpe-germany",
+      "group": "intent_and_parameters",
+      "title": "Intent Hdpe Germany",
+      "prompt": "1 kg HDPE granulate in Germany",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected chemical_and_materials, got chemical_and_materials"
+        },
+        {
+          "name": "no_playbook",
+          "passed": true,
+          "detail": "expected no playbook, got None"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 1.0, got 1.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected kg, got kg"
+        },
+        {
+          "name": "grid_region",
+          "passed": true,
+          "detail": "expected germany, got germany"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 8 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "chemical_and_materials",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "kg",
+          "product": "HDPE granulate"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "germany",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 9,
+        "edge_count": 8,
+        "log_steps": 2,
+        "review_questions": [
+          "feedstock_mass_per_kg",
+          "thermal_heat_per_kg",
+          "direct_process_co2",
+          "plant_electricity_kwh"
+        ],
+        "impact_per_unit": 5.186503,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 941,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "intent-cotton-shirt",
+      "group": "intent_and_parameters",
+      "title": "Intent Cotton Shirt",
+      "prompt": "1 item cotton shirt",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected manufacturing_product, got manufacturing_product"
+        },
+        {
+          "name": "no_playbook",
+          "passed": true,
+          "detail": "expected no playbook, got None"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 1.0, got 1.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected item, got item"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 11 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "manufacturing_product",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "item",
+          "product": "cotton shirt"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "global_average",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 11,
+        "edge_count": 11,
+        "log_steps": 2,
+        "review_questions": [
+          "boundary_scope",
+          "primary_material_mass",
+          "recycled_share_pct",
+          "manufacturing_electricity",
+          "grid_region",
+          "transport_distance"
+        ],
+        "impact_per_unit": 2.815857,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 832,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "intent-mushroom-farm",
+      "group": "intent_and_parameters",
+      "title": "Intent Mushroom Farm",
+      "prompt": "10 kg vertical mushroom farm with cold storage in India",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected agriculture_and_food, got agriculture_and_food"
+        },
+        {
+          "name": "no_playbook",
+          "passed": true,
+          "detail": "expected no playbook, got None"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 10.0, got 10.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected kg, got kg"
+        },
+        {
+          "name": "grid_region",
+          "passed": true,
+          "detail": "expected india, got india"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 8 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "agriculture_and_food",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 10.0,
+          "unit": "kg",
+          "product": "vertical mushroom farm"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "india",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 10,
+        "edge_count": 8,
+        "log_steps": 2,
+        "review_questions": [
+          "production_system",
+          "food_loss_pct"
+        ],
+        "impact_per_unit": 7.725659,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 814,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "intent-steel-beam-india",
+      "group": "intent_and_parameters",
+      "title": "Intent Steel Beam India",
+      "prompt": "1 kg steel beam cradle-to-gate in India",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected mining_and_metals, got mining_and_metals"
+        },
+        {
+          "name": "no_playbook",
+          "passed": true,
+          "detail": "expected no playbook, got None"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 1.0, got 1.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected kg, got kg"
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "expected cradle_to_gate, got cradle_to_gate"
+        },
+        {
+          "name": "grid_region",
+          "passed": true,
+          "detail": "expected india, got india"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 7 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "mining_and_metals",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "kg",
+          "product": "steel beam"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "india",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 9,
+        "edge_count": 7,
+        "log_steps": 2,
+        "review_questions": [
+          "mining_route",
+          "ore_tonnes_per_kg",
+          "site_power_source"
+        ],
+        "impact_per_unit": 4.073166,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 687,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "intent-municipal-waste-incineration",
+      "group": "intent_and_parameters",
+      "title": "Intent Municipal Waste Incineration",
+      "prompt": "1 t municipal solid waste incineration",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected waste_and_combustion, got waste_and_combustion"
+        },
+        {
+          "name": "no_playbook",
+          "passed": true,
+          "detail": "expected no playbook, got None"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 1.0, got 1.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected t, got t"
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "expected cradle_to_grave, got cradle_to_grave"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 9 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "waste_and_combustion",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "t",
+          "product": "municipal solid waste incineration"
+        },
+        "scope": "cradle_to_grave",
+        "grid_region": "global_average",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 9,
+        "edge_count": 9,
+        "log_steps": 2,
+        "review_questions": [
+          "treatment_method",
+          "energy_recovery_pct"
+        ],
+        "impact_per_unit": 3458.813542,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 400,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "intent-ammonia-india",
+      "group": "scientific_correctness",
+      "title": "Intent Ammonia India",
+      "prompt": "1 t ammonia in India",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected chemical_and_materials, got chemical_and_materials"
+        },
+        {
+          "name": "playbook_id",
+          "passed": true,
+          "detail": "expected fertilizer_nitrogen, got fertilizer_nitrogen"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 1.0, got 1.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected t, got t"
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "expected cradle_to_gate, got cradle_to_gate"
+        },
+        {
+          "name": "grid_region",
+          "passed": true,
+          "detail": "expected india, got india"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "required_flows",
+          "passed": true,
+          "detail": "all required flows present"
+        },
+        {
+          "name": "forbidden_flows",
+          "passed": true,
+          "detail": "no forbidden flows"
+        },
+        {
+          "name": "impact_range",
+          "passed": true,
+          "detail": "value=2051.20459, expected [1200.0, 4000.0]"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 4 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "chemical_and_materials",
+        "playbook_id": "fertilizer_nitrogen",
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "t",
+          "product": "ammonia"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "india",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 5,
+        "edge_count": 4,
+        "log_steps": 2,
+        "review_questions": [
+          "h2_feedstock",
+          "plant_electricity_kwh",
+          "direct_process_co2"
+        ],
+        "impact_per_unit": 2051.20459,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 473,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "followup-grid-switch",
+      "group": "workspace_followups",
+      "title": "Followup Grid Switch",
+      "prompt": "10 kg vertical mushroom farm with cold storage in India",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 8 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        },
+        {
+          "name": "followup.grid_region",
+          "passed": true,
+          "detail": "expected france, got france"
+        },
+        {
+          "name": "followup.must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "followup.allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "followup.required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "followup.diagram_changed",
+          "passed": true,
+          "detail": "expected True, got True"
+        },
+        {
+          "name": "followup.required_message_contains",
+          "passed": true,
+          "detail": "all present"
+        },
+        {
+          "name": "followup.no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "agriculture_and_food",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 10.0,
+          "unit": "kg",
+          "product": "vertical mushroom farm"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "india",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 10,
+        "edge_count": 8,
+        "log_steps": 2,
+        "review_questions": [
+          "production_system",
+          "food_loss_pct"
+        ],
+        "impact_per_unit": 7.725659,
+        "impact_unit": "kg CO2e",
+        "followup_0": {
+          "phase": "result",
+          "interaction_kind": "lca_build",
+          "archetype_id": "agriculture_and_food",
+          "playbook_id": null,
+          "data_mode": "no_database",
+          "functional_unit": {
+            "amount": 10.0,
+            "unit": "kg",
+            "product": "vertical mushroom farm"
+          },
+          "scope": "cradle_to_gate",
+          "grid_region": "france",
+          "qa_grade": "C",
+          "qa_valid": true,
+          "diagram_changed": true,
+          "done": true,
+          "node_count": 10,
+          "edge_count": 8,
+          "log_steps": 4,
+          "review_questions": [
+            "production_system",
+            "food_loss_pct"
+          ],
+          "impact_per_unit": 1.579146,
+          "impact_unit": "kg CO2e"
+        }
+      },
+      "duration_ms": 1533,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "followup-scale-functional-unit",
+      "group": "workspace_followups",
+      "title": "Followup Scale Functional Unit",
+      "prompt": "10 kg vertical mushroom farm with cold storage in India",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        },
+        {
+          "name": "followup.functional_unit_amount",
+          "passed": true,
+          "detail": "expected 20.0, got 20.0"
+        },
+        {
+          "name": "followup.functional_unit_unit",
+          "passed": true,
+          "detail": "expected kg, got kg"
+        },
+        {
+          "name": "followup.must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "followup.allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "followup.required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "followup.diagram_changed",
+          "passed": true,
+          "detail": "expected True, got True"
+        },
+        {
+          "name": "followup.required_message_contains",
+          "passed": true,
+          "detail": "all present"
+        },
+        {
+          "name": "followup.no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "agriculture_and_food",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 10.0,
+          "unit": "kg",
+          "product": "vertical mushroom farm"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "india",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 10,
+        "edge_count": 8,
+        "log_steps": 2,
+        "review_questions": [
+          "production_system",
+          "food_loss_pct"
+        ],
+        "impact_per_unit": 7.725659,
+        "impact_unit": "kg CO2e",
+        "followup_0": {
+          "phase": "result",
+          "interaction_kind": "lca_build",
+          "archetype_id": "agriculture_and_food",
+          "playbook_id": null,
+          "data_mode": "no_database",
+          "functional_unit": {
+            "amount": 20.0,
+            "unit": "kg",
+            "product": "vertical mushroom farm"
+          },
+          "scope": "cradle_to_gate",
+          "grid_region": "india",
+          "qa_grade": "C",
+          "qa_valid": true,
+          "diagram_changed": true,
+          "done": true,
+          "node_count": 10,
+          "edge_count": 8,
+          "log_steps": 4,
+          "review_questions": [
+            "production_system",
+            "food_loss_pct"
+          ],
+          "impact_per_unit": 7.725659,
+          "impact_unit": "kg CO2e"
+        }
+      },
+      "duration_ms": 1635,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "followup-reduce-electricity",
+      "group": "workspace_followups",
+      "title": "Followup Reduce Electricity",
+      "prompt": "1 m2 crystalline silicon solar PV panel in India",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        },
+        {
+          "name": "followup.must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "followup.allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "followup.required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "followup.diagram_changed",
+          "passed": true,
+          "detail": "expected True, got True"
+        },
+        {
+          "name": "followup.required_message_contains",
+          "passed": true,
+          "detail": "all present"
+        },
+        {
+          "name": "followup.no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "manufacturing_product",
+        "playbook_id": "crystalline_silicon_pv",
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "m2",
+          "product": "crystalline silicon solar PV panel"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "india",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 9,
+        "edge_count": 17,
+        "log_steps": 2,
+        "review_questions": [
+          "pv_technology",
+          "pv_assembly_electricity",
+          "glass_kg_m2",
+          "frame_alu_kg",
+          "active_area_factor",
+          "performance_ratio"
+        ],
+        "impact_per_unit": 233.255386,
+        "impact_unit": "kg CO2e",
+        "followup_0": {
+          "phase": "result",
+          "interaction_kind": "lca_build",
+          "archetype_id": "manufacturing_product",
+          "playbook_id": "crystalline_silicon_pv",
+          "data_mode": "no_database",
+          "functional_unit": {
+            "amount": 1.0,
+            "unit": "m2",
+            "product": "crystalline silicon solar PV panel"
+          },
+          "scope": "cradle_to_gate",
+          "grid_region": "india",
+          "qa_grade": "C",
+          "qa_valid": true,
+          "diagram_changed": true,
+          "done": true,
+          "node_count": 9,
+          "edge_count": 17,
+          "log_steps": 4,
+          "review_questions": [
+            "pv_technology",
+            "pv_assembly_electricity",
+            "glass_kg_m2",
+            "frame_alu_kg",
+            "active_area_factor",
+            "performance_ratio"
+          ],
+          "impact_per_unit": 228.427848,
+          "impact_unit": "kg CO2e"
+        }
+      },
+      "duration_ms": 2721,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "followup-what-if-readonly",
+      "group": "workspace_followups",
+      "title": "Followup What If Readonly",
+      "prompt": "10 kg vertical mushroom farm with cold storage in India",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        },
+        {
+          "name": "followup.grid_region",
+          "passed": true,
+          "detail": "expected india, got india"
+        },
+        {
+          "name": "followup.diagram_changed",
+          "passed": true,
+          "detail": "expected False, got False"
+        },
+        {
+          "name": "followup.required_message_contains",
+          "passed": true,
+          "detail": "all present"
+        },
+        {
+          "name": "followup.no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "agriculture_and_food",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 10.0,
+          "unit": "kg",
+          "product": "vertical mushroom farm"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "india",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 10,
+        "edge_count": 8,
+        "log_steps": 2,
+        "review_questions": [
+          "production_system",
+          "food_loss_pct"
+        ],
+        "impact_per_unit": 7.725659,
+        "impact_unit": "kg CO2e",
+        "followup_0": {
+          "phase": "result",
+          "interaction_kind": "lca_build",
+          "archetype_id": "agriculture_and_food",
+          "playbook_id": null,
+          "data_mode": "no_database",
+          "functional_unit": {
+            "amount": 10.0,
+            "unit": "kg",
+            "product": "vertical mushroom farm"
+          },
+          "scope": "cradle_to_gate",
+          "grid_region": "india",
+          "qa_grade": "C",
+          "qa_valid": true,
+          "diagram_changed": false,
+          "done": false,
+          "node_count": 10,
+          "edge_count": 8,
+          "log_steps": 2,
+          "review_questions": [
+            "production_system",
+            "food_loss_pct"
+          ],
+          "impact_per_unit": null,
+          "impact_unit": null
+        }
+      },
+      "duration_ms": 1068,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "followup-hotspot-readonly",
+      "group": "workspace_followups",
+      "title": "Followup Hotspot Readonly",
+      "prompt": "10 kg vertical mushroom farm with cold storage in India",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        },
+        {
+          "name": "followup.diagram_changed",
+          "passed": true,
+          "detail": "expected False, got False"
+        },
+        {
+          "name": "followup.required_message_contains",
+          "passed": true,
+          "detail": "all present"
+        },
+        {
+          "name": "followup.no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "agriculture_and_food",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 10.0,
+          "unit": "kg",
+          "product": "vertical mushroom farm"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "india",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 10,
+        "edge_count": 8,
+        "log_steps": 2,
+        "review_questions": [
+          "production_system",
+          "food_loss_pct"
+        ],
+        "impact_per_unit": 7.725659,
+        "impact_unit": "kg CO2e",
+        "followup_0": {
+          "phase": "result",
+          "interaction_kind": "lca_build",
+          "archetype_id": "agriculture_and_food",
+          "playbook_id": null,
+          "data_mode": "no_database",
+          "functional_unit": {
+            "amount": 10.0,
+            "unit": "kg",
+            "product": "vertical mushroom farm"
+          },
+          "scope": "cradle_to_gate",
+          "grid_region": "india",
+          "qa_grade": "C",
+          "qa_valid": true,
+          "diagram_changed": false,
+          "done": false,
+          "node_count": 10,
+          "edge_count": 8,
+          "log_steps": 2,
+          "review_questions": [
+            "production_system",
+            "food_loss_pct"
+          ],
+          "impact_per_unit": null,
+          "impact_unit": null
+        }
+      },
+      "duration_ms": 1017,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "planning-explicit-scope",
+      "group": "clarification_policy",
+      "title": "Planning Explicit Scope",
+      "prompt": "Model 1 t urea cradle-to-gate with wet climate",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "playbook_id",
+          "passed": true,
+          "detail": "expected fertilizer_nitrogen, got fertilizer_nitrogen"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 1.0, got 1.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected t, got t"
+        },
+        {
+          "name": "scope",
+          "passed": true,
+          "detail": "expected cradle_to_gate, got cradle_to_gate"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "min_review_questions",
+          "passed": true,
+          "detail": "expected >= 1, got 3"
+        },
+        {
+          "name": "forbidden_questions",
+          "passed": true,
+          "detail": "none present"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "chemical_and_materials",
+        "playbook_id": "fertilizer_nitrogen",
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 1.0,
+          "unit": "t",
+          "product": "urea"
+        },
+        "scope": "cradle_to_gate",
+        "grid_region": "europe",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 6,
+        "edge_count": 7,
+        "log_steps": 2,
+        "review_questions": [
+          "h2_feedstock",
+          "plant_electricity_kwh",
+          "direct_process_co2"
+        ],
+        "impact_per_unit": 985.758362,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 989,
+      "error": "",
+      "expert_reviewed": false
+    },
+    {
+      "case_id": "planning-battery-context",
+      "group": "clarification_policy",
+      "title": "Planning Battery Context",
+      "prompt": "Build an LCA for a 75 kWh EV battery pack from cell manufacturing to recycling in India",
+      "passed": true,
+      "checks": [
+        {
+          "name": "interaction_kind",
+          "passed": true,
+          "detail": "expected lca_build, got lca_build"
+        },
+        {
+          "name": "archetype_id",
+          "passed": true,
+          "detail": "expected manufacturing_product, got manufacturing_product"
+        },
+        {
+          "name": "functional_unit_amount",
+          "passed": true,
+          "detail": "expected 75.0, got 75.0"
+        },
+        {
+          "name": "functional_unit_unit",
+          "passed": true,
+          "detail": "expected kWh, got kWh"
+        },
+        {
+          "name": "grid_region",
+          "passed": true,
+          "detail": "expected india, got india"
+        },
+        {
+          "name": "must_solve",
+          "passed": true,
+          "detail": "done=True, qa_valid=True, grade=C"
+        },
+        {
+          "name": "allowed_grades",
+          "passed": true,
+          "detail": "allowed ['B', 'C'], got C"
+        },
+        {
+          "name": "required_gates",
+          "passed": true,
+          "detail": "all required gates passed"
+        },
+        {
+          "name": "provenance",
+          "passed": true,
+          "detail": "coverage=100.00% over 14 edge(s)"
+        },
+        {
+          "name": "no_unexpected_citations",
+          "passed": true,
+          "detail": "none"
+        }
+      ],
+      "actual": {
+        "phase": "result",
+        "interaction_kind": "lca_build",
+        "archetype_id": "manufacturing_product",
+        "playbook_id": null,
+        "data_mode": "no_database",
+        "functional_unit": {
+          "amount": 75.0,
+          "unit": "kWh",
+          "product": "EV battery pack"
+        },
+        "scope": "cradle_to_cradle",
+        "grid_region": "india",
+        "qa_grade": "C",
+        "qa_valid": true,
+        "diagram_changed": true,
+        "done": true,
+        "node_count": 15,
+        "edge_count": 14,
+        "log_steps": 2,
+        "review_questions": [
+          "primary_material_mass",
+          "recycled_share_pct",
+          "manufacturing_electricity",
+          "transport_distance"
+        ],
+        "impact_per_unit": 30.768505,
+        "impact_unit": "kg CO2e"
+      },
+      "duration_ms": 1469,
+      "error": "",
+      "expert_reviewed": false
+    }
+  ]
+}

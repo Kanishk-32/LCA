@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from ecolens.agent.intent import GRID_REGION_HINT_RE
 from ecolens.agent.schemas import (
     AgentSession,
     Answer,
@@ -12,18 +13,35 @@ from ecolens.agent.schemas import (
 
 MAX_REQUIRED_QUESTIONS = 8
 
+_EXPLICIT_SCOPE_HINTS = (
+    "cradle-to-grave",
+    "cradle to grave",
+    "cradle-to-gate",
+    "cradle to gate",
+    "gate-to-gate",
+    "gate to gate",
+    "cradle-to-cradle",
+    "cradle to cradle",
+    "end of life",
+    "end-of-life",
+    "recycling",
+    "circular",
+    "disposal",
+    "incineration",
+    "combustion",
+    "soil application",
+    "field application",
+    "from cradle",
+)
+
 
 def _question_already_satisfied_by_prompt(q: Question, session: AgentSession) -> bool:
     low = (session.prompt or "").lower()
     if q.id == "grid_region":
-        # Skip grid question if prompt already specified a non-default explicit region
-        if session.boundary.region != "global_average" and any(
-            k in low for k in ("india", "europe", "germany", "france", "uk", "united states", "usa", "china", "nordic", "norway", "sweden", "solar", "renewable")
-        ):
-            return True
+        # Share the exact matcher used by intent extraction so question-skipping cannot drift.
+        return session.boundary.region != "global_average" and bool(GRID_REGION_HINT_RE.search(low))
     if q.id == "boundary_scope":
-        if any(k in low for k in ("cradle-to-grave", "cradle to grave", "gate-to-gate", "gate to gate", "cradle-to-gate")):
-            return True
+        return any(k in low for k in _EXPLICIT_SCOPE_HINTS)
     return False
 
 

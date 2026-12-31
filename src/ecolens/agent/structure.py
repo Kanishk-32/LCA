@@ -744,7 +744,14 @@ def plan_to_diagram(
         # playbook.structure.nodes (re-adding them creates duplicate orphan nodes and breaks the graph).
         default_stage_ids = {s.id for s in playbook.default_stages}
         existing_ids = {n.id for n in diagram.nodes}
+        # The N4_AMMONIA adaptation already folds hydrogen electrolysis into ammonia_plant
+        # (and removes urea_plant). Skipping the generic electrolysis_step modifier prevents
+        # splicing a backwards post-processing stack between ammonia_plant and product_out,
+        # including when the user overrides h2_feedstock back to SMR.
+        is_adapted_ammonia = playbook.id == "fertilizer_nitrogen" and "urea_plant" not in existing_ids
         for st in plan.stages:
+            if is_adapted_ammonia and st.id == "electrolysis_step":
+                continue
             if (
                 st.id not in existing_ids
                 and st.id not in default_stage_ids

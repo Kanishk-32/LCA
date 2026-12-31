@@ -229,6 +229,13 @@ Measure solver scaling (writes `paper/results/scale_table.md`):
 python scripts/benchmark_scale.py --write-markdown paper/results/scale_table.md
 ```
 
+Run the deterministic LCA Agent benchmark (writes JSON/Markdown reports and enforces the suite's CI thresholds):
+
+```bash
+python scripts/benchmark_agent.py --check-thresholds \
+  --json docs/agent_benchmark_baseline.json --markdown docs/agent_benchmark_baseline.md
+```
+
 ---
 
 ## Limitations & Scope
